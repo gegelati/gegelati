@@ -52,8 +52,8 @@ class FakeMultiContinuousLearningEnvironment : public Learn::LearningEnvironment
     int nbTurns;
 
   public:
-    FakeMultiContinuousLearningEnvironment()
-        : LearningEnvironment(3, false), data(3), nbTurns(0)
+    FakeMultiContinuousLearningEnvironment(size_t nbFakeActions = 3)
+        : LearningEnvironment(nbFakeActions, false), data(3), nbTurns(0)
     {
         reset();
         this->data.setDataAt(typeid(int), 0, 1);

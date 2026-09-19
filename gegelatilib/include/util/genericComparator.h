@@ -38,6 +38,15 @@ struct UniqueLess
     {
         return *a < *b;
     }
+
+    /**
+     * \brief Compare a raw pointer and a raw pointer by comparing the
+     * pointed-to values.
+     */
+    bool operator()(const T* a, const T* b) const
+    {
+        return *a < *b;
+    }
 };
 
 #endif
