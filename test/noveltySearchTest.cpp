@@ -50,7 +50,9 @@ class NoveltySearchTest : public ::testing::Test
         descriptor->initDescriptor(*graph, *dummyEnv);
 
         
-        selector = new Selector::NoveltySearch(2, descriptor, graph, params);
+        selector = new Selector::NoveltySearch(graph, params);
+        selector->setNbNeighbors(2);
+        selector->setDescriptor(descriptor);
 
 
     }
@@ -87,12 +89,12 @@ TEST_F(NoveltySearchTest, CreateSelectionMetrics)
     ASSERT_NE(casted, nullptr);
 
     std::shared_ptr<const Selector::MapElites::MapElitesDescriptor> d = nullptr;
-    Selector::NoveltySearch fakeSearch(2, d, graph, params);
-    EXPECT_THROW(fakeSearch.createSelectionMetrics(), std::runtime_error);
+    selector->setDescriptor(d);
+    EXPECT_THROW(selector->createSelectionMetrics(), std::runtime_error);
 
     auto d2 = std::make_shared<Selector::MapElites::DefaultDescriptors::ActionValues>(); // NOT initialized
-    Selector::NoveltySearch fakeSearch2(2, d2, graph, params);
-    EXPECT_THROW(fakeSearch2.createSelectionMetrics(), std::runtime_error);
+    selector->setDescriptor(d);
+    EXPECT_THROW(selector->createSelectionMetrics(), std::runtime_error);
 }
 
 TEST_F(NoveltySearchTest, computeDistances) 
@@ -103,7 +105,7 @@ TEST_F(NoveltySearchTest, computeDistances)
     std::pair<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex *> r3 = createPairResult({1.0}, 2);
     std::multimap<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex*> results = {r0, r1, r2, r3};
 
-    std::map<const TPG::TPGVertex *, std::map<const TPG::TPGVertex *, double>, UniqueLess<TPG::TPGVertex>> distances = selector->computeDistances(results);
+    std::map<const TPG::TPGVertex *, std::map<const TPG::TPGVertex *, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> distances = selector->computeDistances(results);
     ASSERT_EQ(distances.size(), 4) << "Should be size 3";
 
     const std::array<std::array<size_t, 3>, 4> expectedIDs = {{
@@ -126,7 +128,7 @@ TEST_F(NoveltySearchTest, computeDistances)
         
         size_t idy = 0;
         for(auto itY = it->second.begin(); itY != it->second.end(); itY++) {
-            ASSERT_EQ(itY->first->getVertexID(), expectedIDs.at(idx).at(idy)) << "Should be good index";
+            EXPECT_EQ(itY->first->getVertexID(), expectedIDs.at(idx).at(idy)) << "Should be good index";
             
             ASSERT_NEAR(itY->second, expectedDistances.at(idx).at(idy), 0.00001) << "Should be good Distance";
          
@@ -144,7 +146,7 @@ TEST_F(NoveltySearchTest, computeNeighborsTest)
     const TPG::TPGVertex* vertex2 = &graph->addNewTeam();
     const TPG::TPGVertex* vertex3 = &graph->addNewTeam();
 
-    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>> distances;
+    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> distances;
     distances[vertex0] = {{vertex1, 0.1}, {vertex2, 0.3}, {vertex3, 1.0}};
     distances[vertex1] = {{vertex0, 0.1}, {vertex2, 0.2}, {vertex3, 0.9}};
     distances[vertex2] = {{vertex0, 0.3}, {vertex1, 0.2}, {vertex3, 0.7}};
@@ -179,7 +181,7 @@ TEST_F(NoveltySearchTest, computeNoveltyScore)
     const TPG::TPGVertex* vertex2 = &graph->addNewTeam();
     const TPG::TPGVertex* vertex3 = &graph->addNewTeam();
 
-    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>> distances;
+    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> distances;
 
     distances[vertex0] = {{vertex1, 0.1}, {vertex2, 0.3}, {vertex3, 1.0}};
     distances[vertex1] = {{vertex0, 0.1}, {vertex2, 0.2}, {vertex3, 0.9}};
@@ -251,6 +253,11 @@ TEST_F(NoveltySearchTest, doSelection)
     ASSERT_TRUE(graph->hasVertex(*r3.second));
     ASSERT_TRUE(graph->hasVertex(*r2.second));
     ASSERT_EQ(graph->getNbVertices(), 2);
+
+    selector->setNbNeighbors(0);
+    ASSERT_THROW(selector->doSelection(results, rng), std::runtime_error);
+    selector->setDescriptor(nullptr);
+    ASSERT_THROW(selector->doSelection(results, rng), std::runtime_error);
 } 
 
 

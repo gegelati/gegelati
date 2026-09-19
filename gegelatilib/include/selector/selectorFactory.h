@@ -12,6 +12,8 @@
 #include "selector/selector.h"
 #include "selector/tournamentSelector.h"
 #include "selector/truncationSelector.h"
+#include "selector/noveltySearch.h"
+#include "selector/NSLCSelector.h"
 
 namespace Selector {
 

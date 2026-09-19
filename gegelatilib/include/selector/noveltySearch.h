@@ -20,25 +20,37 @@ namespace Selector {
       protected:
 
         /// @brief The number of neighbors.
-        size_t nbNeighbors; 
+        size_t nbNeighbors = 0; 
         /// @brief shared ptr of the descirptor
-        std::shared_ptr<const MapElites::MapElitesDescriptor> descriptor;
+        std::shared_ptr<const MapElites::MapElitesDescriptor> descriptor = nullptr;
 
 
       public:
         /**
          * \brief Constructor for Selector.
          *
-         * \param[in] nbNeighbors The number of neighbors.
-         * \param[in] descriptor shared ptr of the descirptor
          * \param[in] graph shared pointer of the graph on which the selection
          * is done.
          * \param[in] params parameters used by the Selector.
          */
-        NoveltySearch(size_t nbNeighbors, std::shared_ptr<const MapElites::MapElitesDescriptor> descriptor, std::shared_ptr<TPG::TPGGraph> graph,
+        NoveltySearch(std::shared_ptr<TPG::TPGGraph> graph,
                  const Learn::LearningParameters& params)
-            : Selector{graph, params}, nbNeighbors{nbNeighbors}, descriptor{descriptor}
+            : Selector{graph, params}
         {
+        }
+
+        /**
+         * \brief Set the number of neighbors
+         */
+        void setNbNeighbors(size_t nbNeighbors) {
+          this->nbNeighbors = nbNeighbors;
+        }
+
+        /**
+         * \brief Set the descriptor
+         */
+        void setDescriptor(std::shared_ptr<const MapElites::MapElitesDescriptor> descriptor) {
+          this->descriptor = descriptor;
         }
 
         /**
@@ -47,7 +59,7 @@ namespace Selector {
          * \param[in,out] results a multimap containing root TPGVertex
          * associated to their score during an evaluation.
          */
-        virtual std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>> computeDistances(
+        virtual std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> computeDistances(
           const std::multimap<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex*>& results) const;
 
         /**
@@ -57,7 +69,7 @@ namespace Selector {
          * \param[in] nbNeighbors the N nearest neighbor
          */
         virtual std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<TPG::TPGVertex>> computeNeighbors(
-          const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>>& distances, size_t nbNeighbors) const;
+          const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>>& distances, size_t nbNeighbors) const;
 
         /**
          * \brief Compute the novelty score of each individual based on the distances to the compute nearest neighbors
@@ -65,7 +77,7 @@ namespace Selector {
          * Return list of vertices with ascending order
          */
         std::vector<std::pair<const TPG::TPGVertex*, double>> computeNoveltyScores(
-            const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>>& distances,
+            const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>>& distances,
             const std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<TPG::TPGVertex>>& neighbors) const;
 
         /**

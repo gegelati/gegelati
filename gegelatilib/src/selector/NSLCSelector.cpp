@@ -154,7 +154,11 @@ std::vector<const TPG::TPGVertex*> Selector::NSLCSelector::computeCrowdingDistan
 
 void Selector::NSLCSelector::doSelection(std::multimap<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex*>& results, Mutator::RNG& rng)
 {
-    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>> distances = this->computeDistances(results);
+    if(this->nbNeighbors == 0 || this->descriptor == nullptr) {
+        throw std::runtime_error("Selector::NoveltySearch::doSelection: Should have set nbNeighbors and/or descriptor.");
+    }
+
+    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> distances = this->computeDistances(results);
 
     std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<TPG::TPGVertex>> neighbors = this->computeNeighbors(distances, this->nbNeighbors);
 

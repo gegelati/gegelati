@@ -1,9 +1,9 @@
 #include "selector/NoveltySearch.h"
 
-std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>> Selector::NoveltySearch::computeDistances(
+std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> Selector::NoveltySearch::computeDistances(
           const std::multimap<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex*>& results) const
 {
-    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>> distances;
+    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> distances;
     for(const auto& pairX: results) {
         // Get values for X
         const TPG::TPGVertex* rootX = pairX.second;
@@ -13,7 +13,7 @@ std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueL
         std::vector<double> valuesX(
             metricsX->getMapDescriptors().at(this->descriptor));
 
-        std::map<const TPG::TPGVertex*, double> xMap;
+        std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>> xMap;
         for(const auto& pairY: results) {
             // Get values for Y
             const TPG::TPGVertex* rootY = pairY.second;
@@ -41,7 +41,7 @@ std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueL
 }
 
 std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<TPG::TPGVertex>> Selector::NoveltySearch::computeNeighbors(
-    const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>>& distances,
+    const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>>& distances,
     size_t nbNeighbors) const
 {
     std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<TPG::TPGVertex>> neighbors;
@@ -71,7 +71,7 @@ std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<T
 }
 
 std::vector<std::pair<const TPG::TPGVertex*, double>> Selector::NoveltySearch::computeNoveltyScores(
-    const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>>& distances,
+    const std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>>& distances,
     const std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<TPG::TPGVertex>>& neighbors) const
 {
     std::vector<std::pair<const TPG::TPGVertex*, double>> noveltyScores;
@@ -118,7 +118,11 @@ void Selector::NoveltySearch::truncationSelection(std::multimap<std::shared_ptr<
 
 void Selector::NoveltySearch::doSelection(std::multimap<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex*>& results, Mutator::RNG& rng)
 {
-    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double>, UniqueLess<TPG::TPGVertex>> distances = this->computeDistances(results);
+    if(this->nbNeighbors == 0 || this->descriptor == nullptr) {
+        throw std::runtime_error("Selector::NoveltySearch::doSelection: Should have set nbNeighbors and/or descriptor.");
+    }
+
+    std::map<const TPG::TPGVertex*, std::map<const TPG::TPGVertex*, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> distances = this->computeDistances(results);
 
     std::map<const TPG::TPGVertex*, std::vector<const TPG::TPGVertex*>, UniqueLess<TPG::TPGVertex>> neighbors = this->computeNeighbors(distances, this->nbNeighbors);
 

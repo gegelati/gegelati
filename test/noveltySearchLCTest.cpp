@@ -50,7 +50,9 @@ class NoveltySearchLCTest : public ::testing::Test
         descriptor->initDescriptor(*graph, *dummyEnv);
 
         
-        selector = new Selector::NSLCSelector(2, descriptor, graph, params);
+        selector = new Selector::NSLCSelector(graph, params);
+        selector->setNbNeighbors(2);
+        selector->setDescriptor(descriptor);
 
 
     }
@@ -84,7 +86,7 @@ TEST_F(NoveltySearchLCTest, computeNoveltyScore)
     std::multimap<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex*> results = {r0, r1, r2, r3};
 
     
-    std::map<const TPG::TPGVertex *, std::map<const TPG::TPGVertex *, double>, UniqueLess<TPG::TPGVertex>> distances = selector->computeDistances(results);
+    std::map<const TPG::TPGVertex *, std::map<const TPG::TPGVertex *, double, UniqueLess<TPG::TPGVertex>>, UniqueLess<TPG::TPGVertex>> distances = selector->computeDistances(results);
     
     std::map<const TPG::TPGVertex *, std::vector<const TPG::TPGVertex *>, UniqueLess<TPG::TPGVertex>> neighbors = selector->computeNeighbors(distances, 2);
     std::vector<std::pair<const TPG::TPGVertex*, double>> localCompetitionScores = selector->computeLCScores(results, neighbors);
@@ -223,7 +225,7 @@ TEST_F(NoveltySearchLCTest, computeCrowdingDistancesScores)
 TEST_F(NoveltySearchLCTest, doSelectionByHand)
 {
     size_t nbNeig = 5;
-    selector = new Selector::NSLCSelector(nbNeig, descriptor, graph, params);
+    selector->setNbNeighbors(nbNeig);
     std::pair<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex *> r0 = createPairResult({-30.0, 20.2}, 1);
     std::pair<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex *> r1 = createPairResult({0.9, 0.8}, 2);
     std::pair<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex *> r2 = createPairResult({1.7, 1.2}, 3);
@@ -263,7 +265,7 @@ TEST_F(NoveltySearchLCTest, doSelectionByHand)
 TEST_F(NoveltySearchLCTest, doSelection)
 {
     size_t nbNeig = 5;
-    selector = new Selector::NSLCSelector(nbNeig, descriptor, graph, params);
+    selector->setNbNeighbors(nbNeig);
     std::pair<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex *> r0 = createPairResult({-30.0, 20.2}, 1);
     std::pair<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex *> r1 = createPairResult({0.9, 0.8}, 2);
     std::pair<std::shared_ptr<Learn::EvaluationResult>, const TPG::TPGVertex *> r2 = createPairResult({1.7, 1.2}, 3);
@@ -284,6 +286,13 @@ TEST_F(NoveltySearchLCTest, doSelection)
     ASSERT_EQ(it->second->getVertexID(), r5.second->getVertexID());
     it ++;
     ASSERT_EQ(it->second->getVertexID(), r7.second->getVertexID());
+
+
+
+    selector->setNbNeighbors(0);
+    ASSERT_THROW(selector->doSelection(results, rng), std::runtime_error);
+    selector->setDescriptor(nullptr);
+    ASSERT_THROW(selector->doSelection(results, rng), std::runtime_error);
 }
 
 

@@ -21,15 +21,13 @@ namespace Selector {
         /**
          * \brief Constructor for Selector.
          *
-         * \param[in] nbNeighbors The number of neighbors.
-         * \param[in] descriptor shared ptr of the descirptor
          * \param[in] graph shared pointer of the graph on which the selection
          * is done.
          * \param[in] params parameters used by the Selector.
          */
-        NSLCSelector(size_t nbNeighbors, std::shared_ptr<const MapElites::MapElitesDescriptor> descriptor, std::shared_ptr<TPG::TPGGraph> graph,
+        NSLCSelector(std::shared_ptr<TPG::TPGGraph> graph,
                  const Learn::LearningParameters& params)
-            : NoveltySearch{nbNeighbors, descriptor, graph, params}
+            : NoveltySearch{graph, params}
         {
         }
 

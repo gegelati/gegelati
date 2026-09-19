@@ -120,6 +120,9 @@
 #include <selector/tournamentSelector.h>
 #include <selector/truncationSelector.h>
 
+#include <selector/noveltySearch.h>
+#include <selector/NSLCSelector.h>
+
 #include <tpg/policyStats.h>
 #include <tpg/tpgAbstractEngine.h>
 #include <tpg/tpgAction.h>
