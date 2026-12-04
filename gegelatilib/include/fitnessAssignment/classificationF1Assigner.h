@@ -23,7 +23,7 @@
             /**
              * \brief Default constructor
              *
-             * \param[in] name name of the assigner, only used to print it (e.g. in the summary of an evolution).
+             * \param[in] name name of the assigner, used to print and identify it (see Util::Named).
              */
             explicit ClassificationF1Assigner(std::string name = "ClassificationF1Assigner") : Assigner(Metrics::PredictionMetric::staticHash(), std::move(name)) {};
             

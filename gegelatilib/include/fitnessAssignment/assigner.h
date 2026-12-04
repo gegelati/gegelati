@@ -28,7 +28,7 @@
              * \brief Default constructor
              *
              * \param[in] metricHash Hash used by the assigner to map from the metric to the fitness.
-             * \param[in] name name of the assigner, only used to print it (see Util::Named).
+             * \param[in] name name of the assigner, used to print and identify it (see Util::Named).
              */
             Assigner(uint64_t metricHash, std::string name = "Assigner") : Util::Named(std::move(name)), metricHash{metricHash} {};
             

@@ -18,7 +18,7 @@
              * \brief Default constructor
              *
              * \param[in] metricHash Hash used by the assigner to map from the metric to the fitness: should be a ScalarMetric.
-             * \param[in] name name of the assigner, only used to print it (e.g. in the summary of an evolution).
+             * \param[in] name name of the assigner, used to print and identify it (see Util::Named).
              */
             explicit DefaultAssigner(uint64_t metricHash, std::string name = "DefaultAssigner") : Assigner(metricHash, std::move(name)) {};
             

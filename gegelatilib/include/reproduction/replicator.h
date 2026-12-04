@@ -27,7 +27,7 @@
         /**
          * \brief Main Reproducer constructor.
          *
-         * \param[in] name name of the reproducer, only used to print it (e.g. in the summary of an evolution).
+         * \param[in] name name of the reproducer, used to print and identify it (see Util::Named).
          */
         explicit Replicator(std::string name = "Replicator") : Reproducer(std::move(name)) {};
 

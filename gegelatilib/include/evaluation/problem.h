@@ -88,7 +88,7 @@ namespace Evaluation {
          * \param[in] inputDimensions the dimensions of the input sources.
          * \param[in] outputDimension the dimensions of the output source.
          * \param[in] problemSeed unique seed of the problem.
-         * \param[in] name name of the problem, only used to print it (see Util::Named).
+         * \param[in] name name of the problem, used to print and identify it (see Util::Named).
          */
         Problem(const std::vector<Dimensions::Requirement>& inputDimensions, const Dimensions::Requirement& outputDimension, uint64_t problemSeed = 0,
                 std::string name = "Problem") : Util::Named(std::move(name)), inputDimensions(inputDimensions), outputDimension(outputDimension), problemSeed(problemSeed)  {};

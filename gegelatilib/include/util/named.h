@@ -10,8 +10,8 @@ namespace Util {
     /**
      * \brief Base class of the objects that have a name to be printed, like the layers of a deep learning framework.
      *
-     * The name is only for printing (summary of an evolution, logs, error messages): two objects of the same class, e.g. two
-     * tournament selectors, can be given different names to tell them apart. It is not an identifier.
+     * The name is used to print the object (summary of an evolution, logs, error messages), and to identify it in the data of an
+     * evolution: two different components of the same evolution, e.g. two tournament selectors, must have different names.
      *
      * getDetails describes the object with its parameters. By default it is the name, and the classes that have parameters
      * override it, usually as name(parameters), e.g. "Small(size 3, with replacement)". Writing an object in a stream writes its name.
@@ -25,7 +25,7 @@ namespace Util {
         /**
          * \brief Constructor.
          *
-         * \param[in] name the name of the object, only used to print it.
+         * \param[in] name the name of the object, used to print and identify it.
          */
         explicit Named(std::string name) : name{std::move(name)} {}
 

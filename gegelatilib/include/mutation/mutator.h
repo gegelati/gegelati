@@ -37,7 +37,7 @@
         /**
          * \brief Main Mutator constructor.
          *
-         * \param[in] name name of the mutator, only used to print it (see Util::Named).
+         * \param[in] name name of the mutator, used to print and identify it (see Util::Named).
          */
         Mutator(std::string name = "Mutator") : Util::Named(std::move(name)) {};
 

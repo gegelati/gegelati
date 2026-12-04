@@ -28,7 +28,7 @@
         /**
          * \brief Main Reproducer constructor.
          *
-         * \param[in] name name of the reproducer, only used to print it (see Util::Named).
+         * \param[in] name name of the reproducer, used to print and identify it (see Util::Named).
          */
         Reproducer(std::string name = "Reproducer") : Util::Named(std::move(name)) {};
 

@@ -28,7 +28,7 @@
              * \brief Default constructor
              * 
              * \param[in] replacement Boolean indicating wether this selection mechanism allows replacement.
-             * \param[in] name name of the selector, only used to print it (see Util::Named).
+             * \param[in] name name of the selector, used to print and identify it (see Util::Named).
              */
             Selector(bool replacement, std::string name = "Selector") : Util::Named(std::move(name)), replacement{replacement} {};
             

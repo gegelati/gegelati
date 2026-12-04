@@ -18,7 +18,7 @@
              * \brief Constructor.
              *
              * \param[in] replacement indicates if the same individual can be selected several times.
-             * \param[in] name name of the selector, only used to print it (e.g. in the summary of an evolution).
+             * \param[in] name name of the selector, used to print and identify it (see Util::Named).
              */
             RandomSelector(bool replacement, std::string name = "RandomSelector") : Selector(replacement, std::move(name)) {}
 

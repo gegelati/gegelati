@@ -22,7 +22,7 @@
              *
              * \param[in] sizeTournament number of candidates of each tournament.
              * \param[in] replacement indicates if the same individual can be selected several times.
-             * \param[in] name name of the selector, only used to print it (e.g. in the summary of an evolution).
+             * \param[in] name name of the selector, used to print and identify it (see Util::Named).
              */
             TournamentSelector(size_t sizeTournament, bool replacement = true, std::string name = "TournamentSelector")
                 : Selector(replacement, std::move(name)), sizeTournament{sizeTournament} {}

@@ -17,7 +17,7 @@
             /**
              * \brief Constructor, the selection is without replacement.
              *
-             * \param[in] name name of the selector, only used to print it (e.g. in the summary of an evolution).
+             * \param[in] name name of the selector, used to print and identify it (see Util::Named).
              */
             explicit TruncationSelector(std::string name = "TruncationSelector") : Selector(false, std::move(name)) {}
 
