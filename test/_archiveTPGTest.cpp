@@ -424,9 +424,9 @@ TEST_F(TPGAlgoTest, customEvolutionTPG3) {
     evolutionModule->addSubModule(std::make_shared<Evolution::ExportStep>(config.names.population, MNIST_DATA_LOCATION + str, false, config.names.trainingFitness, "ExportBest"));
 
 
-    Evolution::EvolutionData& state = evolutionModule->evolve(40, 4);
+    Evolution::EvolutionData& data = evolutionModule->evolve(40, 4);
 
-    EXPECT_EQ(13348146703180701991U, state.rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
+    EXPECT_EQ(13348146703180701991U, data.rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
     EXPECT_EQ(60417, Individual::getIndividualIDCounter()) << "bouh bouh bouh th determinism";
 }
 

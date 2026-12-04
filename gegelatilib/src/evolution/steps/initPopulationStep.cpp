@@ -18,10 +18,10 @@ std::string Evolution::InitPopulationStep::details() const
     return std::to_string(this->size) + " individuals";
 }
 
-void Evolution::InitPopulationStep::apply(EvolutionData& state)
+void Evolution::InitPopulationStep::apply(EvolutionData& data)
 {
     std::vector<std::shared_ptr<Individual>> individuals = Mutation::initIndividuals(
-        *state.get<Mutation::Mutator>(this->mutator), state.get<const Representations::Representation>(this->representation),
-        *state.get<GraphBased::GenotypeGenerator>(this->generator), this->size, state.rng);
-    state.set(this->individuals, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::move(individuals)));
+        *data.get<Mutation::Mutator>(this->mutator), data.get<const Representations::Representation>(this->representation),
+        *data.get<GraphBased::GenotypeGenerator>(this->generator), this->size, data.rng);
+    data.set(this->individuals, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::move(individuals)));
 }

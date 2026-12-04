@@ -205,9 +205,9 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionLGP2) {
     basic.nbTrainingIterations = 3;
     basic.nbThreads = 10;
     auto evolutionModule = basic.buildModule();
-    Evolution::EvolutionData& state = evolutionModule->evolve(20, 4);
+    Evolution::EvolutionData& data = evolutionModule->evolve(20, 4);
 
-    ASSERT_EQ(1704165046166301501U, state.rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
+    ASSERT_EQ(1704165046166301501U, data.rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
 }
 
 TEST_F(EvolutionAlgorithmTest, predictionEvolution) {
@@ -234,11 +234,11 @@ TEST_F(EvolutionAlgorithmTest, predictionEvolution) {
     basic.nbOffspring = 50;
     basic.nbTrainingIterations = dataSet->size();
     auto evolutionModule = basic.buildModule();
-    Evolution::EvolutionData& state = evolutionModule->evolve(10, 4);
+    Evolution::EvolutionData& data = evolutionModule->evolve(10, 4);
 
     // Always predicting the same class is right half of the time.
-    const std::map<uint64_t, double>& fitness = *state.get<std::map<uint64_t, double>>(basic.names.trainingFitness);
-    const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(basic.names.population);
+    const std::map<uint64_t, double>& fitness = *data.get<std::map<uint64_t, double>>(basic.names.trainingFitness);
+    const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(basic.names.population);
     const auto best = Util::bestIndividual({individuals.begin(), individuals.end()}, fitness);
     EXPECT_EQ(fitness.at(best->getIndividualID()), 1.0) << "Should learn to solve the problem";
 }
@@ -430,7 +430,7 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipeline) {
     Evolution::OriginTPGEvolutionConfig tpg = makeTPG(tpgRep, lgpRep, problem, 100, 100, 3);
     auto evolutionModule = tpg.buildModule();
     const Evolution::BasicEvolutionConfig::Names population;
-    Evolution::EvolutionData& state = evolutionModule->evolve(20, 4);
+    Evolution::EvolutionData& data = evolutionModule->evolve(20, 4);
 
     // Steps of the preset
     const std::string summary = evolutionModule->summary();
@@ -439,13 +439,13 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipeline) {
     }
 
     // The archive is a data of the population, filled with inputs of the population.
-    ASSERT_TRUE(state.has(Evolution::OriginTPGEvolutionConfig::TPGNames().archive));
-    const std::shared_ptr<const Evaluation::DataSet> archive = state.get<Evaluation::DataSet>(Evolution::OriginTPGEvolutionConfig::TPGNames().archive);
+    ASSERT_TRUE(data.has(Evolution::OriginTPGEvolutionConfig::TPGNames().archive));
+    const std::shared_ptr<const Evaluation::DataSet> archive = data.get<Evaluation::DataSet>(Evolution::OriginTPGEvolutionConfig::TPGNames().archive);
     EXPECT_GT(archive->size(), 0U);
     EXPECT_LE(archive->size(), 50U);
 
     // Every vertex of the graphs is valid, with a number of nodes following the representation.
-    const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(population.population);
+    const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(population.population);
     const std::vector<std::shared_ptr<const Individual>> vertices = Evolution::getAllVertices({individuals.begin(), individuals.end()});
     ASSERT_FALSE(vertices.empty());
     for(const std::shared_ptr<const Individual>& vertex: vertices) {
@@ -453,7 +453,7 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipeline) {
         EXPECT_LE(vertex->getGenotype().getNodeGroup(0).getSize(), 10U);
     }
     EXPECT_FALSE(Evolution::getMembersOf(vertices, *lgpRep).empty());
-    EXPECT_NE(Util::bestIndividual({individuals.begin(), individuals.end()}, *state.get<std::map<uint64_t, double>>(population.trainingFitness)), nullptr);
+    EXPECT_NE(Util::bestIndividual({individuals.begin(), individuals.end()}, *data.get<std::map<uint64_t, double>>(population.trainingFitness)), nullptr);
 }
 
 TEST_F(EvolutionAlgorithmTest, originTPGPipelineIsDeterministicWithThreads) {
@@ -470,10 +470,10 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipelineIsDeterministicWithThreads) {
         Evolution::OriginTPGEvolutionConfig tpg = makeTPG(tpgRep, lgpRep, problem, 100, 100, 3);
         tpg.nbThreads = nbThreads[idx];
         auto evolutionModule = tpg.buildModule();
-        Evolution::EvolutionData& state = evolutionModule->evolve(20, 4);
-        lastRng[idx] = state.rng.uniformSample<uint64_t>(0, UINT64_MAX);
+        Evolution::EvolutionData& data = evolutionModule->evolve(20, 4);
+        lastRng[idx] = data.rng.uniformSample<uint64_t>(0, UINT64_MAX);
         nbIndividuals[idx] = Individual::getIndividualIDCounter();
-        const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population);
+        const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population);
         nbVertices[idx] = Evolution::getAllVertices({individuals.begin(), individuals.end()}).size();
     }
 
@@ -496,24 +496,24 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipelineProtectsAggregatedVertices) {
     // After each generation, no root is referenced by another root.
     size_t nbChecks = 0;
     const auto individuals = Evolution::BasicEvolutionConfig::Names().population;
-    evolutionModule->addSubModule(std::make_shared<Evolution::LambdaStep>("CheckRoots", [&nbChecks, individuals](Evolution::EvolutionData& state) {
+    evolutionModule->addSubModule(std::make_shared<Evolution::LambdaStep>("CheckRoots", [&nbChecks, individuals](Evolution::EvolutionData& data) {
         std::set<uint64_t> roots;
-        for(const auto& root: *state.get<std::vector<std::shared_ptr<Individual>>>(individuals)) {
+        for(const auto& root: *data.get<std::vector<std::shared_ptr<Individual>>>(individuals)) {
             roots.insert(root->getIndividualID());
         }
-        for(const auto& root: *state.get<std::vector<std::shared_ptr<Individual>>>(individuals)) {
+        for(const auto& root: *data.get<std::vector<std::shared_ptr<Individual>>>(individuals)) {
             for(const auto& subVertex: Evolution::getSubVertices(*root)) {
                 EXPECT_EQ(roots.count(subVertex->getIndividualID()), 0U) << "A referenced vertex should not be a root";
             }
         }
         nbChecks++;
     }, std::set<std::string>{individuals}));
-    Evolution::EvolutionData& state = evolutionModule->evolve(30, 4);
-    const size_t nbProtected = state.get<std::map<uint64_t, std::shared_ptr<Individual>>>(Evolution::OriginTPGEvolutionConfig::TPGNames().protectedVertices)->size();
+    Evolution::EvolutionData& data = evolutionModule->evolve(30, 4);
+    const size_t nbProtected = data.get<std::map<uint64_t, std::shared_ptr<Individual>>>(Evolution::OriginTPGEvolutionConfig::TPGNames().protectedVertices)->size();
 
     EXPECT_EQ(nbChecks, 30U);
     // Every protected vertex is still reachable, through the graphs of the population.
-    const std::vector<std::shared_ptr<Individual>>& roots = *state.get<std::vector<std::shared_ptr<Individual>>>(individuals);
+    const std::vector<std::shared_ptr<Individual>>& roots = *data.get<std::vector<std::shared_ptr<Individual>>>(individuals);
     EXPECT_GE(Evolution::getAllVertices({roots.begin(), roots.end()}).size(), roots.size() + nbProtected);
 }
 
@@ -529,8 +529,8 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipelineWithoutProtection) {
     EXPECT_FALSE(evolutionModule->has("ProtectAggregated"));
     EXPECT_FALSE(evolutionModule->has("UpdateArchive"));
     EXPECT_FALSE(evolutionModule->getInitialization()->has("CreateArchive"));
-    Evolution::EvolutionData& state = evolutionModule->evolve(5, 4);
-    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)->size(), 50U);
+    Evolution::EvolutionData& data = evolutionModule->evolve(5, 4);
+    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)->size(), 50U);
 }
 
 TEST_F(EvolutionAlgorithmTest, originTPGSettingsAreChecked) {
@@ -585,8 +585,8 @@ TEST_F(EvolutionAlgorithmTest, originTPGGeneratorAndMutation) {
     tpg.logOutput = nullptr;
     tpg.mutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5);
     auto evolutionModule = tpg.buildModule();
-    Evolution::EvolutionData& state = evolutionModule->evolve(3, 4);
-    EXPECT_EQ(state.get<Mutation::Mutator>("PointMutator"), tpg.mutation);
+    Evolution::EvolutionData& data = evolutionModule->evolve(3, 4);
+    EXPECT_EQ(data.get<Mutation::Mutator>("PointMutator"), tpg.mutation);
 
     // The generator is ignored with a warning, which is not written when the same settings are built twice.
     testing::internal::CaptureStderr();
@@ -606,10 +606,10 @@ TEST_F(EvolutionAlgorithmTest, originTPGFixedArchive) {
     Evolution::OriginTPGEvolutionConfig tpg = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
     tpg.isArchiveFixed = true;
     auto evolutionModule = tpg.buildModule();
-    Evolution::EvolutionData& state = evolutionModule->evolve(0, 4);
+    Evolution::EvolutionData& data = evolutionModule->evolve(0, 4);
 
     // The inputs of the archive are sampled during the initialization, then they do not change.
-    const std::shared_ptr<const Evaluation::DataSet> archive = state.get<Evaluation::DataSet>(Evolution::OriginTPGEvolutionConfig::TPGNames().archive);
+    const std::shared_ptr<const Evaluation::DataSet> archive = data.get<Evaluation::DataSet>(Evolution::OriginTPGEvolutionConfig::TPGNames().archive);
     const size_t size = archive->size();
     ASSERT_GT(size, 0U);
     const Data::DataValue firstInput = archive->getInputsAt(0).at(0).clone();

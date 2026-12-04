@@ -23,11 +23,11 @@ std::string Evolution::SelectStep::details() const
     return std::to_string(this->nbSelected) + " selected";
 }
 
-void Evolution::SelectStep::apply(EvolutionData& state)
+void Evolution::SelectStep::apply(EvolutionData& data)
 {
     std::unordered_map<uint64_t, std::shared_ptr<Individual>> index;
     for(const std::string& candidate: this->candidates) {
-        const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(candidate);
+        const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(candidate);
         for(const std::shared_ptr<Individual>& individual: individuals) {
             index.emplace(individual->getIndividualID(), individual);
         }
@@ -35,18 +35,18 @@ void Evolution::SelectStep::apply(EvolutionData& state)
 
     // Only the fitness of the candidates is used.
     std::map<uint64_t, double> candidatesFitness;
-    const std::map<uint64_t, double>& fitnessValues = *state.get<std::map<uint64_t, double>>(this->fitness);
+    const std::map<uint64_t, double>& fitnessValues = *data.get<std::map<uint64_t, double>>(this->fitness);
     for(const auto& [id, value]: fitnessValues) {
         if(index.count(id) > 0) {
             candidatesFitness.insert(std::make_pair(id, value));
         }
     }
 
-    const std::vector<uint64_t> ids = state.get<Selection::Selector>(this->selector)->select(candidatesFitness, this->nbSelected, state.rng);
+    const std::vector<uint64_t> ids = data.get<Selection::Selector>(this->selector)->select(candidatesFitness, this->nbSelected, data.rng);
 
     std::shared_ptr<std::vector<std::shared_ptr<Individual>>> individuals = std::make_shared<std::vector<std::shared_ptr<Individual>>>();
     for(uint64_t id: ids) {
         individuals->push_back(index.at(id));
     }
-    state.set(this->selected, std::move(individuals));
+    data.set(this->selected, std::move(individuals));
 }

@@ -16,8 +16,8 @@ std::string Evolution::MutateStep::details() const
     return std::to_string(this->nbThreads) + " thread(s)";
 }
 
-void Evolution::MutateStep::apply(EvolutionData& state)
+void Evolution::MutateStep::apply(EvolutionData& data)
 {
-    Mutation::mutateIndividualsInParallel(*state.get<Mutation::Mutator>(this->mutator), *state.get<std::vector<std::shared_ptr<Individual>>>(this->individuals),
-                                          *state.get<GraphBased::GenotypeGenerator>(this->generator), state.rng, this->nbThreads);
+    Mutation::mutateIndividualsInParallel(*data.get<Mutation::Mutator>(this->mutator), *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals),
+                                          *data.get<GraphBased::GenotypeGenerator>(this->generator), data.rng, this->nbThreads);
 }

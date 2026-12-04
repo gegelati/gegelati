@@ -60,7 +60,7 @@ namespace Evolution {
             /// Inherited from Module
             virtual std::string details() const override;
             /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
     /**
@@ -110,7 +110,7 @@ namespace Evolution {
                                 std::string archive = "", std::string vertices = "", double teamDestinationProbability = 0.005, std::string name = "UpdateGenerator");
 
             /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
     /**
@@ -141,7 +141,7 @@ namespace Evolution {
             }
 
             /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
     /**
@@ -183,10 +183,10 @@ namespace Evolution {
             static Data::DataValue computeMemberAnswer(const std::vector<Data::DataValue>& inputs, const std::vector<std::shared_ptr<const Individual>>& members);
 
             /// Sample new inputs from the metrics of the roots, and compute the answers of the members.
-            void updateArchive(EvolutionData& state, Evaluation::DataSet& archive) const;
+            void updateArchive(EvolutionData& data, Evaluation::DataSet& archive) const;
 
             /// Update the answers of the members on the inputs already in the archive.
-            void updateArchiveOutputs(EvolutionData& state, Evaluation::DataSet& archive) const;
+            void updateArchiveOutputs(EvolutionData& data, Evaluation::DataSet& archive) const;
 
         public:
             /**
@@ -213,7 +213,7 @@ namespace Evolution {
             /// Inherited from Module
             virtual std::string details() const override;
             /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
     /**
@@ -223,8 +223,8 @@ namespace Evolution {
      * from the roots as long as one of its aggregators is still reachable from the roots. When its last aggregator
      * disappears, it comes back in the roots.
      *
-     * The protected vertices and their aggregators are data of the state, created empty when the step runs
-     * during the initialization. The step keeps nothing, so the evolution can be resumed from its state.
+     * The protected vertices and their aggregators are data of the evolution, created empty when the step runs
+     * during the initialization. The step keeps nothing, so the evolution can be resumed from its data.
      */
     class ProtectAggregatedStep : public Module {
         protected:
@@ -257,7 +257,7 @@ namespace Evolution {
             }
 
             /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
 }; // namespace Evolution

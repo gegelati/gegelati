@@ -143,19 +143,19 @@ namespace Evolution {
         /**
          * \brief Return the number of vertices of the graphs of a population (see getAllVertices).
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in] roots name of the roots of the graphs, the individuals of the population.
          */
-        static double getNbVertices(const EvolutionData& state, const std::string& roots);
+        static double getNbVertices(const EvolutionData& data, const std::string& roots);
 
         /**
          * \brief Return the number of members used by the graphs of a population (see getMembersOf).
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in] roots name of the roots of the graphs, the individuals of the population.
          * \param[in] memberRepresentation name of the representation of the members, a component of the data.
          */
-        static double getNbMembers(const EvolutionData& state, const std::string& roots, const std::string& memberRepresentation);
+        static double getNbMembers(const EvolutionData& data, const std::string& roots, const std::string& memberRepresentation);
     };
 
 }; // namespace Evolution

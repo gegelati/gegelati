@@ -60,7 +60,7 @@ namespace Evolution {
             /// Data accessible by the module.
             std::shared_ptr<Evolution::EvolutionData> data;
 
-            /// Module run once on a state before the step first runs, null if none.
+            /// Module run once on the data before the step first runs, null if none.
             std::shared_ptr<Module> initialization = nullptr;
 
             /// Indicates if the initialization of the module (and of its modules) was run, see evolve.
@@ -164,7 +164,7 @@ namespace Evolution {
             double getLastDuration() const { return this->lastDuration; }
 
             /**
-             * \brief Set the step run once on a state before this step first runs.
+             * \brief Set the step run once on the data before this step first runs.
              *
              * It typically creates the data the step needs, e.g. the first population. It runs
              * during the generation EvolutionData::initGeneration. It shares the data of this module.
@@ -280,13 +280,13 @@ namespace Evolution {
             size_t size() const { return this->steps.size(); }
 
             /**
-             * \brief Return the names of the data of the state that must be filled before this step runs.
+             * \brief Return the names of the data that must be filled before this step runs.
              *
              * A step returns the names it declared with require. For a container, it is the data required by a step and not provided by a previous one.
              */
             std::set<std::string> requiredData() const;
 
-            /// Return the names of the data of the state filled or updated by this step (for a container, by its steps).
+            /// Return the names of the data filled or updated by this step (for a container, by its steps).
             std::set<std::string> providedData() const;
 
             /// Return an optional one line description of the parameters of the step, used in summaries.
@@ -308,9 +308,9 @@ namespace Evolution {
              * The default implementation is the one of a container: it runs the steps that run during the current
              * generation and times them (see getLastDuration). A leaf overrides it.
              *
-             * \param[in,out] state the state of the evolution read and updated by the step.
+             * \param[in,out] data the data of the evolution read and updated by the step.
              */
-            virtual void apply(EvolutionData& state);
+            virtual void apply(EvolutionData& data);
 
             /**
              * \brief Start a new evolution and run it.
@@ -370,7 +370,7 @@ namespace Evolution {
             void checkAdded(const std::shared_ptr<Module>& step, const std::string& replaced = "") const;
 
             /// Run the initialization of the module, then the ones of its modules, without checking the data.
-            void runInitialization(EvolutionData& state);
+            void runInitialization(EvolutionData& data);
 
             /// Return the names of some data, separated by commas.
             static std::string listNames(const std::set<std::string>& names);

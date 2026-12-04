@@ -48,10 +48,10 @@ namespace Evolution {
             void writeHeader();
 
             /// Write the row of the current generation, with the values computed by the columns.
-            void writeRow(const EvolutionData& state);
+            void writeRow(const EvolutionData& data);
 
             /// Write the header, then the row of the initial state (the initialization of the module).
-            void writeInitialRows(EvolutionData& state);
+            void writeInitialRows(EvolutionData& data);
 
         public:
             /**
@@ -71,7 +71,7 @@ namespace Evolution {
             void setColumnWidth(size_t width) { this->columnWidth = width; }
 
             /// Inherited from Module: computes the columns, then writes the row.
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
 }; // namespace Evolution

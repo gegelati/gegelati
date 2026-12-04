@@ -72,48 +72,48 @@ class TPGStepsTest : public ::testing::Test
     }
 
     // Replace the individuals of the population of roots.
-    void setRoots(Evolution::EvolutionData& state, const std::vector<std::shared_ptr<Individual>>& individuals) const
+    void setRoots(Evolution::EvolutionData& data, const std::vector<std::shared_ptr<Individual>>& individuals) const
     {
-        state.set(this->roots.population, std::make_shared<std::vector<std::shared_ptr<Individual>>>(individuals));
+        data.set(this->roots.population, std::make_shared<std::vector<std::shared_ptr<Individual>>>(individuals));
     }
 
     // Number of vertices protected by a ProtectAggregatedStep.
-    size_t nbProtected(const Evolution::EvolutionData& state) const
+    size_t nbProtected(const Evolution::EvolutionData& data) const
     {
-        return state.get<std::map<uint64_t, std::shared_ptr<Individual>>>(this->protectedKey)->size();
+        return data.get<std::map<uint64_t, std::shared_ptr<Individual>>>(this->protectedKey)->size();
     }
 
     // Initialize the data of a ProtectAggregatedStep, as the initialization of an evolution does.
-    void initProtection(Evolution::ProtectAggregatedStep& step, Evolution::EvolutionData& state) const
+    void initProtection(Evolution::ProtectAggregatedStep& step, Evolution::EvolutionData& data) const
     {
-        const uint64_t generation = state.generation;
-        state.generation = Evolution::EvolutionData::initGeneration;
-        state.erase(protectedKey);
-    state.erase(aggregatorsKey);
-    step.apply(state);
-        state.generation = generation;
+        const uint64_t generation = data.generation;
+        data.generation = Evolution::EvolutionData::initGeneration;
+        data.erase(protectedKey);
+    data.erase(aggregatorsKey);
+    step.apply(data);
+        data.generation = generation;
     }
 
     // Individuals of the population of roots.
-    std::vector<std::shared_ptr<const Individual>> rootsOf(const Evolution::EvolutionData& state) const
+    std::vector<std::shared_ptr<const Individual>> rootsOf(const Evolution::EvolutionData& data) const
     {
-        const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(this->roots.population);
+        const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(this->roots.population);
         return {individuals.begin(), individuals.end()};
     }
 
-    // State where the roots have a "fitness", and empty "metrics".
-    Evolution::EvolutionData makeState(const std::vector<std::shared_ptr<Individual>>& individuals) const
+    // Data where the roots have a "fitness", and empty "metrics".
+    Evolution::EvolutionData makeData(const std::vector<std::shared_ptr<Individual>>& individuals) const
     {
-        Evolution::EvolutionData state;
-        state.generation = 1;
-        this->setRoots(state, individuals);
+        Evolution::EvolutionData data;
+        data.generation = 1;
+        this->setRoots(data, individuals);
         auto fitness = std::make_shared<std::map<uint64_t, double>>();
         for(const std::shared_ptr<const Individual>& individual: individuals) {
             (*fitness)[individual->getIndividualID()] = 1.0;
         }
-        state.set(this->roots.trainingFitness, fitness);
-        state.set(this->roots.trainingMetrics, std::make_shared<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>());
-        return state;
+        data.set(this->roots.trainingFitness, fitness);
+        data.set(this->roots.trainingMetrics, std::make_shared<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>());
+        return data;
     }
 };
 
@@ -147,46 +147,46 @@ TEST_F(TPGStepsTest, protectAggregated)
 
     Evolution::ProtectAggregatedStep step{roots.population, protectedKey, aggregatorsKey};
     EXPECT_EQ(step.providedData(), (std::set<std::string>{roots.population, protectedKey, aggregatorsKey}));
-    Evolution::EvolutionData state = makeState({leaf1, leaf2, vertexA});
-    EXPECT_THROW(step.apply(state), std::runtime_error) << "The protection must be initialized first";
-    initProtection(step, state);
-    ASSERT_NO_THROW(step.apply(state));
+    Evolution::EvolutionData data = makeData({leaf1, leaf2, vertexA});
+    EXPECT_THROW(step.apply(data), std::runtime_error) << "The protection must be initialized first";
+    initProtection(step, data);
+    ASSERT_NO_THROW(step.apply(data));
 
     // The leaf referenced by A is not a root anymore.
-    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{leaf2->getIndividualID(), vertexA->getIndividualID()}));
-    EXPECT_EQ(nbProtected(state), 1U);
+    EXPECT_EQ(idsOf(rootsOf(data)), (std::vector<uint64_t>{leaf2->getIndividualID(), vertexA->getIndividualID()}));
+    EXPECT_EQ(nbProtected(data), 1U);
 
     // Nothing changes while the aggregator is alive.
-    ASSERT_NO_THROW(step.apply(state));
-    EXPECT_EQ(rootsOf(state).size(), 2U);
-    EXPECT_EQ(nbProtected(state), 1U);
+    ASSERT_NO_THROW(step.apply(data));
+    EXPECT_EQ(rootsOf(data).size(), 2U);
+    EXPECT_EQ(nbProtected(data), 1U);
 
     // The aggregator disappears: the leaf comes back, ordered by ID.
-    setRoots(state, {leaf2});
-    ASSERT_NO_THROW(step.apply(state));
-    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{leaf1->getIndividualID(), leaf2->getIndividualID()}));
-    EXPECT_EQ(nbProtected(state), 0U);
+    setRoots(data, {leaf2});
+    ASSERT_NO_THROW(step.apply(data));
+    EXPECT_EQ(idsOf(rootsOf(data)), (std::vector<uint64_t>{leaf1->getIndividualID(), leaf2->getIndividualID()}));
+    EXPECT_EQ(nbProtected(data), 0U);
 
     // A new evolution forgets the protected vertices.
-    setRoots(state, {leaf1, vertexA});
-    step.apply(state);
-    EXPECT_EQ(nbProtected(state), 1U);
-    state.generation = Evolution::EvolutionData::initGeneration;
-    state.erase(protectedKey);
-    state.erase(aggregatorsKey);
-    step.apply(state);
-    EXPECT_EQ(nbProtected(state), 0U);
+    setRoots(data, {leaf1, vertexA});
+    step.apply(data);
+    EXPECT_EQ(nbProtected(data), 1U);
+    data.generation = Evolution::EvolutionData::initGeneration;
+    data.erase(protectedKey);
+    data.erase(aggregatorsKey);
+    step.apply(data);
+    EXPECT_EQ(nbProtected(data), 0U);
 
-    // The protected vertices are data of the state, the step keeps nothing: another step object continues the evolution.
-    state.generation = 1;
-    setRoots(state, {leaf1, vertexA});
-    step.apply(state);
+    // The protected vertices are data of the evolution, the step keeps nothing: another step object continues the evolution.
+    data.generation = 1;
+    setRoots(data, {leaf1, vertexA});
+    step.apply(data);
     Evolution::ProtectAggregatedStep otherStep{roots.population, protectedKey, aggregatorsKey};
-    EXPECT_EQ(nbProtected(state), 1U);
-    setRoots(state, {leaf2});
-    otherStep.apply(state);
-    EXPECT_EQ(nbProtected(state), 0U) << "The leaf comes back when its aggregator disappears";
-    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{leaf1->getIndividualID(), leaf2->getIndividualID()}));
+    EXPECT_EQ(nbProtected(data), 1U);
+    setRoots(data, {leaf2});
+    otherStep.apply(data);
+    EXPECT_EQ(nbProtected(data), 0U) << "The leaf comes back when its aggregator disappears";
+    EXPECT_EQ(idsOf(rootsOf(data)), (std::vector<uint64_t>{leaf1->getIndividualID(), leaf2->getIndividualID()}));
 }
 
 TEST_F(TPGStepsTest, protectAggregatedChains)
@@ -196,22 +196,22 @@ TEST_F(TPGStepsTest, protectAggregatedChains)
     std::shared_ptr<Individual> vertexB = makeVertex(rep, member, {vertexA});
 
     Evolution::ProtectAggregatedStep step{roots.population, protectedKey, aggregatorsKey};
-    Evolution::EvolutionData state = makeState({leaf, vertexA, vertexB});
-    initProtection(step, state);
-    step.apply(state);
+    Evolution::EvolutionData data = makeData({leaf, vertexA, vertexB});
+    initProtection(step, data);
+    step.apply(data);
 
     // Only the top of the chain is a root, but the whole chain stays protected while it lives.
-    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{vertexB->getIndividualID()}));
-    EXPECT_EQ(nbProtected(state), 2U);
-    step.apply(state);
-    EXPECT_EQ(nbProtected(state), 2U);
-    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{vertexB->getIndividualID()}));
+    EXPECT_EQ(idsOf(rootsOf(data)), (std::vector<uint64_t>{vertexB->getIndividualID()}));
+    EXPECT_EQ(nbProtected(data), 2U);
+    step.apply(data);
+    EXPECT_EQ(nbProtected(data), 2U);
+    EXPECT_EQ(idsOf(rootsOf(data)), (std::vector<uint64_t>{vertexB->getIndividualID()}));
 
     // When the top dies, A comes back as a root with its own protected leaf.
-    setRoots(state, {});
-    step.apply(state);
-    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{vertexA->getIndividualID()}));
-    EXPECT_EQ(nbProtected(state), 1U);
+    setRoots(data, {});
+    step.apply(data);
+    EXPECT_EQ(idsOf(rootsOf(data)), (std::vector<uint64_t>{vertexA->getIndividualID()}));
+    EXPECT_EQ(nbProtected(data), 1U);
 }
 
 TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
@@ -221,32 +221,32 @@ TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
     EXPECT_EQ(create.providedData(), (std::set<std::string>{archiveKey}));
     EXPECT_EQ(update.requiredData().count(archiveKey), 1U);
 
-    Evolution::EvolutionData state;
-    state.set(memberRep->getName(), std::shared_ptr<const Representations::Representation>(memberRep));
-    state.generation = Evolution::EvolutionData::initGeneration;
-    EXPECT_THROW(update.apply(state), std::runtime_error) << "The archive must be created first";
+    Evolution::EvolutionData data;
+    data.set(memberRep->getName(), std::shared_ptr<const Representations::Representation>(memberRep));
+    data.generation = Evolution::EvolutionData::initGeneration;
+    EXPECT_THROW(update.apply(data), std::runtime_error) << "The archive must be created first";
 
-    ASSERT_NO_THROW(create.apply(state));
-    const std::shared_ptr<Evaluation::DataSet> archive = state.get<Evaluation::DataSet>(archiveKey);
+    ASSERT_NO_THROW(create.apply(data));
+    const std::shared_ptr<Evaluation::DataSet> archive = data.get<Evaluation::DataSet>(archiveKey);
     ASSERT_NE(archive, nullptr);
-    EXPECT_THROW(update.apply(state), std::runtime_error) << "The update samples the metrics of the population";
-    setRoots(state, {});
-    state.set(roots.trainingMetrics, std::make_shared<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>());
+    EXPECT_THROW(update.apply(data), std::runtime_error) << "The update samples the metrics of the population";
+    setRoots(data, {});
+    data.set(roots.trainingMetrics, std::make_shared<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>());
 
     // Nothing to sample from an empty population.
-    ASSERT_NO_THROW(update.apply(state));
+    ASSERT_NO_THROW(update.apply(data));
     EXPECT_EQ(archive->size(), 0U);
 
     // Later generations of a fixed archive only update answers, which is nothing for an empty archive.
     Evolution::UpdateArchiveStep fixed(roots.population, roots.trainingMetrics, archiveKey, memberRep->getName(), 10, true);
-    state.generation = 3;
-    ASSERT_NO_THROW(fixed.apply(state));
-    EXPECT_EQ(state.get<Evaluation::DataSet>(archiveKey), archive);
+    data.generation = 3;
+    ASSERT_NO_THROW(fixed.apply(data));
+    EXPECT_EQ(data.get<Evaluation::DataSet>(archiveKey), archive);
     EXPECT_EQ(archive->size(), 0U);
 
     // A new evolution creates the archive again, replacing the previous one.
-    ASSERT_NO_THROW(create.apply(state));
-    EXPECT_NE(state.get<Evaluation::DataSet>(archiveKey), archive);
+    ASSERT_NO_THROW(create.apply(data));
+    EXPECT_NE(data.get<Evaluation::DataSet>(archiveKey), archive);
 }
 
 TEST_F(TPGStepsTest, mutateVerticesStep)
@@ -263,9 +263,9 @@ TEST_F(TPGStepsTest, mutateVerticesStep)
     EXPECT_TRUE(mutate.providedData().empty()) << "Vertices are mutated in place";
 
     // The mutation must be a NodeTransferMutation.
-    Evolution::EvolutionData state;
-    state.set(transfer->getName(), std::shared_ptr<Mutation::Mutator>(std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5)));
-    EXPECT_THROW(mutate.apply(state), std::runtime_error);
+    Evolution::EvolutionData data;
+    data.set(transfer->getName(), std::shared_ptr<Mutation::Mutator>(std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5)));
+    EXPECT_THROW(mutate.apply(data), std::runtime_error);
 }
 
 TEST_F(TPGStepsTest, protectAggregatedIgnoresSelfReferences)
@@ -275,11 +275,11 @@ TEST_F(TPGStepsTest, protectAggregatedIgnoresSelfReferences)
     vertex->setGenotype(GraphBased::Genotype::singleNodeGenotype(makeNode(member, Data::DataValue::scalar<std::shared_ptr<const Individual>>(vertex))));
 
     Evolution::ProtectAggregatedStep step{roots.population, protectedKey, aggregatorsKey};
-    Evolution::EvolutionData state = makeState({vertex});
-    initProtection(step, state);
-    step.apply(state);
-    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{vertex->getIndividualID()}));
-    EXPECT_EQ(nbProtected(state), 0U);
+    Evolution::EvolutionData data = makeData({vertex});
+    initProtection(step, data);
+    step.apply(data);
+    EXPECT_EQ(idsOf(rootsOf(data)), (std::vector<uint64_t>{vertex->getIndividualID()}));
+    EXPECT_EQ(nbProtected(data), 0U);
 
     // The vertex keeps itself alive until its genotype is removed.
     vertex->setGenotype(std::make_unique<GraphBased::Genotype>());
@@ -287,10 +287,10 @@ TEST_F(TPGStepsTest, protectAggregatedIgnoresSelfReferences)
 
 TEST_F(TPGStepsTest, updateGeneratorRequiresATPG)
 {
-    Evolution::EvolutionData state;
-    state.set(rep->getName(), std::shared_ptr<const Representations::Representation>(rep));
+    Evolution::EvolutionData data;
+    data.set(rep->getName(), std::shared_ptr<const Representations::Representation>(rep));
     Evolution::UpdateGeneratorStep update("Generator", rep->getName(), rep->getName(), "MemberMutator");
-    EXPECT_THROW(update.apply(state), std::runtime_error);
+    EXPECT_THROW(update.apply(data), std::runtime_error);
 }
 
 TEST_F(TPGStepsTest, transferWithoutPotentialNodes)

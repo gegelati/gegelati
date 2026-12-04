@@ -8,13 +8,13 @@ Evolution::LogModule::LogModule(std::ostream& output, std::string separator, std
     : Module(std::move(name)), output{&output}, separator{std::move(separator)}
 {
     // The initialization writes the header, then the row of the initial state.
-    this->initialization = std::make_shared<LambdaStep>("WriteHeader", [this](EvolutionData& state) { this->writeInitialRows(state); });
+    this->initialization = std::make_shared<LambdaStep>("WriteHeader", [this](EvolutionData& data) { this->writeInitialRows(data); });
 }
 
-void Evolution::LogModule::writeInitialRows(EvolutionData& state)
+void Evolution::LogModule::writeInitialRows(EvolutionData& data)
 {
     this->writeHeader();
-    this->apply(state);
+    this->apply(data);
 }
 
 void Evolution::LogModule::writeLine(const std::vector<std::string>& texts)
@@ -40,20 +40,20 @@ void Evolution::LogModule::writeHeader()
     this->writeLine(headings);
 }
 
-void Evolution::LogModule::writeRow(const EvolutionData& state)
+void Evolution::LogModule::writeRow(const EvolutionData& data)
 {
     std::vector<std::string> values;
     for(const std::shared_ptr<Module>& step: this->steps) {
         if(const std::shared_ptr<LogColumnStep> column = std::dynamic_pointer_cast<LogColumnStep>(step)) {
-            values.push_back(column->text(state));
+            values.push_back(column->text(data));
         }
     }
     this->writeLine(values);
 }
 
-void Evolution::LogModule::apply(EvolutionData& state)
+void Evolution::LogModule::apply(EvolutionData& data)
 {
     // The columns compute their values, then the row is written.
-    Module::apply(state);
-    this->writeRow(state);
+    Module::apply(data);
+    this->writeRow(data);
 }

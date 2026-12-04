@@ -55,12 +55,12 @@ namespace Evolution {
             /**
              * \brief Return the text of the value of the column for the current generation, "-" if there is none.
              *
-             * \param[in] state the data of the evolution.
+             * \param[in] data the data of the evolution.
              */
-            std::string text(const EvolutionData& state) const;
+            std::string text(const EvolutionData& data) const;
 
             /// Inherited from Module, computes the value of the column.
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
 }; // namespace Evolution

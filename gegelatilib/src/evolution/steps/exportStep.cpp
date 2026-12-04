@@ -6,26 +6,26 @@
 #include "file/populationDotExporter.h"
 #include "util/individualUtils.h"
 
-void Evolution::ExportStep::apply(EvolutionData& state)
+void Evolution::ExportStep::apply(EvolutionData& data)
 {
-    if(state.generation == EvolutionData::initGeneration) {
+    if(data.generation == EvolutionData::initGeneration) {
         return;
     }
 
     std::vector<std::shared_ptr<const Individual>> exported;
     if(this->bestFitness.has_value()) {
-        const std::vector<std::shared_ptr<Individual>>& list = *state.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
+        const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
         const std::shared_ptr<const Individual> best =
-            (!state.has(*this->bestFitness)) ? nullptr : Util::bestIndividual(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end()), *state.get<std::map<uint64_t, double>>(*this->bestFitness));
+            (!data.has(*this->bestFitness)) ? nullptr : Util::bestIndividual(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end()), *data.get<std::map<uint64_t, double>>(*this->bestFitness));
         if(best == nullptr) {
             return;
         }
         exported.push_back(best);
     } else {
-        const std::vector<std::shared_ptr<Individual>>& list = *state.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
+        const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
         exported.assign(list.begin(), list.end());
     }
 
-    const std::string path = this->filePath + (this->oneFilePerGeneration ? std::to_string(state.generation) : "") + ".dot";
+    const std::string path = this->filePath + (this->oneFilePerGeneration ? std::to_string(data.generation) : "") + ".dot";
     File::PopulationDotExporter::exportToFile(path, exported);
 }

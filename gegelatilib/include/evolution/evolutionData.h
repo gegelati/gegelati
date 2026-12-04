@@ -64,7 +64,7 @@ namespace Evolution {
          */
         void mergeWith(const EvolutionData& other);
 
-        /// Return the names of the data of the state.
+        /// Return the names of the data.
         std::set<std::string> dataNames() const;
 
         /**

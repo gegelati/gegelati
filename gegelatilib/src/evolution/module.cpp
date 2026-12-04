@@ -205,26 +205,26 @@ void Evolution::Module::checkData(std::set<std::string>& available) const
     available.insert(provided.begin(), provided.end());
 }
 
-void Evolution::Module::apply(EvolutionData& state)
+void Evolution::Module::apply(EvolutionData& data)
 {
     for(const std::shared_ptr<Module>& step: this->steps) {
-        if(!step->runsAt(state.generation)) {
+        if(!step->runsAt(data.generation)) {
             continue;
         }
-        const double start = state.stopwatch.elapsed();
-        step->apply(state);
-        step->lastDuration = state.stopwatch.elapsed() - start;
+        const double start = data.stopwatch.elapsed();
+        step->apply(data);
+        step->lastDuration = data.stopwatch.elapsed() - start;
     }
 }
 
-void Evolution::Module::runInitialization(EvolutionData& state)
+void Evolution::Module::runInitialization(EvolutionData& data)
 {
     if(this->initialization != nullptr) {
-        this->initialization->apply(state);
+        this->initialization->apply(data);
     }
     this->initialized = true;
     for(const std::shared_ptr<Module>& step: this->steps) {
-        step->runInitialization(state);
+        step->runInitialization(data);
     }
 }
 
@@ -233,36 +233,36 @@ void Evolution::Module::runGenerations(size_t nbGenerations)
     if(!this->initialized) {
         throw std::runtime_error("Evolution::Module::runGenerations: the evolution of the module '" + this->stepName + "' is not initialized, call evolve first");
     }
-    EvolutionData& state = *this->data;
+    EvolutionData& data = *this->data;
 
     // The generations are checked first, to fail before running anything.
-    std::set<std::string> available = state.dataNames();
+    std::set<std::string> available = data.dataNames();
     this->checkData(available);
 
     for(size_t idx = 0; idx < nbGenerations; idx++) {
-        state.generation = state.nbGenerationsDone + 1;
-        this->apply(state);
-        state.nbGenerationsDone++;
+        data.generation = data.nbGenerationsDone + 1;
+        this->apply(data);
+        data.nbGenerationsDone++;
     }
 }
 
 Evolution::EvolutionData& Evolution::Module::evolve(size_t nbGenerations, uint64_t seed)
 {
-    EvolutionData& state = *this->data;
+    EvolutionData& data = *this->data;
 
     // The initializations, then the generations, are checked first, to fail before changing anything.
-    std::set<std::string> available = state.dataNames();
+    std::set<std::string> available = data.dataNames();
     this->checkData(available);
 
     // A new evolution: every initialization runs again, during the generation 0, and replaces the data of the previous evolution.
-    state.generation = EvolutionData::initGeneration;
-    state.nbGenerationsDone = 0;
-    state.rng.setSeed(seed);
-    state.stopwatch.reset();
-    this->runInitialization(state);
+    data.generation = EvolutionData::initGeneration;
+    data.nbGenerationsDone = 0;
+    data.rng.setSeed(seed);
+    data.stopwatch.reset();
+    this->runInitialization(data);
 
     this->runGenerations(nbGenerations);
-    return state;
+    return data;
 }
 
 void Evolution::Module::collectRows(std::vector<std::pair<std::string, std::string>>& rows, const std::string& prefix, const EvolutionData* data,

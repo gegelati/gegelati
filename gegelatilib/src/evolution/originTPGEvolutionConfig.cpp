@@ -131,16 +131,16 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     return evolutionModule;
 }
 
-double Evolution::OriginTPGEvolutionConfig::getNbVertices(const EvolutionData& state, const std::string& roots)
+double Evolution::OriginTPGEvolutionConfig::getNbVertices(const EvolutionData& data, const std::string& roots)
 {
-    const std::vector<std::shared_ptr<Individual>>& list = *state.get<std::vector<std::shared_ptr<Individual>>>(roots);
+    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(roots);
     return static_cast<double>(getAllVertices(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end())).size());
 }
 
-double Evolution::OriginTPGEvolutionConfig::getNbMembers(const EvolutionData& state, const std::string& roots, const std::string& memberRepresentation)
+double Evolution::OriginTPGEvolutionConfig::getNbMembers(const EvolutionData& data, const std::string& roots, const std::string& memberRepresentation)
 {
-    const std::vector<std::shared_ptr<Individual>>& list = *state.get<std::vector<std::shared_ptr<Individual>>>(roots);
-    const Representations::Representation& members = *state.get<const Representations::Representation>(memberRepresentation);
+    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(roots);
+    const Representations::Representation& members = *data.get<const Representations::Representation>(memberRepresentation);
     return static_cast<double>(getMembersOf(getAllVertices(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end())), members).size());
 }
 
@@ -152,9 +152,9 @@ std::shared_ptr<Evolution::LogModule> Evolution::OriginTPGEvolutionConfig::build
     const std::string roots = this->names.population;
     const std::string memberRepresentation = this->memberRepresentation->getName();
     log->insertAfter("Pop_Size", std::make_shared<LogColumnStep>("NbVertex",
-        [roots](const EvolutionData& state) { return getNbVertices(state, roots); }, 0, std::set<std::string>{roots}));
+        [roots](const EvolutionData& data) { return getNbVertices(data, roots); }, 0, std::set<std::string>{roots}));
     log->insertAfter("NbVertex", std::make_shared<LogColumnStep>("NbMember",
-        [roots, memberRepresentation](const EvolutionData& state) { return getNbMembers(state, roots, memberRepresentation); }, 0, std::set<std::string>{roots, memberRepresentation}));
+        [roots, memberRepresentation](const EvolutionData& data) { return getNbMembers(data, roots, memberRepresentation); }, 0, std::set<std::string>{roots, memberRepresentation}));
     return log;
 }
 

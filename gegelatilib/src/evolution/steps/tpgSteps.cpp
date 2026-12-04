@@ -32,16 +32,16 @@ std::string Evolution::MutateVerticesStep::details() const
     return std::to_string(this->nbThreads) + " thread(s)";
 }
 
-void Evolution::MutateVerticesStep::apply(EvolutionData& state)
+void Evolution::MutateVerticesStep::apply(EvolutionData& data)
 {
     // The roots are only shared with the mutation while mutating, so the step does not keep them alive.
-    Mutation::NodeTransferMutation* transfer = dynamic_cast<Mutation::NodeTransferMutation*>(state.get<Mutation::Mutator>(this->mutator).get());
+    Mutation::NodeTransferMutation* transfer = dynamic_cast<Mutation::NodeTransferMutation*>(data.get<Mutation::Mutator>(this->mutator).get());
     if(transfer == nullptr) {
         throw std::runtime_error("Evolution::MutateVerticesStep: the mutator " + this->mutator + " must be a NodeTransferMutation");
     }
-    const std::vector<std::shared_ptr<Individual>>& roots = *state.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
+    const std::vector<std::shared_ptr<Individual>>& roots = *data.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
     transfer->setPotentialNodes(std::make_shared<const std::vector<std::shared_ptr<const Individual>>>(roots.begin(), roots.end()));
-    Mutation::mutateIndividualsInParallel(*transfer, *state.get<std::vector<std::shared_ptr<Individual>>>(this->individuals), *state.get<GraphBased::GenotypeGenerator>(this->generator), state.rng, this->nbThreads);
+    Mutation::mutateIndividualsInParallel(*transfer, *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals), *data.get<GraphBased::GenotypeGenerator>(this->generator), data.rng, this->nbThreads);
     transfer->setPotentialNodes(nullptr);
 }
 
@@ -64,19 +64,19 @@ Evolution::UpdateGeneratorStep::UpdateGeneratorStep(std::string generator, std::
 }
 
 
-void Evolution::UpdateGeneratorStep::apply(EvolutionData& state)
+void Evolution::UpdateGeneratorStep::apply(EvolutionData& data)
 {
-    const Representations::TPG* tpg = dynamic_cast<const Representations::TPG*>(state.get<const Representations::Representation>(this->representation).get());
+    const Representations::TPG* tpg = dynamic_cast<const Representations::TPG*>(data.get<const Representations::Representation>(this->representation).get());
     if(tpg == nullptr) {
         throw std::runtime_error("Evolution::UpdateGeneratorStep: the representation " + this->representation + " must be a TPG");
     }
-    const std::shared_ptr<const Representations::Representation> members = state.get<const Representations::Representation>(this->memberRepresentation);
-    const std::shared_ptr<const Mutation::Mutator> mutator = state.get<Mutation::Mutator>(this->memberMutator);
+    const std::shared_ptr<const Representations::Representation> members = data.get<const Representations::Representation>(this->memberRepresentation);
+    const std::shared_ptr<const Mutation::Mutator> mutator = data.get<Mutation::Mutator>(this->memberMutator);
 
     // The member of a node is created with the member mutator, and must answer differently from existing ones on the archive if there is one.
     GraphBased::NodeGenerator bidNodes;
     if(!this->archive.empty()) {
-        bidNodes.addGenerator(Dimensions::IndividualValueArchiveGenerator(state.get<Evaluation::DataSet>(this->archive), members, mutator));
+        bidNodes.addGenerator(Dimensions::IndividualValueArchiveGenerator(data.get<Evaluation::DataSet>(this->archive), members, mutator));
     } else {
         bidNodes.addGenerator(Dimensions::IndividualValueGenerator(members, mutator));
     }
@@ -84,7 +84,7 @@ void Evolution::UpdateGeneratorStep::apply(EvolutionData& state)
     // The destination is an action or, sometimes, one of the current vertices.
     std::vector<std::shared_ptr<const Individual>> currentVertices;
     if(!this->vertices.empty()) {
-        const std::vector<std::shared_ptr<Individual>>& roots = *state.get<std::vector<std::shared_ptr<Individual>>>(this->vertices);
+        const std::vector<std::shared_ptr<Individual>>& roots = *data.get<std::vector<std::shared_ptr<Individual>>>(this->vertices);
         currentVertices = getAllVertices(std::vector<std::shared_ptr<const Individual>>(roots.begin(), roots.end()));
     }
     Dimensions::NumericUniformGenerator<size_t> actionGenerator(0, tpg->getNbActions() - 1);
@@ -99,13 +99,13 @@ void Evolution::UpdateGeneratorStep::apply(EvolutionData& state)
 
     // New vertices start with the minimum number of nodes.
     const std::pair<size_t, size_t> range = tpg->getGenotypeConstraint().getRangeAt(0);
-    state.set(this->generator, std::make_shared<GraphBased::GenotypeGenerator>(bidNodes, range, std::make_pair(range.first, range.first)));
+    data.set(this->generator, std::make_shared<GraphBased::GenotypeGenerator>(bidNodes, range, std::make_pair(range.first, range.first)));
 }
 
-void Evolution::CreateArchiveStep::apply(EvolutionData& state)
+void Evolution::CreateArchiveStep::apply(EvolutionData& data)
 {
     // Each answer of the archive is an array with the answer of each member.
-    state.set(this->archive, std::make_shared<Evaluation::DataSet>(this->inputRequirements, Dimensions::Requirement(Data::DataType::type<double>({1}))));
+    data.set(this->archive, std::make_shared<Evaluation::DataSet>(this->inputRequirements, Dimensions::Requirement(Data::DataType::type<double>({1}))));
 }
 
 std::string Evolution::UpdateArchiveStep::details() const
@@ -122,18 +122,18 @@ Data::DataValue Evolution::UpdateArchiveStep::computeMemberAnswer(const std::vec
     return Data::DataValue::array1d(answers);
 }
 
-void Evolution::UpdateArchiveStep::updateArchive(EvolutionData& state, Evaluation::DataSet& archive) const
+void Evolution::UpdateArchiveStep::updateArchive(EvolutionData& data, Evaluation::DataSet& archive) const
 {
     while(archive.size() > 0) {
         archive.removeData(0);
     }
 
     // Distinct inputs measured during the evaluation of the roots, indexed by their hash.
-    const std::vector<std::shared_ptr<Individual>>& mutableRoots = *state.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
+    const std::vector<std::shared_ptr<Individual>>& mutableRoots = *data.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
     const std::vector<std::shared_ptr<const Individual>> roots(mutableRoots.begin(), mutableRoots.end());
     const std::unordered_map<uint64_t, std::shared_ptr<const Individual>> rootIndex = Util::makeIndex(roots);
     std::map<uint64_t, std::vector<Data::DataValue>> allInputs;
-    std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>& metricMaps = *state.get<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>(this->metrics);
+    std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>& metricMaps = *data.get<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>(this->metrics);
     for(auto& [id, metricMap]: metricMaps) {
         if(rootIndex.count(id) == 0) {
             continue;
@@ -155,7 +155,7 @@ void Evolution::UpdateArchiveStep::updateArchive(EvolutionData& state, Evaluatio
         }
     }
 
-    const Representations::Representation& representation = *state.get<const Representations::Representation>(this->memberRepresentation);
+    const Representations::Representation& representation = *data.get<const Representations::Representation>(this->memberRepresentation);
     const std::vector<std::shared_ptr<const Individual>> members = getMembersOf(getAllVertices(roots), representation);
     if(members.empty()) {
         return;
@@ -166,7 +166,7 @@ void Evolution::UpdateArchiveStep::updateArchive(EvolutionData& state, Evaluatio
     while(!allInputs.empty() && archive.size() < this->archiveSize) {
         std::map<uint64_t, std::vector<Data::DataValue>>::iterator it = allInputs.begin();
         if(sampleRandomly) {
-            std::advance(it, state.rng.uniformSample<uint64_t>(0, allInputs.size() - 1));
+            std::advance(it, data.rng.uniformSample<uint64_t>(0, allInputs.size() - 1));
         }
 
         Data::DataValue answer = computeMemberAnswer(it->second, members);
@@ -175,43 +175,43 @@ void Evolution::UpdateArchiveStep::updateArchive(EvolutionData& state, Evaluatio
     }
 }
 
-void Evolution::UpdateArchiveStep::updateArchiveOutputs(EvolutionData& state, Evaluation::DataSet& archive) const
+void Evolution::UpdateArchiveStep::updateArchiveOutputs(EvolutionData& data, Evaluation::DataSet& archive) const
 {
     if(archive.size() == 0) {
         return;
     }
 
-    const std::vector<std::shared_ptr<Individual>>& roots = *state.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
-    const Representations::Representation& representation = *state.get<const Representations::Representation>(this->memberRepresentation);
+    const std::vector<std::shared_ptr<Individual>>& roots = *data.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
+    const Representations::Representation& representation = *data.get<const Representations::Representation>(this->memberRepresentation);
     const std::vector<std::shared_ptr<const Individual>> members = getMembersOf(getAllVertices(std::vector<std::shared_ptr<const Individual>>(roots.begin(), roots.end())), representation);
     for(size_t idx = 0; idx < archive.size(); idx++) {
         archive.setOutputAt(idx, computeMemberAnswer(archive.getInputsAt(idx), members));
     }
 }
 
-void Evolution::UpdateArchiveStep::apply(EvolutionData& state)
+void Evolution::UpdateArchiveStep::apply(EvolutionData& data)
 {
-    const std::shared_ptr<Evaluation::DataSet> archive = state.get<Evaluation::DataSet>(this->archive);
+    const std::shared_ptr<Evaluation::DataSet> archive = data.get<Evaluation::DataSet>(this->archive);
 
-    if(this->isArchiveFixed && state.generation != EvolutionData::initGeneration) {
-        this->updateArchiveOutputs(state, *archive);
+    if(this->isArchiveFixed && data.generation != EvolutionData::initGeneration) {
+        this->updateArchiveOutputs(data, *archive);
     } else {
-        this->updateArchive(state, *archive);
+        this->updateArchive(data, *archive);
     }
 }
 
-void Evolution::ProtectAggregatedStep::apply(EvolutionData& state)
+void Evolution::ProtectAggregatedStep::apply(EvolutionData& data)
 {
     // A new evolution starts without protected vertices.
-    if(state.generation == EvolutionData::initGeneration) {
-        state.set(this->protectedVertices, std::make_shared<std::map<uint64_t, std::shared_ptr<Individual>>>());
-        state.set(this->aggregators, std::make_shared<std::map<uint64_t, std::set<uint64_t>>>());
+    if(data.generation == EvolutionData::initGeneration) {
+        data.set(this->protectedVertices, std::make_shared<std::map<uint64_t, std::shared_ptr<Individual>>>());
+        data.set(this->aggregators, std::make_shared<std::map<uint64_t, std::set<uint64_t>>>());
         return;
     }
-    std::map<uint64_t, std::shared_ptr<Individual>>& protectedVertices = *state.get<std::map<uint64_t, std::shared_ptr<Individual>>>(this->protectedVertices);
-    std::map<uint64_t, std::set<uint64_t>>& aggregators = *state.get<std::map<uint64_t, std::set<uint64_t>>>(this->aggregators);
+    std::map<uint64_t, std::shared_ptr<Individual>>& protectedVertices = *data.get<std::map<uint64_t, std::shared_ptr<Individual>>>(this->protectedVertices);
+    std::map<uint64_t, std::set<uint64_t>>& aggregators = *data.get<std::map<uint64_t, std::set<uint64_t>>>(this->aggregators);
 
-    std::vector<std::shared_ptr<Individual>> roots(*state.get<std::vector<std::shared_ptr<Individual>>>(this->roots));
+    std::vector<std::shared_ptr<Individual>> roots(*data.get<std::vector<std::shared_ptr<Individual>>>(this->roots));
 
     // Aggregators still alive are the ones reachable from the roots.
     std::set<uint64_t> alive;
@@ -267,5 +267,5 @@ void Evolution::ProtectAggregatedStep::apply(EvolutionData& state)
     std::sort(remaining.begin(), remaining.end(), [](const std::shared_ptr<Individual>& a, const std::shared_ptr<Individual>& b) {
         return a->getIndividualID() < b->getIndividualID();
     });
-    state.set(this->roots, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::move(remaining)));
+    data.set(this->roots, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::move(remaining)));
 }

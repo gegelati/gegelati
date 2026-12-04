@@ -22,22 +22,22 @@ std::string Evolution::LogColumnStep::format(double value, int precision)
     return text.str();
 }
 
-void Evolution::LogColumnStep::apply(EvolutionData& state)
+void Evolution::LogColumnStep::apply(EvolutionData& data)
 {
     // The data of a column may not exist yet in the row of the initial state (e.g. the offspring).
     bool available = true;
-    for(const std::string& data: this->requiredList) {
-        available = available && state.has(data);
+    for(const std::string& name: this->requiredList) {
+        available = available && data.has(name);
     }
-    this->lastValue = available ? this->value(state) : std::nan("");
-    this->lastGeneration = state.generation;
+    this->lastValue = available ? this->value(data) : std::nan("");
+    this->lastGeneration = data.generation;
     this->hasRun = true;
 }
 
-std::string Evolution::LogColumnStep::text(const EvolutionData& state) const
+std::string Evolution::LogColumnStep::text(const EvolutionData& data) const
 {
     // A column that did not run during the generation (see setPeriod) has no value.
-    if(!this->hasRun || this->lastGeneration != state.generation) {
+    if(!this->hasRun || this->lastGeneration != data.generation) {
         return "-";
     }
     return format(this->lastValue, this->precision);

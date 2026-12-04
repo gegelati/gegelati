@@ -48,7 +48,7 @@ namespace Evolution {
             }
 
             /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
+            virtual void apply(EvolutionData& data) override;
     };
 
 }; // namespace Evolution

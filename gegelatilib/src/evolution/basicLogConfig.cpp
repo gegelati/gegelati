@@ -10,12 +10,12 @@
 
 #include "individual.h"
 
-std::vector<double> Evolution::BasicLogConfig::fitnessOfPopulation(const EvolutionData& state, const std::string& population, const std::string& fitness)
+std::vector<double> Evolution::BasicLogConfig::fitnessOfPopulation(const EvolutionData& data, const std::string& population, const std::string& fitness)
 {
     std::vector<double> values;
-    if(state.isUpToDate(fitness)) {
-        const std::shared_ptr<const std::map<uint64_t, double>> fitnessValues = state.get<std::map<uint64_t, double>>(fitness);
-        const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(population);
+    if(data.isUpToDate(fitness)) {
+        const std::shared_ptr<const std::map<uint64_t, double>> fitnessValues = data.get<std::map<uint64_t, double>>(fitness);
+        const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(population);
         for(const std::shared_ptr<Individual>& individual: individuals) {
             const std::map<uint64_t, double>::const_iterator found = fitnessValues->find(individual->getIndividualID());
             if(found != fitnessValues->end()) {
@@ -26,23 +26,23 @@ std::vector<double> Evolution::BasicLogConfig::fitnessOfPopulation(const Evoluti
     return values;
 }
 
-double Evolution::BasicLogConfig::getGeneration(const EvolutionData& state)
+double Evolution::BasicLogConfig::getGeneration(const EvolutionData& data)
 {
-    return static_cast<double>(state.generation);
+    return static_cast<double>(data.generation);
 }
 
-double Evolution::BasicLogConfig::getGenerationTime(const EvolutionData& state, double& previousTime)
+double Evolution::BasicLogConfig::getGenerationTime(const EvolutionData& data, double& previousTime)
 {
     // The generation 0 lasts since the start of the evolution, the others since the previous row.
-    const double time = state.stopwatch.elapsed();
-    const double duration = (state.generation == EvolutionData::initGeneration) ? time : time - previousTime;
+    const double time = data.stopwatch.elapsed();
+    const double duration = (data.generation == EvolutionData::initGeneration) ? time : time - previousTime;
     previousTime = time;
     return duration;
 }
 
-double Evolution::BasicLogConfig::getTotalTime(const EvolutionData& state)
+double Evolution::BasicLogConfig::getTotalTime(const EvolutionData& data)
 {
-    return state.stopwatch.elapsed();
+    return data.stopwatch.elapsed();
 }
 
 double Evolution::BasicLogConfig::getStepTime(const std::weak_ptr<const Module>& step)
@@ -64,26 +64,26 @@ void Evolution::BasicLogConfig::addStepTimeColumns(LogModule& log, const Module&
     }
 }
 
-double Evolution::BasicLogConfig::getPopulationSize(const EvolutionData& state, const std::string& population)
+double Evolution::BasicLogConfig::getPopulationSize(const EvolutionData& data, const std::string& population)
 {
-    return static_cast<double>(state.get<std::vector<std::shared_ptr<Individual>>>(population)->size());
+    return static_cast<double>(data.get<std::vector<std::shared_ptr<Individual>>>(population)->size());
 }
 
-double Evolution::BasicLogConfig::getMinFitness(const EvolutionData& state, const std::string& population, const std::string& fitness)
+double Evolution::BasicLogConfig::getMinFitness(const EvolutionData& data, const std::string& population, const std::string& fitness)
 {
-    const std::vector<double> values = fitnessOfPopulation(state, population, fitness);
+    const std::vector<double> values = fitnessOfPopulation(data, population, fitness);
     return values.empty() ? std::nan("") : *std::min_element(values.begin(), values.end());
 }
 
-double Evolution::BasicLogConfig::getAvgFitness(const EvolutionData& state, const std::string& population, const std::string& fitness)
+double Evolution::BasicLogConfig::getAvgFitness(const EvolutionData& data, const std::string& population, const std::string& fitness)
 {
-    const std::vector<double> values = fitnessOfPopulation(state, population, fitness);
+    const std::vector<double> values = fitnessOfPopulation(data, population, fitness);
     return values.empty() ? std::nan("") : std::accumulate(values.begin(), values.end(), 0.0) / static_cast<double>(values.size());
 }
 
-double Evolution::BasicLogConfig::getMaxFitness(const EvolutionData& state, const std::string& population, const std::string& fitness)
+double Evolution::BasicLogConfig::getMaxFitness(const EvolutionData& data, const std::string& population, const std::string& fitness)
 {
-    const std::vector<double> values = fitnessOfPopulation(state, population, fitness);
+    const std::vector<double> values = fitnessOfPopulation(data, population, fitness);
     return values.empty() ? std::nan("") : *std::max_element(values.begin(), values.end());
 }
 
@@ -101,39 +101,39 @@ std::shared_ptr<Evolution::LogModule> Evolution::BasicLogConfig::buildModule() c
     const std::string validationFitness = this->validationFitness;
 
     // Step 2: the generation.
-    log->addSubModule(std::make_shared<LogColumnStep>("Gen", [](const EvolutionData& state) { return getGeneration(state); }, 0));
+    log->addSubModule(std::make_shared<LogColumnStep>("Gen", [](const EvolutionData& data) { return getGeneration(data); }, 0));
 
     // Step 3: the size of the population.
     log->addSubModule(std::make_shared<LogColumnStep>("Pop_Size",
-        [population](const EvolutionData& state) { return getPopulationSize(state, population); }, 0, std::set<std::string>{population}));
+        [population](const EvolutionData& data) { return getPopulationSize(data, population); }, 0, std::set<std::string>{population}));
 
     // Step 4: the minimum, the average and the maximum of the training fitness of the population.
     log->addSubModule(std::make_shared<LogColumnStep>("Fit_Min",
-        [population, trainingFitness](const EvolutionData& state) { return getMinFitness(state, population, trainingFitness); }, 2,
+        [population, trainingFitness](const EvolutionData& data) { return getMinFitness(data, population, trainingFitness); }, 2,
         std::set<std::string>{population, trainingFitness}));
     log->addSubModule(std::make_shared<LogColumnStep>("Fit_Avg",
-        [population, trainingFitness](const EvolutionData& state) { return getAvgFitness(state, population, trainingFitness); }, 2,
+        [population, trainingFitness](const EvolutionData& data) { return getAvgFitness(data, population, trainingFitness); }, 2,
         std::set<std::string>{population, trainingFitness}));
     log->addSubModule(std::make_shared<LogColumnStep>("Fit_Max",
-        [population, trainingFitness](const EvolutionData& state) { return getMaxFitness(state, population, trainingFitness); }, 2,
+        [population, trainingFitness](const EvolutionData& data) { return getMaxFitness(data, population, trainingFitness); }, 2,
         std::set<std::string>{population, trainingFitness}));
 
     // Step 5: the same for the validation fitness, if any.
     if(!validationFitness.empty()) {
         log->addSubModule(std::make_shared<LogColumnStep>("Val_Min",
-            [population, validationFitness](const EvolutionData& state) { return getMinFitness(state, population, validationFitness); }, 2,
+            [population, validationFitness](const EvolutionData& data) { return getMinFitness(data, population, validationFitness); }, 2,
             std::set<std::string>{population, validationFitness}));
         log->addSubModule(std::make_shared<LogColumnStep>("Val_Avg",
-            [population, validationFitness](const EvolutionData& state) { return getAvgFitness(state, population, validationFitness); }, 2,
+            [population, validationFitness](const EvolutionData& data) { return getAvgFitness(data, population, validationFitness); }, 2,
             std::set<std::string>{population, validationFitness}));
         log->addSubModule(std::make_shared<LogColumnStep>("Val_Max",
-            [population, validationFitness](const EvolutionData& state) { return getMaxFitness(state, population, validationFitness); }, 2,
+            [population, validationFitness](const EvolutionData& data) { return getMaxFitness(data, population, validationFitness); }, 2,
             std::set<std::string>{population, validationFitness}));
     }
 
     // Step 6: the time of the generation (since the previous row) and the time since the start of the evolution.
     const std::shared_ptr<double> previousTime = std::make_shared<double>(0.0);
-    log->addSubModule(std::make_shared<LogColumnStep>("T_Gen", [previousTime](const EvolutionData& state) { return getGenerationTime(state, *previousTime); }, 2));
-    log->addSubModule(std::make_shared<LogColumnStep>("T_Total", [](const EvolutionData& state) { return getTotalTime(state); }, 2));
+    log->addSubModule(std::make_shared<LogColumnStep>("T_Gen", [previousTime](const EvolutionData& data) { return getGenerationTime(data, *previousTime); }, 2));
+    log->addSubModule(std::make_shared<LogColumnStep>("T_Total", [](const EvolutionData& data) { return getTotalTime(data); }, 2));
     return log;
 }

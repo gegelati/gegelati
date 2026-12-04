@@ -73,34 +73,34 @@ namespace Evolution {
         /**
          * \brief Return the fitness of the individuals of a population that have one.
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in] population name of the individuals of the population.
          * \param[in] fitness name of the fitness of the individuals.
          * \return the fitness values, empty if the fitness was not computed during the current generation.
          */
-        static std::vector<double> fitnessOfPopulation(const EvolutionData& state, const std::string& population, const std::string& fitness);
+        static std::vector<double> fitnessOfPopulation(const EvolutionData& data, const std::string& population, const std::string& fitness);
 
         /**
          * \brief Return the current generation.
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          */
-        static double getGeneration(const EvolutionData& state);
+        static double getGeneration(const EvolutionData& data);
 
         /**
          * \brief Return the time in seconds of the current generation: since the previous row, or since the start of the evolution for the generation 0.
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in,out] previousTime time of the evolution at the previous row, updated with the current one.
          */
-        static double getGenerationTime(const EvolutionData& state, double& previousTime);
+        static double getGenerationTime(const EvolutionData& data, double& previousTime);
 
         /**
          * \brief Return the time in seconds since the start of the evolution (see EvolutionData::stopwatch).
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          */
-        static double getTotalTime(const EvolutionData& state);
+        static double getTotalTime(const EvolutionData& data);
 
         /**
          * \brief Return the duration in seconds of the last run of a step, NaN if the step does not exist anymore.
@@ -112,37 +112,37 @@ namespace Evolution {
         /**
          * \brief Return the number of individuals of a population.
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in] population name of the individuals of the population.
          */
-        static double getPopulationSize(const EvolutionData& state, const std::string& population);
+        static double getPopulationSize(const EvolutionData& data, const std::string& population);
 
         /**
          * \brief Return the minimum fitness of a population, NaN if the fitness was not computed during the current generation.
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in] population name of the individuals of the population.
          * \param[in] fitness name of the fitness of the individuals.
          */
-        static double getMinFitness(const EvolutionData& state, const std::string& population, const std::string& fitness);
+        static double getMinFitness(const EvolutionData& data, const std::string& population, const std::string& fitness);
 
         /**
          * \brief Return the average fitness of a population, NaN if the fitness was not computed during the current generation.
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in] population name of the individuals of the population.
          * \param[in] fitness name of the fitness of the individuals.
          */
-        static double getAvgFitness(const EvolutionData& state, const std::string& population, const std::string& fitness);
+        static double getAvgFitness(const EvolutionData& data, const std::string& population, const std::string& fitness);
 
         /**
          * \brief Return the maximum fitness of a population, NaN if the fitness was not computed during the current generation.
          *
-         * \param[in] state the data of the evolution.
+         * \param[in] data the data of the evolution.
          * \param[in] population name of the individuals of the population.
          * \param[in] fitness name of the fitness of the individuals.
          */
-        static double getMaxFitness(const EvolutionData& state, const std::string& population, const std::string& fitness);
+        static double getMaxFitness(const EvolutionData& data, const std::string& population, const std::string& fitness);
     };
 
 }; // namespace Evolution
