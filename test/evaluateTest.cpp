@@ -66,7 +66,7 @@ TEST(EvaluateTest, evaluateIndividualsOnRL)
 
 TEST(EvaluateTest, evaluateIndividualsOnClassif)
 {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
@@ -101,9 +101,9 @@ TEST(EvaluateTest, evaluateIndividualsOnClassif)
     const Metrics::InputMetric& inputMetric = *inputMetrics.begin()->second;
     ASSERT_EQ(inputMetric.getInputs().size(), 2) << "The input metric should contain the inputs of the two samples";
     ASSERT_EQ(inputMetric.getInputs().at(0).size(), 1) << "Classification input metric should contain one data source value";
-    ASSERT_EQ(inputMetric.getInputs().at(0).at(0), dataSet.getInputsAt(hash0).at(0)) << "Input values should be the ones of the first sample";
+    ASSERT_EQ(inputMetric.getInputs().at(0).at(0), dataSet->getInputsAt(hash0).at(0)) << "Input values should be the ones of the first sample";
     ASSERT_EQ(inputMetric.getInputs().at(1).size(), 1) << "Classification input metric should contain one data source value";
-    ASSERT_EQ(inputMetric.getInputs().at(1).at(0), dataSet.getInputsAt(hash1).at(0)) << "Input values should be the ones of the second sample";
+    ASSERT_EQ(inputMetric.getInputs().at(1).at(0), dataSet->getInputsAt(hash1).at(0)) << "Input values should be the ones of the second sample";
 
     std::map<uint64_t, const Metrics::OutputMetric*> outputMetrics = results.at(indivID)->getMetricValues<Metrics::OutputMetric>(Metrics::OutputMetric::staticHash());
     ASSERT_EQ(outputMetrics.size(), 1) << "There should be one output metric for the evaluation";
@@ -115,7 +115,7 @@ TEST(EvaluateTest, evaluateIndividualsOnClassif)
 
 TEST(EvaluateTest, evaluateIndividualsInvalidArguments)
 {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());

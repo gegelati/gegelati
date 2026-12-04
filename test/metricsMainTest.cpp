@@ -74,7 +74,7 @@ TEST(MetricTest, staticHash)
 
 TEST(MetricTest, extractAfterExecution) {
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
@@ -83,13 +83,13 @@ TEST(MetricTest, extractAfterExecution) {
 
 
     Metrics::InputMetric metric1;
-    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Fail to extract metric";
+    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Fail to extract metric";
     ASSERT_EQ(metric1.getInputs().size(), 1);
     ASSERT_EQ(metric1.getInputs().at(0).size(), 1) << "Dataset should have only one source";
     ASSERT_EQ(metric1.getInputs().at(0).at(0), Data::DataValue::array1d<int[2]>({1, 2})) << "Values should be equal";
     
-    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Fail to extract metric";
-    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet.getInputsAt(1), problem)) << "Fail to extract metric";
+    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Fail to extract metric";
+    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet->getInputsAt(1), problem)) << "Fail to extract metric";
 
     ASSERT_EQ(metric1.getInputs().size(), 3);
     ASSERT_EQ(metric1.getInputs().at(1).size(), 1) << "Dataset should have only one source";
@@ -99,23 +99,23 @@ TEST(MetricTest, extractAfterExecution) {
 
 
     Metrics::OutputMetric metric2;
-    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Fail to extract metric";
+    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Fail to extract metric";
     ASSERT_EQ(metric2.getOutputs().size(), 1);
     ASSERT_EQ(metric2.getOutputs().at(0), Data::DataValue::scalar<int>(0)) << "Values should be equal";
     
-    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Fail to extract metric";
-    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet.getOutputAt(1), problem)) << "Fail to extract metric";
+    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Fail to extract metric";
+    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet->getOutputAt(1), problem)) << "Fail to extract metric";
 
     ASSERT_EQ(metric2.getOutputs().size(), 3);
     ASSERT_EQ(metric2.getOutputs().at(1), Data::DataValue::scalar<int>(0)) << "Values should be equal";
     ASSERT_EQ(metric2.getOutputs().at(2), Data::DataValue::scalar<int>(1)) << "Values should be equal";
 
-    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "For coverage and check empty methods don't throw";
-    ASSERT_NO_THROW(metric1.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "For coverage and check empty methods don't throw";
+    ASSERT_NO_THROW(metric1.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "For coverage and check empty methods don't throw";
+    ASSERT_NO_THROW(metric1.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "For coverage and check empty methods don't throw";
     ASSERT_NO_THROW(metric1.extractionEnd(0, indiv, problem)) << "For coverage and check empty methods don't throw";
 
-    ASSERT_NO_THROW(metric2.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "For coverage and check empty methods don't throw";
-    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "For coverage and check empty methods don't throw";
+    ASSERT_NO_THROW(metric2.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "For coverage and check empty methods don't throw";
+    ASSERT_NO_THROW(metric2.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "For coverage and check empty methods don't throw";
     ASSERT_NO_THROW(metric2.extractionEnd(0, indiv, problem)) << "For coverage and check empty methods don't throw";
 
     ASSERT_NO_THROW(metric1.toString()) << "Fail to print the metric";
@@ -124,7 +124,7 @@ TEST(MetricTest, extractAfterExecution) {
 }
 
 TEST(MetricTest, outputMetricValues) {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
     Individual indiv(rep, GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0})));
@@ -203,18 +203,18 @@ TEST(MetricMapTest, extract)
     mapTemplate->addRequiredMetric(std::make_unique<Metrics::OutputMetric>());
     Metrics::MetricMap map(mapTemplate);
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 
-    ASSERT_NO_THROW(map.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract inputs for first evaluation";
-    ASSERT_NO_THROW(map.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Failed to extract output for first evaluation";
+    ASSERT_NO_THROW(map.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract inputs for first evaluation";
+    ASSERT_NO_THROW(map.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Failed to extract output for first evaluation";
     ASSERT_NO_THROW(map.extractionEnd(0, indiv, problem)) << "Failed to finish extraction for first evaluation";
 
-    ASSERT_NO_THROW(map.extractBeforeExecution(1, indiv, dataSet.getInputsAt(1), problem)) << "Failed to extract inputs for second evaluation";
-    ASSERT_NO_THROW(map.extractAfterExecution(1, indiv, dataSet.getOutputAt(1), problem)) << "Failed to extract output for second evaluation";
+    ASSERT_NO_THROW(map.extractBeforeExecution(1, indiv, dataSet->getInputsAt(1), problem)) << "Failed to extract inputs for second evaluation";
+    ASSERT_NO_THROW(map.extractAfterExecution(1, indiv, dataSet->getOutputAt(1), problem)) << "Failed to extract output for second evaluation";
     ASSERT_NO_THROW(map.extractionEnd(1, indiv, problem)) << "Failed to finish extraction for second evaluation";
 
     auto inputMetrics = map.getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash());
@@ -246,14 +246,14 @@ TEST(MetricMapTest, getMetrics)
     mapTemplate->addRequiredMetric(std::make_unique<Metrics::OutputMetric>());
     Metrics::MetricMap map(mapTemplate);
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 
-    ASSERT_NO_THROW(map.extractBeforeExecution(42, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract inputs";
-    ASSERT_NO_THROW(map.extractAfterExecution(42, indiv, dataSet.getOutputAt(0), problem)) << "Failed to extract output";
+    ASSERT_NO_THROW(map.extractBeforeExecution(42, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract inputs";
+    ASSERT_NO_THROW(map.extractAfterExecution(42, indiv, dataSet->getOutputAt(0), problem)) << "Failed to extract output";
     ASSERT_NO_THROW(map.extractionEnd(42, indiv, problem)) << "Failed to finish extraction";
 
     auto inputMetrics = map.getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash());
@@ -279,13 +279,13 @@ TEST(MetricMapTest, getMetricsWrongType)
     mapTemplate->addRequiredMetric(std::make_unique<Metrics::InputMetric>());
     Metrics::MetricMap map(mapTemplate);
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 
-    ASSERT_NO_THROW(map.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract inputs";
+    ASSERT_NO_THROW(map.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract inputs";
     ASSERT_NO_THROW(map.extractionEnd(0, indiv, problem)) << "Failed to finish extraction";
 
     ASSERT_THROW(map.getMetricValues<Metrics::OutputMetric>(Metrics::InputMetric::staticHash()), std::runtime_error) << "Requesting an incompatible metric type should throw";
@@ -299,18 +299,18 @@ TEST(MetricMapTest, merge)
     Metrics::MetricMap map1(mapTemplate);
     Metrics::MetricMap map2(mapTemplate);
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 
-    ASSERT_NO_THROW(map1.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract inputs into first metric map";
-    ASSERT_NO_THROW(map1.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Failed to extract output into first metric map";
+    ASSERT_NO_THROW(map1.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract inputs into first metric map";
+    ASSERT_NO_THROW(map1.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Failed to extract output into first metric map";
     ASSERT_NO_THROW(map1.extractionEnd(0, indiv, problem)) << "Failed to finish extraction in first metric map";
 
-    ASSERT_NO_THROW(map2.extractBeforeExecution(1, indiv, dataSet.getInputsAt(1), problem)) << "Failed to extract inputs into second metric map";
-    ASSERT_NO_THROW(map2.extractAfterExecution(1, indiv, dataSet.getOutputAt(1), problem)) << "Failed to extract output into second metric map";
+    ASSERT_NO_THROW(map2.extractBeforeExecution(1, indiv, dataSet->getInputsAt(1), problem)) << "Failed to extract inputs into second metric map";
+    ASSERT_NO_THROW(map2.extractAfterExecution(1, indiv, dataSet->getOutputAt(1), problem)) << "Failed to extract output into second metric map";
     ASSERT_NO_THROW(map2.extractionEnd(1, indiv, problem)) << "Failed to finish extraction in second metric map";
 
     ASSERT_EQ(map1.getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash()).size(), 1) << "First metric map should contain one input metric";
@@ -335,8 +335,8 @@ TEST(MetricMapTest, merge)
 
     ASSERT_EQ(outputMetrics.at(0)->getOutputs().size(), 1) << "First merged output metric should contain one output";
     ASSERT_EQ(outputMetrics.at(1)->getOutputs().size(), 1) << "Second merged output metric should contain one output";
-    ASSERT_EQ(outputMetrics.at(0)->getOutputs().at(0), dataSet.getOutputAt(0)) << "First merged output metric should contain the expected output";
-    ASSERT_EQ(outputMetrics.at(1)->getOutputs().at(0), dataSet.getOutputAt(1)) << "Second merged output metric should contain the expected output";
+    ASSERT_EQ(outputMetrics.at(0)->getOutputs().at(0), dataSet->getOutputAt(0)) << "First merged output metric should contain the expected output";
+    ASSERT_EQ(outputMetrics.at(1)->getOutputs().at(0), dataSet->getOutputAt(1)) << "Second merged output metric should contain the expected output";
 
     auto inputOnlyTemplate = std::make_shared<Metrics::MetricMapTemplate>();
     inputOnlyTemplate->addRequiredMetric(std::make_unique<Metrics::InputMetric>());
@@ -347,12 +347,12 @@ TEST(MetricMapTest, merge)
     Metrics::MetricMap inputOnlyMap(inputOnlyTemplate);
     Metrics::MetricMap outputOnlyMap(outputOnlyTemplate);
 
-    ASSERT_NO_THROW(inputOnlyMap.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract input for unknown metric test";
-    ASSERT_NO_THROW(inputOnlyMap.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Failed to extract output for unknown metric test";
+    ASSERT_NO_THROW(inputOnlyMap.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract input for unknown metric test";
+    ASSERT_NO_THROW(inputOnlyMap.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Failed to extract output for unknown metric test";
     ASSERT_NO_THROW(inputOnlyMap.extractionEnd(0, indiv, problem)) << "Failed to finish extraction for unknown metric test";
 
-    ASSERT_NO_THROW(outputOnlyMap.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract input for additional metric test";
-    ASSERT_NO_THROW(outputOnlyMap.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Failed to extract output for additional metric test";
+    ASSERT_NO_THROW(outputOnlyMap.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract input for additional metric test";
+    ASSERT_NO_THROW(outputOnlyMap.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Failed to extract output for additional metric test";
     ASSERT_NO_THROW(outputOnlyMap.extractionEnd(0, indiv, problem)) << "Failed to finish extraction for additional metric test";
 
     ASSERT_EQ(inputOnlyMap.getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash()).size(), 1) << "Input-only map should contain one input metric";
@@ -370,17 +370,17 @@ TEST(MetricMapTest, merge)
     ASSERT_TRUE(mergedInputMetrics.find(0) != mergedInputMetrics.end()) << "Merged map should contain the existing input metric";
     ASSERT_TRUE(mergedOutputMetrics.find(0) != mergedOutputMetrics.end()) << "Merged map should contain the newly added output metric";
     ASSERT_EQ(mergedOutputMetrics.at(0)->getOutputs().size(), 1) << "Newly added output metric should contain one output";
-    ASSERT_EQ(mergedOutputMetrics.at(0)->getOutputs().at(0), dataSet.getOutputAt(0)) << "Newly added output metric should contain the expected output";
+    ASSERT_EQ(mergedOutputMetrics.at(0)->getOutputs().at(0), dataSet->getOutputAt(0)) << "Newly added output metric should contain the expected output";
 
     Metrics::MetricMap overrideMap1(mapTemplate);
     Metrics::MetricMap overrideMap2(mapTemplate);
 
-    ASSERT_NO_THROW(overrideMap1.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract initial input for override test";
-    ASSERT_NO_THROW(overrideMap1.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Failed to extract initial output for override test";
+    ASSERT_NO_THROW(overrideMap1.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract initial input for override test";
+    ASSERT_NO_THROW(overrideMap1.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Failed to extract initial output for override test";
     ASSERT_NO_THROW(overrideMap1.extractionEnd(0, indiv, problem)) << "Failed to finish initial extraction for override test";
 
-    ASSERT_NO_THROW(overrideMap2.extractBeforeExecution(0, indiv, dataSet.getInputsAt(2), problem)) << "Failed to extract replacement input for override test";
-    ASSERT_NO_THROW(overrideMap2.extractAfterExecution(0, indiv, dataSet.getOutputAt(2), problem)) << "Failed to extract replacement output for override test";
+    ASSERT_NO_THROW(overrideMap2.extractBeforeExecution(0, indiv, dataSet->getInputsAt(2), problem)) << "Failed to extract replacement input for override test";
+    ASSERT_NO_THROW(overrideMap2.extractAfterExecution(0, indiv, dataSet->getOutputAt(2), problem)) << "Failed to extract replacement output for override test";
     ASSERT_NO_THROW(overrideMap2.extractionEnd(0, indiv, problem)) << "Failed to finish replacement extraction for override test";
 
     ASSERT_NO_THROW(overrideMap1.merge(overrideMap2)) << "Failed to override existing metrics";
@@ -392,8 +392,8 @@ TEST(MetricMapTest, merge)
     ASSERT_EQ(overriddenOutputMetrics.size(), 1) << "Override merge should keep one output metric for the same evaluation";
     ASSERT_EQ(overriddenInputMetrics.at(0)->getInputs().size(), 1) << "Overridden input metric should contain one input";
     ASSERT_EQ(overriddenOutputMetrics.at(0)->getOutputs().size(), 1) << "Overridden output metric should contain one output";
-    ASSERT_EQ(overriddenInputMetrics.at(0)->getInputs().at(0).at(0), dataSet.getInputsAt(2).at(0)) << "Existing input metric should be overridden";
-    ASSERT_EQ(overriddenOutputMetrics.at(0)->getOutputs().at(0), dataSet.getOutputAt(2)) << "Existing output metric should be overridden";
+    ASSERT_EQ(overriddenInputMetrics.at(0)->getInputs().at(0).at(0), dataSet->getInputsAt(2).at(0)) << "Existing input metric should be overridden";
+    ASSERT_EQ(overriddenOutputMetrics.at(0)->getOutputs().at(0), dataSet->getOutputAt(2)) << "Existing output metric should be overridden";
 }
 
 
@@ -404,18 +404,18 @@ TEST(MetricMapTest, toString)
     mapTemplate->addRequiredMetric(std::make_unique<Metrics::OutputMetric>());
     Metrics::MetricMap map(mapTemplate);
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 
-    ASSERT_NO_THROW(map.extractBeforeExecution(0, indiv, dataSet.getInputsAt(0), problem)) << "Failed to extract inputs for first evaluation";
-    ASSERT_NO_THROW(map.extractAfterExecution(0, indiv, dataSet.getOutputAt(0), problem)) << "Failed to extract output for first evaluation";
+    ASSERT_NO_THROW(map.extractBeforeExecution(0, indiv, dataSet->getInputsAt(0), problem)) << "Failed to extract inputs for first evaluation";
+    ASSERT_NO_THROW(map.extractAfterExecution(0, indiv, dataSet->getOutputAt(0), problem)) << "Failed to extract output for first evaluation";
     ASSERT_NO_THROW(map.extractionEnd(0, indiv, problem)) << "Failed to finish extraction for first evaluation";
 
-    ASSERT_NO_THROW(map.extractBeforeExecution(1, indiv, dataSet.getInputsAt(1), problem)) << "Failed to extract inputs for second evaluation";
-    ASSERT_NO_THROW(map.extractAfterExecution(1, indiv, dataSet.getOutputAt(1), problem)) << "Failed to extract output for second evaluation";
+    ASSERT_NO_THROW(map.extractBeforeExecution(1, indiv, dataSet->getInputsAt(1), problem)) << "Failed to extract inputs for second evaluation";
+    ASSERT_NO_THROW(map.extractAfterExecution(1, indiv, dataSet->getOutputAt(1), problem)) << "Failed to extract output for second evaluation";
     ASSERT_NO_THROW(map.extractionEnd(1, indiv, problem)) << "Failed to finish extraction for second evaluation";
 
     ASSERT_NO_THROW(map.toString())<< "Should not fail";

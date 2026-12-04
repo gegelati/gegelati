@@ -283,7 +283,7 @@ TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
 
 TEST_F(TPGStepsTest, cacheMemberOutputs)
 {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet);
 
     // Members output a constant, whatever the sample.
@@ -310,8 +310,8 @@ TEST_F(TPGStepsTest, cacheMemberOutputs)
     // One output by sample of the evaluation, indexed by the address of the sample.
     EXPECT_EQ(cachedMember->getNbCachedOutputs(), 2U);
     size_t nbFound = 0;
-    for(size_t idx = 0; idx < dataSet.size(); idx++) {
-        if(const Data::DataValue* output = cachedMember->getCachedOutput(dataSet.getInputsAt(idx).at(0).getPtr())) {
+    for(size_t idx = 0; idx < dataSet->size(); idx++) {
+        if(const Data::DataValue* output = cachedMember->getCachedOutput(dataSet->getInputsAt(idx).at(0).getPtr())) {
             EXPECT_EQ(output->getScalar<double>(), 1.0);
             nbFound++;
         }

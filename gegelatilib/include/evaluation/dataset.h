@@ -8,17 +8,16 @@
 namespace Evaluation {
     
     /**
-     * Class holding the data notably used by the predictionProblem class.
-     * 
-     * The dataSet stores a vector of DataValue as input, and a DataValue as output.
+     * \brief List of samples, each with its inputs and its expected output.
+     *
+     * A dataset does not know what it is used for: the PredictionProblem is given one dataset for the training, one for the
+     * validation and one for the testing.
      */
     class DataSet {
 
         protected:
-            /// @brief Training samples: the inputs and the expected output of each sample.
-            std::vector<std::pair<std::vector<Data::DataValue>, Data::DataValue>> trainingData;
-            /// @brief Validation samples: the inputs and the expected output of each sample.
-            std::vector<std::pair<std::vector<Data::DataValue>, Data::DataValue>> validationData;
+            /// Samples: the inputs and the expected output of each sample.
+            std::vector<std::pair<std::vector<Data::DataValue>, Data::DataValue>> samples;
 
             /// Input dimensions
             std::vector<Dimensions::Requirement> inputDimensions;
@@ -67,11 +66,10 @@ namespace Evaluation {
              * 
              * \param[in] inputs the inputs added.
              * \param[in] output the corresponding output
-             * \param[in] training boolean indicating if the training data (or validation) should be considered
-             * 
+             *
              * \throw std::runtime_error if either the inputs or output are not compatible with the dimensions.
              */
-            virtual void addData(std::vector<Data::DataValue> inputs, Data::DataValue output, bool training=true);
+            virtual void addData(std::vector<Data::DataValue> inputs, Data::DataValue output);
 
             /**
              * \brief Remove the data at specified index.
@@ -87,19 +85,9 @@ namespace Evaluation {
             virtual void setOutputAt(size_t index, Data::DataValue output);
 
             /**
-             * \brief return the size of the two dataset
+             * \brief Return the number of samples.
              */
             virtual size_t size() const;
-
-            /**
-             * \brief return the size of the training dataset
-             */
-            virtual size_t sizeTraining() const;
-
-            /**
-             * \brief return the size of the validation dataset
-             */
-            virtual size_t sizeValidation() const;
 
             /**
              * \brief Return the inputs at the specified index of the dataset.

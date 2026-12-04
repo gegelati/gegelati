@@ -16,7 +16,7 @@ void Metrics::PredictionMetric::extractAfterExecution(
     }
     const Evaluation::PredictionProblem& predictionProblem = dynamic_cast<const Evaluation::PredictionProblem&>(problem);
 
-    const Data::DataValue& target = predictionProblem.getDataSet().getOutputAt(hash);
+    const Data::DataValue& target = predictionProblem.getOutputAt(hash);
     if(output == target) {
         this->nbSuccess++;
     }

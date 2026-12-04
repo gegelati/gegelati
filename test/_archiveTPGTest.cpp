@@ -122,18 +122,18 @@ TEST_F(TPGAlgoTest, customEvolutionLGP2) {
 
     Dimensions::Requirement inputReq = Dimensions::Requirement(Data::DataType::type<double>({28, 28}));
     Dimensions::Requirement outputReq = Dimensions::Requirement(Data::DataType::type<size_t>());
-    Evaluation::DataSet dataSet({inputReq}, outputReq);
+    auto dataSet = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, outputReq);
     for(size_t idx = 0; idx < trainingImages.size(); idx++) {
         std::vector<Data::DataValue> inputs;
         inputs.push_back(Data::DataValue::array2d<std::vector<double>>(trainingImages.at(idx), 28, 28));
         
-        dataSet.addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(trainingLabels.at(idx))));
+        dataSet->addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(trainingLabels.at(idx))));
     }
     // Create evaluationAgent
-    auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet, 3);
+    auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet, nullptr, nullptr, 3);
 
     // Create representation
-    auto lgpRep = std::make_shared<Representations::LGP>(dataSet.getInputDimensions(), Data::DataType::type<double>({15}), mnistSet, Data::DataType::type<double>({10}), 1, 20);
+    auto lgpRep = std::make_shared<Representations::LGP>(dataSet->getInputDimensions(), Data::DataType::type<double>({15}), mnistSet, Data::DataType::type<double>({10}), 1, 20);
     lgpRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
     
     Evolution::BasicEvolutionConfig config;
@@ -165,7 +165,8 @@ TEST_F(TPGAlgoTest, customEvolutionTPG2) {
     mnist::MNIST_dataset<std::vector, std::vector<double>, uint8_t> mnist(mnist::read_dataset<std::vector, std::vector, double, uint8_t>(MNIST_DATA_LOCATION));
     Dimensions::Requirement inputReq = Dimensions::Requirement(Data::DataType::type<double>({28, 28}));
     Dimensions::Requirement outputReq = Dimensions::Requirement(Data::DataType::type<size_t>());
-    Evaluation::DataSet dataSet({inputReq}, outputReq);
+    auto dataSet = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, outputReq);
+    auto validationData = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, outputReq);
 
     std::vector<std::vector<double>> trainingImages = mnist.training_images;
     std::vector<uint8_t> trainingLabels = mnist.training_labels;
@@ -173,7 +174,7 @@ TEST_F(TPGAlgoTest, customEvolutionTPG2) {
         std::vector<Data::DataValue> inputs;
         inputs.push_back(Data::DataValue::array2d<std::vector<double>>(trainingImages.at(idx), 28, 28));
         
-        dataSet.addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(trainingLabels.at(idx))));
+        dataSet->addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(trainingLabels.at(idx))));
     }
 
     std::vector<std::vector<double>> testImages = mnist.test_images;
@@ -182,15 +183,15 @@ TEST_F(TPGAlgoTest, customEvolutionTPG2) {
         std::vector<Data::DataValue> inputs;
         inputs.push_back(Data::DataValue::array2d<std::vector<double>>(testImages.at(idx), 28, 28));
         
-        dataSet.addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(testLabels.at(idx))), false);
+        validationData->addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(testLabels.at(idx))));
     }
 
     // Create evaluationAgent
-    auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet, 3);
+    auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet, validationData, nullptr, 3);
 
 
     // Create representation
-    auto lgpRep = std::make_shared<Representations::LGP>(dataSet.getInputDimensions(), Data::DataType::type<double>({8}), mnistSet, Data::DataType::type<double>({1}), 1, 20);
+    auto lgpRep = std::make_shared<Representations::LGP>(dataSet->getInputDimensions(), Data::DataType::type<double>({8}), mnistSet, Data::DataType::type<double>({1}), 1, 20);
     auto tpgRep = std::make_shared<Representations::TPG>(problem->getInputDimensions(), 10, 2, 200);
     
     auto assigner = std::make_shared<FitnessAssignment::ClassificationF1Assigner>();
@@ -226,7 +227,7 @@ TEST_F(TPGAlgoTest, customEvolutionTPG2) {
     Evolution::EvolutionData& data = evolutionModule->evolve(40, 4);
 
     EXPECT_EQ(16454860796132402384U, data.rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
-    EXPECT_EQ(59077, Individual::getIndividualIDCounter()) << "bouh bouh bouh th determinism";
+    EXPECT_EQ(60024, Individual::getIndividualIDCounter()) << "bouh bouh bouh th determinism";
 
     std::cout<<data.summary()<<std::endl;
 }
@@ -237,29 +238,30 @@ TEST_F(TPGAlgoTest, customEvolutionLGPAndTPGApart) {
 
     // The TPG classifies the digits. The LGP evolves on its own on the same images, with a double to predict since its individuals
     // are the bidders of the TPG (there is no regression problem, so the equality of the metric rarely holds: the evolution of the LGP is mainly a plumbing check).
-    Evaluation::DataSet dataSet({inputReq}, Dimensions::Requirement(Data::DataType::type<size_t>()));
-    Evaluation::DataSet lgpDataSet({inputReq}, Dimensions::Requirement(Data::DataType::type<double>()));
+    auto dataSet = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, Dimensions::Requirement(Data::DataType::type<size_t>()));
+    auto validationData = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, Dimensions::Requirement(Data::DataType::type<size_t>()));
+    auto lgpDataSet = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, Dimensions::Requirement(Data::DataType::type<double>()));
     for(size_t idx = 0; idx < mnist.training_images.size(); idx++) {
         std::vector<Data::DataValue> inputs;
         inputs.push_back(Data::DataValue::array2d<std::vector<double>>(mnist.training_images.at(idx), 28, 28));
         std::vector<Data::DataValue> lgpInputs;
         lgpInputs.push_back(Data::DataValue::array2d<std::vector<double>>(mnist.training_images.at(idx), 28, 28));
-        dataSet.addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(mnist.training_labels.at(idx))));
-        lgpDataSet.addData(std::move(lgpInputs), Data::DataValue::scalar<double>(static_cast<double>(mnist.training_labels.at(idx))));
+        dataSet->addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(mnist.training_labels.at(idx))));
+        lgpDataSet->addData(std::move(lgpInputs), Data::DataValue::scalar<double>(static_cast<double>(mnist.training_labels.at(idx))));
     }
     // The test images are the validation data of the TPG.
     for(size_t idx = 0; idx < mnist.test_images.size(); idx++) {
         std::vector<Data::DataValue> inputs;
         inputs.push_back(Data::DataValue::array2d<std::vector<double>>(mnist.test_images.at(idx), 28, 28));
-        dataSet.addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(mnist.test_labels.at(idx))), false);
+        validationData->addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(mnist.test_labels.at(idx))));
     }
 
-    auto lgpRep = std::make_shared<Representations::LGP>(dataSet.getInputDimensions(), Data::DataType::type<double>({8}), mnistSet, Data::DataType::type<double>({1}), 1, 20);
-    auto tpgRep = std::make_shared<Representations::TPG>(dataSet.getInputDimensions(), 10, 2, 20);
+    auto lgpRep = std::make_shared<Representations::LGP>(dataSet->getInputDimensions(), Data::DataType::type<double>({8}), mnistSet, Data::DataType::type<double>({1}), 1, 20);
+    auto tpgRep = std::make_shared<Representations::TPG>(dataSet->getInputDimensions(), 10, 2, 20);
 
     Evolution::BasicEvolutionConfig lgp;
     lgp.representation = lgpRep;
-    lgp.problem = std::make_shared<Evaluation::PredictionProblem>(lgpDataSet, 500, "LGPProblem");
+    lgp.problem = std::make_shared<Evaluation::PredictionProblem>(lgpDataSet, nullptr, nullptr, 500, "LGPProblem");
     lgp.sizePopulation = 100;
     lgp.nbOffspring = 1000;
     lgp.nbTrainingIterations = 50;
@@ -276,7 +278,7 @@ TEST_F(TPGAlgoTest, customEvolutionLGPAndTPGApart) {
 
     Evolution::BasicEvolutionConfig tpg;
     tpg.representation = tpgRep;
-    auto tpgProblem = std::make_shared<Evaluation::PredictionProblem>(dataSet, 500, "TPGProblem");
+    auto tpgProblem = std::make_shared<Evaluation::PredictionProblem>(dataSet, validationData, nullptr, 500, "TPGProblem");
     tpg.problem = tpgProblem;
     tpg.sizePopulation = 100;
     tpg.nbOffspring = 1000;
@@ -387,7 +389,8 @@ TEST_F(TPGAlgoTest, customEvolutionTPG3) {
     mnist::MNIST_dataset<std::vector, std::vector<double>, uint8_t> mnist(mnist::read_dataset<std::vector, std::vector, double, uint8_t>(MNIST_DATA_LOCATION));
     Dimensions::Requirement inputReq = Dimensions::Requirement(Data::DataType::type<double>({28, 28}));
     Dimensions::Requirement outputReq = Dimensions::Requirement(Data::DataType::type<size_t>());
-    Evaluation::DataSet dataSet({inputReq}, outputReq);
+    auto dataSet = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, outputReq);
+    auto validationData = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{inputReq}, outputReq);
 
     std::vector<std::vector<double>> trainingImages = mnist.training_images;
     std::vector<uint8_t> trainingLabels = mnist.training_labels;
@@ -395,7 +398,7 @@ TEST_F(TPGAlgoTest, customEvolutionTPG3) {
         std::vector<Data::DataValue> inputs;
         inputs.push_back(Data::DataValue::array2d<std::vector<double>>(trainingImages.at(idx), 28, 28));
         
-        dataSet.addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(trainingLabels.at(idx))));
+        dataSet->addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(trainingLabels.at(idx))));
     }
 
     std::vector<std::vector<double>> testImages = mnist.test_images;
@@ -404,15 +407,15 @@ TEST_F(TPGAlgoTest, customEvolutionTPG3) {
         std::vector<Data::DataValue> inputs;
         inputs.push_back(Data::DataValue::array2d<std::vector<double>>(testImages.at(idx), 28, 28));
         
-        dataSet.addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(testLabels.at(idx))), false);
+        validationData->addData(std::move(inputs), Data::DataValue::scalar<uint64_t>(static_cast<uint64_t>(testLabels.at(idx))));
     }
 
     // Create evaluationAgent
-    auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet, 3);
+    auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet, validationData, nullptr, 3);
 
 
     // Create representation
-    auto lgpRep = std::make_shared<Representations::LGP>(dataSet.getInputDimensions(), Data::DataType::type<double>({8}), mnistSet, Data::DataType::type<double>({1}), 1, 20);
+    auto lgpRep = std::make_shared<Representations::LGP>(dataSet->getInputDimensions(), Data::DataType::type<double>({8}), mnistSet, Data::DataType::type<double>({1}), 1, 20);
     auto tpgRep = std::make_shared<Representations::TPG>(problem->getInputDimensions(), 10, 2, 200);
     
     auto assigner = std::make_shared<FitnessAssignment::ClassificationF1Assigner>();
@@ -444,6 +447,6 @@ TEST_F(TPGAlgoTest, customEvolutionTPG3) {
     Evolution::EvolutionData& state = evolutionModule->evolve(40, 4);
 
     EXPECT_EQ(13348146703180701991U, state.rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
-    EXPECT_EQ(61536, Individual::getIndividualIDCounter()) << "bouh bouh bouh th determinism";
+    EXPECT_EQ(60417, Individual::getIndividualIDCounter()) << "bouh bouh bouh th determinism";
 }
 

@@ -213,10 +213,10 @@ TEST(RewardsMetricTest, extract)
     ASSERT_EQ(metric.getValue(), expectedReward * 3) << "Score should contain the environment reward";
 
     
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem wrongProblem(dataSet);
 
-    ASSERT_THROW(metric.extractBeforeExecution(0, indiv, wrongProblem.getDataSet().getInputsAt(0), wrongProblem), std::runtime_error) << "Extracting before execution should fail with a non-reinforcement problem";
+    ASSERT_THROW(metric.extractBeforeExecution(0, indiv, wrongProblem.getInputsAt(0), wrongProblem), std::runtime_error) << "Extracting before execution should fail with a non-reinforcement problem";
 
     ASSERT_THROW(metric.extractionEnd(0, indiv, wrongProblem), std::runtime_error) << "Extraction at the end should fail with a non-reinforcement problem";
 }

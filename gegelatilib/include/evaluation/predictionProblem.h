@@ -39,42 +39,50 @@
 #ifndef PREDICTION_PROBLEM_H
 #define PREDICTION_PROBLEM_H
 
+#include <map>
+#include <memory>
+
 #include "evaluation/dataset.h"
 #include "evaluation/problem.h"
 
 namespace Evaluation {
 
     /**
-     * \brief Problem in which the individuals predict the outputs of the samples of a dataset (e.g. a classification).
+     * \brief Problem in which the individuals predict the outputs of the samples of datasets (e.g. a classification).
+     *
+     * There is one dataset for the training, and optionally one for the validation and one for the testing.
+     *
+     * The hash of an evaluation is the number of a sample. The samples are numbered across the datasets: the training samples first,
+     * then the validation samples, then the testing samples. Use getInputsAt and getOutputAt to get the sample of a hash.
      */
     class PredictionProblem : public Problem
     {
       protected:
-        /// Dataset used for the prediction learning task.
-        const DataSet& dataset; 
+        /// Dataset of each mode, without the modes that have none.
+        std::map<Mode, std::shared_ptr<const DataSet>> dataSets;
+
       public:
         /**
          * \brief Constructor for PredictionProblem.
-         * 
-         * \param[in] dataset The dataset.
+         *
+         * \param[in] trainingData the samples of the training, required.
+         * \param[in] validationData the samples of the validation, null for none.
+         * \param[in] testingData the samples of the testing, null for none.
          * \param[in] problemSeed the seed of the problem.
          * \param[in] name name of the problem, used to print and identify it (see Util::Named), e.g. the name of the dataset.
+         * \throw std::runtime_error if the datasets do not have the same dimensions.
          */
-        PredictionProblem(const DataSet& dataset, uint64_t problemSeed = 0, std::string name = "PredictionProblem")
-            : Problem(dataset.getInputDimensions(), dataset.getOutputDimension(), problemSeed, std::move(name)), dataset{dataset} {};
+        PredictionProblem(std::shared_ptr<const DataSet> trainingData, std::shared_ptr<const DataSet> validationData = nullptr,
+                          std::shared_ptr<const DataSet> testingData = nullptr, uint64_t problemSeed = 0, std::string name = "PredictionProblem");
 
-        /// Inherited from Named, adds the number of samples of the dataset.
-        virtual std::string getDetails() const override
-        {
-            return this->getName() + "(" + std::to_string(this->dataset.sizeTraining()) + " training and "
-                   + std::to_string(this->dataset.sizeValidation()) + " validation samples)";
-        }
+        /// Inherited from Named, adds the number of samples of the datasets.
+        virtual std::string getDetails() const override;
 
         /// Default destructor for polymorphism
         virtual ~PredictionProblem() = default;
-        
+
         /**
-         * \brief Return a copy of the problem with the same reference to the dataset as it is constant
+         * \brief Return a copy of the problem, sharing the same datasets as they are constant.
          */
         virtual std::unique_ptr<Problem> cloneUniquePtr() const;
 
@@ -90,19 +98,34 @@ namespace Evaluation {
         virtual std::unique_ptr<Metrics::Metric> getDefaultFitnessMetric() const override;
 
         /**
-         * \brief Compute the hashes of the evaluations: the indices of the samples drawn in the data of the mode.
+         * \brief Compute the hashes of the evaluations: the numbers of the samples drawn in the dataset of the mode.
+         *
+         * A sample is never drawn twice. All the samples are used if there are fewer than the number of iterations.
+         *
+         * \throw std::runtime_error if the mode has no data.
          */
         virtual std::set<uint64_t> computeEvaluationHashes(
             uint64_t nbIterations, uint64_t generationNumber, Mode mode,
             uint64_t problemSeed) const override;
 
         /**
-         * \brief get the reference of the dataset.
+         * \brief Return the inputs of the sample identified by a hash.
+         *
+         * \param[in] hash the hash, see computeEvaluationHashes.
+         * \throw std::runtime_error if there is no such sample.
          */
-        virtual const DataSet& getDataSet() const;
+        virtual const std::vector<Data::DataValue>& getInputsAt(uint64_t hash) const;
 
         /**
-         * \brief Evaluate the individual on the dataset samples identified by the hashes.
+         * \brief Return the expected output of the sample identified by a hash.
+         *
+         * \param[in] hash the hash, see computeEvaluationHashes.
+         * \throw std::runtime_error if there is no such sample.
+         */
+        virtual const Data::DataValue& getOutputAt(uint64_t hash) const;
+
+        /**
+         * \brief Evaluate the individual on the samples identified by the hashes.
          *
          * For each hash, the individual is executed on the corresponding inputs and the metrics
          * are extracted before and after execution, then once for the whole evaluation.

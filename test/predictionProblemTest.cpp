@@ -13,7 +13,7 @@
 TEST(PredictionProblemTest, Constructor) 
 {
     Evaluation::PredictionProblem* p;
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
 
     ASSERT_NO_THROW(p = new Evaluation::PredictionProblem(dataSet)) << "Construction failed";
 
@@ -22,36 +22,36 @@ TEST(PredictionProblemTest, Constructor)
 
 TEST(PredictionProblemTest, dimensions) 
 {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
 
     ASSERT_NO_THROW(problem.getInputDimensions())  << "Getting dimension failed";
     ASSERT_NO_THROW(problem.getOutputDimension())  << "Getting dimension failed";
 
-    ASSERT_EQ(problem.getInputDimensions().at(0), dataSet.getInputDimensions().at(0));
+    ASSERT_EQ(problem.getInputDimensions().at(0), dataSet->getInputDimensions().at(0));
     ASSERT_EQ(problem.getInputDimensions().size(), 1);
-    ASSERT_EQ(problem.getOutputDimension(), dataSet.getOutputDimension());
+    ASSERT_EQ(problem.getOutputDimension(), dataSet->getOutputDimension());
 
     ASSERT_NO_THROW(problem.summary());
 }
 
 TEST(PredictionProblemTest, name)
 {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     ASSERT_EQ(Evaluation::PredictionProblem(dataSet).getName(), "PredictionProblem");
 
-    Evaluation::PredictionProblem problem(dataSet, 3, "SmallDataSet");
+    Evaluation::PredictionProblem problem(dataSet, nullptr, nullptr, 3, "SmallDataSet");
     ASSERT_EQ(problem.getName(), "SmallDataSet");
     ASSERT_EQ(problem.cloneUniquePtr()->getName(), "SmallDataSet") << "A clone keeps the name";
 }
 
 TEST(PredictionProblemTest, seed) 
 {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     ASSERT_EQ(problem.getProblemSeed(), 0);
 
-    Evaluation::PredictionProblem problem1(dataSet, 3);
+    Evaluation::PredictionProblem problem1(dataSet, nullptr, nullptr, 3);
     ASSERT_EQ(problem1.getProblemSeed(), 3);
 }
 TEST(PredictionMetricTest, Constructor) 
@@ -71,7 +71,7 @@ TEST(PredictionMetricTest, staticHash)
 }
 
 TEST(PredictionMetricTest, extractAfterExecution) {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
@@ -106,7 +106,7 @@ TEST(PredictionMetricTest, extractAfterExecution) {
 
 
 TEST(PredictionProblemTest, extractNoMetric) {
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
@@ -123,7 +123,7 @@ TEST(PredictionProblemTest, extractNoMetric) {
 
 TEST(PredictionProblemTest, extractOneMetric) {
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
@@ -147,7 +147,7 @@ TEST(PredictionProblemTest, extractOneMetric) {
 
 TEST(PredictionProblemTest, extractMultiMetrics) {
 
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
 
     Evaluation::PredictionProblem problem(dataSet);
 
@@ -189,9 +189,55 @@ TEST(PredictionProblemTest, extractMultiMetrics) {
 TEST(PredictionProblemTest, noDataToEvaluateOn)
 {
     // The small dataset only has training data: sampling validation data must fail with an error, not divide by zero.
-    Evaluation::DataSet dataSet = createSmallDataSet();
+    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
     Evaluation::PredictionProblem problem(dataSet);
     EXPECT_NO_THROW(problem.computeEvaluationHashes(3, 0, Evaluation::Mode::TRAINING, 0));
     EXPECT_THROW(problem.computeEvaluationHashes(3, 0, Evaluation::Mode::VALIDATION, 0), std::runtime_error);
     EXPECT_NO_THROW(problem.computeEvaluationHashes(0, 0, Evaluation::Mode::VALIDATION, 0)) << "Nothing is sampled";
+}
+
+TEST(PredictionProblemTest, samplesAreDrawnOnce)
+{
+    std::shared_ptr<Evaluation::DataSet> dataSet = std::make_shared<Evaluation::DataSet>(
+        std::vector<Dimensions::Requirement>{Dimensions::Requirement(Data::DataType::type<int>())}, Dimensions::Requirement(Data::DataType::type<int>()));
+    for(int idx = 0; idx < 1000; idx++) {
+        std::vector<Data::DataValue> inputs;
+        inputs.push_back(Data::DataValue::scalar<int>(idx));
+        dataSet->addData(std::move(inputs), Data::DataValue::scalar<int>(idx));
+    }
+    Evaluation::PredictionProblem problem(dataSet);
+
+    const std::set<uint64_t> hashes = problem.computeEvaluationHashes(500, 1, Evaluation::Mode::TRAINING, 0);
+    EXPECT_EQ(hashes.size(), 500U) << "No sample is drawn twice";
+    EXPECT_LT(*hashes.rbegin(), 1000U);
+    EXPECT_EQ(hashes, problem.computeEvaluationHashes(500, 1, Evaluation::Mode::TRAINING, 0)) << "The draw is deterministic";
+    EXPECT_NE(hashes, problem.computeEvaluationHashes(500, 2, Evaluation::Mode::TRAINING, 0)) << "The samples change at each generation";
+
+    EXPECT_EQ(problem.computeEvaluationHashes(1000, 1, Evaluation::Mode::TRAINING, 0).size(), 1000U) << "The whole dataset";
+    EXPECT_EQ(problem.computeEvaluationHashes(5000, 1, Evaluation::Mode::TRAINING, 0).size(), 1000U) << "More samples than the dataset has";
+}
+
+TEST(PredictionProblemTest, oneDataSetPerMode)
+{
+    // Three training samples, then three validation samples, then three testing samples.
+    std::shared_ptr<Evaluation::DataSet> validationData = createSmallDataSet();
+    validationData->setOutputAt(0, Data::DataValue::scalar<int>(10));
+    std::shared_ptr<Evaluation::DataSet> testingData = createSmallDataSet();
+    testingData->setOutputAt(0, Data::DataValue::scalar<int>(20));
+    Evaluation::PredictionProblem problem(createSmallDataSet(), validationData, testingData);
+
+    EXPECT_EQ(problem.computeEvaluationHashes(3, 0, Evaluation::Mode::TRAINING, 0), (std::set<uint64_t>{0, 1, 2}));
+    EXPECT_EQ(problem.computeEvaluationHashes(3, 0, Evaluation::Mode::VALIDATION, 0), (std::set<uint64_t>{3, 4, 5}));
+    EXPECT_EQ(problem.computeEvaluationHashes(3, 0, Evaluation::Mode::TESTING, 0), (std::set<uint64_t>{6, 7, 8}));
+    EXPECT_EQ(problem.getOutputAt(0), Data::DataValue::scalar<int>(0));
+    EXPECT_EQ(problem.getOutputAt(3), Data::DataValue::scalar<int>(10));
+    EXPECT_EQ(problem.getOutputAt(6), Data::DataValue::scalar<int>(20));
+    EXPECT_THROW(problem.getInputsAt(9), std::runtime_error);
+    EXPECT_THROW(problem.getOutputAt(9), std::runtime_error);
+    EXPECT_EQ(problem.getDetails(), "PredictionProblem(3 training, 3 validation, 3 testing samples)");
+
+    // The datasets must have the same dimensions.
+    std::shared_ptr<Evaluation::DataSet> otherData = std::make_shared<Evaluation::DataSet>(
+        std::vector<Dimensions::Requirement>{Dimensions::Requirement(Data::DataType::type<int>())}, Dimensions::Requirement(Data::DataType::type<int>()));
+    EXPECT_THROW(Evaluation::PredictionProblem(createSmallDataSet(), otherData), std::runtime_error);
 }

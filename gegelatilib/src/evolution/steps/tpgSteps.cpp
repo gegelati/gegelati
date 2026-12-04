@@ -135,7 +135,6 @@ void Evolution::cacheOutputsOf(const std::vector<std::shared_ptr<const Individua
 
     // Hashes are the indices of the samples, and are iterated in the same order as the outputs were measured.
     const std::set<uint64_t> hashes = problem.computeEvaluationHashes(nbIterations, generation, mode, problem.getProblemSeed());
-    const Evaluation::DataSet& dataset = problem.getDataSet();
 
     for(const std::shared_ptr<const Individual>& individual: individuals) {
         std::map<uint64_t, const Metrics::OutputMetric*> metrics =
@@ -150,7 +149,7 @@ void Evolution::cacheOutputsOf(const std::vector<std::shared_ptr<const Individua
             if(idxOutput >= outputs.size()) {
                 break;
             }
-            individual->cacheOutput(dataset.getInputsAt(hash).at(0).getPtr(), outputs.at(idxOutput).clone());
+            individual->cacheOutput(problem.getInputsAt(hash).at(0).getPtr(), outputs.at(idxOutput).clone());
             idxOutput++;
         }
     }
