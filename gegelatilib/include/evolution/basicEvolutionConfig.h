@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -240,11 +241,21 @@ namespace Evolution {
         virtual void updateEmptyComponents();
 
         /**
+         * \brief Check that no component already has one of the names, then add the names to the components.
+         *
+         * \param[in,out] components the names of the components already checked.
+         * \param[in] newNames the names to check.
+         * \throw std::runtime_error if a name is already used.
+         */
+        static void checkNamesUnique(std::set<std::string>& components, const std::vector<std::string>& newNames);
+
+        /**
          * \brief Store the components shared by the evolutions in the data of the module, the generator and the mutation excepted.
          *
          * \param[in,out] module the module receiving the components in its data.
+         * \throw std::runtime_error if two components have the same name.
          */
-        void addComponents(Module& module) const;
+        virtual void addComponents(Module& module) const;
 
         /**
          * \brief Return a module evaluating the population in validation mode and computing its validation fitness.

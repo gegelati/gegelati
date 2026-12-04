@@ -59,6 +59,18 @@ void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
     }
 }
 
+void Evolution::OriginTPGEvolutionConfig::addComponents(Module& module) const
+{
+    BasicEvolutionConfig::addComponents(module);
+
+    // Components of the members, read by the generator of the vertices. Their names must not be used by the components already stored.
+    EvolutionData& data = module.getData();
+    std::set<std::string> components = data.dataNames();
+    this->checkNamesUnique(components, {this->memberRepresentation->getName(), this->memberMutation->getName()});
+    data.set(this->memberRepresentation->getName(), this->memberRepresentation);
+    data.set(this->memberMutation->getName(), this->memberMutation);
+}
+
 std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::makeValidationModule(const std::string& name, size_t period) const
 {
     std::shared_ptr<Module> validation = BasicEvolutionConfig::makeValidationModule(name, period);
@@ -84,11 +96,7 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     const bool withArchive = this->archiveSize > 0;
     const std::string archiveName = withArchive ? this->tpgNames.archive : "";
 
-    // Step 2: store the components of the members, read by the generator of the vertices.
-    evolutionModule->getData().set(this->memberRepresentation->getName(), this->memberRepresentation);
-    evolutionModule->getData().set(this->memberMutation->getName(), this->memberMutation);
-
-    // Step 3: change the initialization.
+    // Step 2: change the initialization.
 
     // The archive is created first, then the generator of the vertices, pointing to actions only, before the vertices.
     if(withArchive) {
@@ -111,7 +119,7 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
             this->names.population, this->names.trainingMetrics, this->tpgNames.archive, this->memberRepresentation->getName(), this->archiveSize, this->isArchiveFixed, this->tpgNames.updateArchiveStep));
     }
 
-    // Step 4: change the generation.
+    // Step 3: change the generation.
 
     // Mutation of the offspring, with a generator whose destinations can be the current vertices, and nodes transferred from the population.
     evolutionModule->insertBefore(this->names.mutationStep, std::make_shared<UpdateGeneratorStep>(

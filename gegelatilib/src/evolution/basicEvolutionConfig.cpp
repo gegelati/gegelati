@@ -104,8 +104,26 @@ void Evolution::BasicEvolutionConfig::updateEmptyComponents()
     }
 }
 
+void Evolution::BasicEvolutionConfig::checkNamesUnique(std::set<std::string>& components, const std::vector<std::string>& newNames)
+{
+    for(const std::string& name: newNames) {
+        if(components.count(name) > 0) {
+            throw std::runtime_error("Evolution::BasicEvolutionConfig: two components are named '" + name + "', give one of them another name");
+        }
+        components.insert(name);
+    }
+}
+
 void Evolution::BasicEvolutionConfig::addComponents(Module& module) const
 {
+    // The components are stored under their name: two components with the same name would replace each other, so it is an error.
+    // This set holds the names already used, and each name is checked before its component is stored.
+    std::set<std::string> components;
+    this->checkNamesUnique(components, {
+        this->problem->getName(), this->representation->getName(), this->assigner->getName(), this->parentSelection->getName(),
+        this->survivingSelection->getName(), this->breeder->getName(), this->names.trainingMetricTemplate, this->mutation->getName(), this->names.generator});
+
+    // Components used by every evolution.
     EvolutionData& data = module.getData();
     data.set(this->problem->getName(), this->problem);
     data.set(this->representation->getName(), this->representation);
@@ -119,15 +137,21 @@ void Evolution::BasicEvolutionConfig::addComponents(Module& module) const
 
     // Specific assigner for parent selection if required.
     if(this->parentAssigner != nullptr) {
+        this->checkNamesUnique(components, {this->parentAssigner->getName()});
         data.set(this->parentAssigner->getName(), this->parentAssigner);
     }
     // Validation problem and assigner (if any, the training ones are used otherwise) and metrics.
     if(this->nbValidationIterations > 0) {
         if(this->validationProblem != nullptr) {
+            this->checkNamesUnique(components, {this->validationProblem->getName()});
             data.set(this->validationProblem->getName(), this->validationProblem);
         }
+
+        this->checkNamesUnique(components, {this->names.validationMetricTemplate});
         data.set(this->names.validationMetricTemplate, this->validationMetricTemplate);
+
         if(this->validationAssigner != nullptr) {
+            this->checkNamesUnique(components, {this->validationAssigner->getName()});
             data.set(this->validationAssigner->getName(), this->validationAssigner);
         }
     }

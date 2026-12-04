@@ -1,6 +1,7 @@
 #include "evolution/evolutionData.h"
 
 #include <algorithm>
+#include <iostream>
 #include <sstream>
 #include <vector>
 
@@ -9,13 +10,20 @@ void Evolution::EvolutionData::mergeWith(const EvolutionData& other)
     if(&other == this) {
         return;
     }
+    std::string ignoredNames;
     for(const auto& [name, entry]: other.data) {
         std::map<std::string, std::shared_ptr<const EntryBase>>::iterator it = this->data.find(name);
         if(it == this->data.end()) {
             this->data.emplace(name, entry);
         } else if(it->second->type() != entry->type()) {
             throw std::runtime_error("Evolution::EvolutionData::mergeWith: two data of different types are named " + name);
+        } else if(it->second->address() != entry->address()) {
+            ignoredNames += (ignoredNames.empty() ? "" : ", ") + name;
         }
+    }
+    if(!ignoredNames.empty()) {
+        std::cerr << "Warning: Evolution::EvolutionData::mergeWith: several data have the same name, only the first one is used: " << ignoredNames
+                  << ". Give them different names if their settings are different." << std::endl;
     }
 }
 

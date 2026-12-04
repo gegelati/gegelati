@@ -712,6 +712,36 @@ TEST_F(ModuleTest, presetsShareARoot)
     EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>("Second")).size(), 6U);
 }
 
+TEST_F(ModuleTest, componentsWithTheSameName)
+{
+    // Two components cannot have the same name: one would replace the other.
+    Evolution::BasicEvolutionConfig evolution = makeEvolution(10, 10, 2);
+    evolution.parentSelection = std::make_shared<Selection::TournamentSelector>(3);
+    evolution.survivingSelection = std::make_shared<Selection::TournamentSelector>(8);
+    EXPECT_THROW(evolution.buildModule(), std::runtime_error);
+
+    evolution.survivingSelection = std::make_shared<Selection::TournamentSelector>(8, true, "SurvivorSelector");
+    EXPECT_NO_THROW(evolution.buildModule()) << "Different names";
+}
+
+TEST_F(ModuleTest, mergeWarnsAboutIgnoredData)
+{
+    const std::shared_ptr<int> shared = std::make_shared<int>(1);
+    Evolution::EvolutionData first;
+    first.set("Shared", shared);
+    first.set("Different", std::make_shared<int>(2));
+    Evolution::EvolutionData second;
+    second.set("Shared", shared);
+    second.set("Different", std::make_shared<int>(3));
+
+    testing::internal::CaptureStderr();
+    first.mergeWith(second);
+    const std::string warning = testing::internal::GetCapturedStderr();
+    EXPECT_NE(warning.find("Different"), std::string::npos) << warning;
+    EXPECT_EQ(warning.find("Shared"), std::string::npos) << "The same object is not a conflict";
+    EXPECT_EQ(*first.get<int>("Different"), 2) << "The first data is kept";
+}
+
 TEST_F(ModuleTest, evolutionAddedLater)
 {
     // A second population added after a few generations of the first one takes part in the next evolution.

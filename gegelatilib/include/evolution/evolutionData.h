@@ -56,8 +56,8 @@ namespace Evolution {
         /**
          * \brief Add the data of another EvolutionData, e.g. the components of a module added to another one.
          *
-         * A data already present under the same name is kept: the data of the other one is ignored. Different data must therefore
-         * have different names.
+         * A data already present under the same name is kept: the data of the other one is ignored. A warning lists the ignored data
+         * that are different objects, as they may have different settings. It can be ignored if their settings are the same.
          *
          * \param[in] other the merged data.
          * \throw std::runtime_error if both have a data of different types under the same name.

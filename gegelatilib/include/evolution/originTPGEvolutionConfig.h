@@ -165,6 +165,9 @@ namespace Evolution {
          */
         virtual void updateEmptyComponents() override;
 
+        /// Inherited from BasicEvolutionConfig, also stores the representation and the mutation of the members.
+        virtual void addComponents(Module& module) const override;
+
         /**
          * \brief Return the number of vertices of the graphs of a population (see getAllVertices).
          *

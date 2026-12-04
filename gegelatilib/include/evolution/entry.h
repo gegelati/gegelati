@@ -31,6 +31,9 @@ namespace Evolution {
         /// Return the type of the data, T for an Entry<T>.
         virtual std::type_index type() const = 0;
 
+        /// Return the address of the data, to know whether two entries hold the same object.
+        virtual const void* address() const = 0;
+
         /// Describe the current content of the data (its size, or its value for a number) for summaries.
         virtual std::string describe() const = 0;
 
@@ -61,6 +64,9 @@ namespace Evolution {
 
         /// Inherited from EntryBase.
         std::type_index type() const override { return typeid(T); }
+
+        /// Inherited from EntryBase.
+        const void* address() const override { return this->data.get(); }
 
         /// Inherited from EntryBase.
         std::string describe() const override { return (this->data == nullptr) ? std::string("null") : describeValue(*this->data, 0); }
