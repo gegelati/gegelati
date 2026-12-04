@@ -71,12 +71,12 @@ void Evolution::UpdateGeneratorStep::apply(EvolutionData& state)
         throw std::runtime_error("Evolution::UpdateGeneratorStep: the representation " + this->representation + " must be a TPG");
     }
     const std::shared_ptr<const Representations::Representation> members = state.get<const Representations::Representation>(this->memberRepresentation);
-    const Mutation::Mutator& mutator = *state.get<Mutation::Mutator>(this->memberMutator);
+    const std::shared_ptr<const Mutation::Mutator> mutator = state.get<Mutation::Mutator>(this->memberMutator);
 
     // The member of a node is created with the member mutator, and must answer differently from existing ones on the archive if there is one.
     GraphBased::NodeGenerator bidNodes;
     if(!this->archive.empty()) {
-        bidNodes.addGenerator(Dimensions::IndividualValueArchiveGenerator(*state.get<Evaluation::DataSet>(this->archive), members, mutator));
+        bidNodes.addGenerator(Dimensions::IndividualValueArchiveGenerator(state.get<Evaluation::DataSet>(this->archive), members, mutator));
     } else {
         bidNodes.addGenerator(Dimensions::IndividualValueGenerator(members, mutator));
     }

@@ -69,10 +69,10 @@ class TPGRepresentationTest : public ::testing::Test
         auto times = [](double a, double b) -> double { return a * b; };
         auto div = [](double a, double b) -> double { return a / b; };
         
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(add)));
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(minus)));
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(times)));
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(div)));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(add));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(minus));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(times));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(div));
 
         inputType = Dimensions::Requirement(Data::DataType::type<double>({4}));
 
@@ -81,10 +81,6 @@ class TPGRepresentationTest : public ::testing::Test
 
     virtual void TearDown()
     {
-        delete (&set.getInstruction(0));
-        delete (&set.getInstruction(1));
-        delete (&set.getInstruction(2));
-        delete (&set.getInstruction(3));
         memberRepresentation = nullptr;
     }
 };

@@ -40,7 +40,8 @@
 #define SET_H
 
 #include <cstdint>
-#include <functional>
+#include <memory>
+#include <vector>
 
 #include "instructions/instruction.h"
 
@@ -57,7 +58,7 @@ namespace Instructions {
         /**
          * \brief Ordered container of the Instruction of the set.
          */
-        std::vector<std::reference_wrapper<const Instruction>> instructions;
+        std::vector<std::shared_ptr<const Instruction>> instructions;
 
       public:
         /**
@@ -76,7 +77,7 @@ namespace Instructions {
          * \param[in] instruction the Instruction to be added to the Set.
          * \return true if the instruction was successfully added.
          */
-        bool add(const Instruction& instruction);
+        bool add(std::shared_ptr<const Instruction> instruction);
 
         /**
          * \brief Get the number of Instruction contained in the Set.

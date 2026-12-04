@@ -27,6 +27,7 @@
              * 
              * \param[in] individualMetrics the metrics of each individual, indexed by individual ID.
              * \return the fitness of each individual, indexed by individual ID.
+             * \throw std::runtime_error if an individual does not have the metric.
              */
             virtual std::map<uint64_t, double> assignFitness(
                 const std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>& individualMetrics) const override;

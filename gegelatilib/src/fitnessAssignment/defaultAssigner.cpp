@@ -12,6 +12,9 @@ std::map<uint64_t, double> FitnessAssignment::DefaultAssigner::assignFitness(
         double avgFitness = 0.0;
 
         std::map<uint64_t, const Metrics::ScalarMetric*> scalarMetrics = metricMap->getMetricValues<Metrics::ScalarMetric>(this->metricHash);
+        if(scalarMetrics.empty()) {
+            throw std::runtime_error("FitnessAssignment::DefaultAssigner: the individual " + std::to_string(individualID) + " does not have the metric used as fitness");
+        }
         for(const auto& [key, metric]: scalarMetrics) {
             avgFitness += metric->getValue();
         }

@@ -87,30 +87,17 @@ class TPGAlgoTest : public ::testing::Test
             return result;
         };
         
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, double, double>(minus)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, double, double>(add)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, double, double>(mult)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, double, double>(div)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, double, double>(max)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, double>(exp)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, double>(ln)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, const double[3][3]>(sobelMagn)));
-        mnistSet.add(*(new Instructions::LambdaInstruction<double, const double[3][3]>(sobelDir)));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(minus));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(add));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(mult));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(div));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(max));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, double>>(exp));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, double>>(ln));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, const double[3][3]>>(sobelMagn));
+        mnistSet.add(std::make_shared<Instructions::LambdaInstruction<double, const double[3][3]>>(sobelDir));
     
         le = std::make_shared<StickGameWithOpponent>();
-    }
-
-    virtual void TearDown()
-    {
-        delete (&mnistSet.getInstruction(0));
-        delete (&mnistSet.getInstruction(1));
-        delete (&mnistSet.getInstruction(2));
-        delete (&mnistSet.getInstruction(3));
-        delete (&mnistSet.getInstruction(4));
-        delete (&mnistSet.getInstruction(5));
-        delete (&mnistSet.getInstruction(6));
-        delete (&mnistSet.getInstruction(7));
-        delete (&mnistSet.getInstruction(8));
     }
 };
 

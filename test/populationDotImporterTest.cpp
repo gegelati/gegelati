@@ -22,8 +22,6 @@
 class PopulationDotImporterTest : public ::testing::Test
 {
   protected:
-    Instructions::LambdaInstruction<double, double, double> add{[](double a, double b) -> double { return a + b; }};
-    Instructions::LambdaInstruction<double, double, double> minus{[](double a, double b) -> double { return a - b; }};
     Instructions::Set set;
     std::shared_ptr<Representations::LGP> lgpRep;
     std::shared_ptr<Representations::TPG> tpgRep;
@@ -35,8 +33,8 @@ class PopulationDotImporterTest : public ::testing::Test
     virtual void SetUp()
     {
         CounterReset::counterReset();
-        set.add(add);
-        set.add(minus);
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>([](double a, double b) -> double { return a + b; }));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>([](double a, double b) -> double { return a - b; }));
         std::shared_ptr<Evaluation::ReinforcementEnvironment> le = std::make_shared<StickGameWithOpponent>();
         lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({1}), 5, 20);
         tpgRep = std::make_shared<Representations::TPG>(le->getInputDimensions(), 3, 2, 5);

@@ -55,6 +55,7 @@
              * \brief Static method to obtain fitness in ascending ordered by default
              * 
              * When two individuals have the same fitness, the one with the lower ID (the older) is considered as higher, in both orders.
+             * The individuals with a NaN fitness are discarded.
              * 
              * \param[in] fitnessMap map of the score of each individual, indexed by individual ID.
              * \param[in] ascending boolean indicating if the order is ascending or descending, default True for ascending

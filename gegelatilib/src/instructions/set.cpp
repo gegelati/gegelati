@@ -39,9 +39,9 @@
 
 #include "instructions/set.h"
 
-bool Instructions::Set::add(const Instruction& instruction)
+bool Instructions::Set::add(std::shared_ptr<const Instruction> instruction)
 {
-    this->instructions.push_back(instruction);
+    this->instructions.push_back(std::move(instruction));
 
     return true;
 }
@@ -54,14 +54,14 @@ unsigned int Instructions::Set::getNbInstructions() const
 const Instructions::Instruction& Instructions::Set::getInstruction(
     const uint64_t i) const
 {
-    return this->instructions.at(i).get();
+    return *this->instructions.at(i);
 }
 
 unsigned int Instructions::Set::getMaxNbOperands() const
 {
     unsigned int maxNbOperands = 0;
-    for (const Instructions::Instruction& instruction : this->instructions) {
-        unsigned int nbOperands = instruction.getNbOperands();
+    for (const std::shared_ptr<const Instruction>& instruction : this->instructions) {
+        unsigned int nbOperands = instruction->getNbOperands();
         maxNbOperands = (nbOperands > maxNbOperands) ? nbOperands : maxNbOperands;
     }
     return maxNbOperands;
@@ -73,8 +73,8 @@ Instructions::Set Instructions::Set::filterInstructionSet(const std::vector<Data
         throw std::runtime_error("Instructions::Set::filterInstructionSet: cannot filter with empty requirements list.");
     }
     Set filteredSet;
-    for (const Instructions::Instruction& instruction : this->instructions) {
-        if(instruction.handleInputTypes(inputRequirements) && instruction.handleOutputType(outputRequirement)) {
+    for (const std::shared_ptr<const Instruction>& instruction : this->instructions) {
+        if(instruction->handleInputTypes(inputRequirements) && instruction->handleOutputType(outputRequirement)) {
             filteredSet.add(instruction);
         }
     }

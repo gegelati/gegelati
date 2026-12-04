@@ -94,9 +94,9 @@
              * \brief Main LGP constructor.
              * 
              * \param[in] inputDimensions for the representation
-             * \param[in] registersType the register used by the LGP.
+             * \param[in] registersType the register used by the LGP, of type double.
              * \param[in] iSet the Instruction Set used by the LGP.
-             * \param[in] outputRegistersType type of the output registers, the output of the LGP.
+             * \param[in] outputRegistersType type of the output registers, the output of the LGP, of type double.
              * \param[in] nbLinesMin the minimum number of lines in the representation.
              * \param[in] nbLinesMax the maximum number of lines in the representation.
              * \param[in] representationName name of the representation used.
@@ -109,6 +109,9 @@
                     registersType{registersType}, nbLinesMin{nbLinesMin}, nbLinesMax{nbLinesMax} {
                 if(outputRegistersType.totalElements() > this->registersType.totalElements()) {
                     throw std::runtime_error("LGP::Constructor: Number of outputRegisters cannot be higher than the number of registers");
+                }
+                if(*registersType.elementType != typeid(double) || *outputRegistersType.elementType != typeid(double)) {
+                    throw std::runtime_error("LGP::Constructor: The registers must be of type double");
                 }
                 if(nbLinesMax == 0) {
                     this->nbLinesMax = nbLinesMin;

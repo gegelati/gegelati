@@ -313,7 +313,7 @@ namespace Dimensions
                 std::vector<size_t> axes = {})
                 : Function(
                     {input},
-                    Requirement(makeOutputType(input.getDataType(), axes), NumericRange<double>::unbounded())
+                    Requirement(makeOutputType(input.getDataType(), axes), NumericRange<T>::unbounded())
                 ),
                 axes(std::move(axes)) { }
 

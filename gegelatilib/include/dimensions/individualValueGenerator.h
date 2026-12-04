@@ -22,15 +22,15 @@ namespace Dimensions {
             std::shared_ptr<const GraphBased::GenotypeGenerator> generator;
 
             /// Mutation engine to mutate the genotype
-            const Mutation::Mutator& mutator;
+            std::shared_ptr<const Mutation::Mutator> mutator;
 
         public:
             /**
              * \brief Constructor for IndividualValueGenerator.
              */
-            IndividualValueGenerator(std::shared_ptr<const Representations::Representation> representation, const Mutation::Mutator& mutator)
+            IndividualValueGenerator(std::shared_ptr<const Representations::Representation> representation, std::shared_ptr<const Mutation::Mutator> mutator)
             : representation(std::move(representation)), generator{std::make_shared<const GraphBased::GenotypeGenerator>(this->representation->getGenotypeConstraint())},
-              mutator(mutator) {}
+              mutator(std::move(mutator)) {}
 
             /**
              * \brief Create a random individual of the representation.
@@ -38,7 +38,7 @@ namespace Dimensions {
             virtual Data::DataValue initialize(RNG::RNG& rng) const override {
                 std::shared_ptr<const Individual> indiv = std::make_shared<Individual>(
                     this->representation,
-                    this->mutator.initRandomGenotype(*this->generator, rng));
+                    this->mutator->initRandomGenotype(*this->generator, rng));
                 return Data::DataValue::scalar<std::shared_ptr<const Individual>>(indiv);
             }
 
@@ -46,7 +46,7 @@ namespace Dimensions {
                 std::shared_ptr<const Individual> currentIndiv = currentValue.getScalar<std::shared_ptr<const Individual>>();
                 std::shared_ptr<const Individual> mutatedIndiv = std::make_shared<Individual>(
                     this->representation,
-                    this->mutator.mutateGenotype(currentIndiv->getGenotype(), *this->generator, rng));
+                    this->mutator->mutateGenotype(currentIndiv->getGenotype(), *this->generator, rng));
                 return Data::DataValue::scalar<std::shared_ptr<const Individual>>(mutatedIndiv);
             }
 

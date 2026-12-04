@@ -97,7 +97,6 @@ class EvolutionAlgorithmTest : public ::testing::Test
 {
   protected:
     Instructions::Set set;
-    std::vector<std::unique_ptr<Instructions::Instruction>> instructions;
     std::shared_ptr<Evaluation::ReinforcementEnvironment> le;
 
 
@@ -109,13 +108,10 @@ class EvolutionAlgorithmTest : public ::testing::Test
         auto times = [](double a, int b) -> double { return a * b; };
         auto div = [](int a, double b) -> double { return a / b; };
         
-        instructions.push_back(std::make_unique<Instructions::LambdaInstruction<double, double, double>>(add));
-        instructions.push_back(std::make_unique<Instructions::LambdaInstruction<double, int, double>>(minus));
-        instructions.push_back(std::make_unique<Instructions::LambdaInstruction<double, double, int>>(times));
-        instructions.push_back(std::make_unique<Instructions::LambdaInstruction<double, int, double>>(div));
-        for(const auto& instruction: instructions) {
-            set.add(*instruction);
-        }
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(add));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, int, double>>(minus));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, int>>(times));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, int, double>>(div));
     
         le = std::make_shared<StickGameWithOpponent>();
     }
@@ -316,7 +312,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP2) {
 
     /** CUSTOM GENERATOR **/
     GraphBased::NodeGenerator bidNodes;
-    bidNodes.addGenerator(Dimensions::IndividualValueGenerator(lgpRep, mutator));
+    bidNodes.addGenerator(Dimensions::IndividualValueGenerator(lgpRep, std::make_shared<Mutation::PointMutator>(0.5, 0.1, 0.1)));
     bidNodes.addGenerator(Dimensions::NumericUniformGenerator<size_t>(0, 3 - 1));
     GraphBased::GenotypeGenerator customGenerator(bidNodes, std::make_pair(2U, 10U), std::make_pair(2U, 2U));
     /** CUSTOM GENERATOR **/

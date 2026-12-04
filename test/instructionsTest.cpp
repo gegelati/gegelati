@@ -60,13 +60,13 @@ TEST(InstructionsTest, Execute)
 TEST(InstructionsTest, SetStoresInstructions)
 {
     Instructions::Set set;
-    Instructions::AddPrimitiveType<double> first;
-    Instructions::AddPrimitiveType<float> second;
+    auto first = std::make_shared<Instructions::AddPrimitiveType<double>>();
+    auto second = std::make_shared<Instructions::AddPrimitiveType<float>>();
 
     EXPECT_TRUE(set.add(first));
     EXPECT_TRUE(set.add(second));
     EXPECT_EQ(set.getNbInstructions(), 2);
-    EXPECT_EQ(&set.getInstruction(1), &second);
+    EXPECT_EQ(&set.getInstruction(1), second.get());
 }
 
 #ifdef CODE_GENERATION

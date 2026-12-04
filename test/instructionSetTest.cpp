@@ -12,9 +12,9 @@ TEST(InstructionSetTest, SetAdd)
 {
     Instructions::Set s;
 
-    Instructions::AddPrimitiveType<double> i1;
-    Instructions::AddPrimitiveType<double> i2;
-    Instructions::AddPrimitiveType<float> i3;
+    auto i1 = std::make_shared<Instructions::AddPrimitiveType<double>>();
+    auto i2 = std::make_shared<Instructions::AddPrimitiveType<double>>();
+    auto i3 = std::make_shared<Instructions::AddPrimitiveType<float>>();
 
     ASSERT_TRUE(s.add(i1))
         << "Add of instruction to empty Instructions::Set failed.";
@@ -34,8 +34,8 @@ TEST(InstructionSetTest, SetGetNbInstruction)
     ASSERT_EQ(s.getNbInstructions(), 0)
         << "Incorrect number of instructions in an empty Set.";
 
-    Instructions::AddPrimitiveType<double> i1;
-    Instructions::AddPrimitiveType<float> i2;
+    auto i1 = std::make_shared<Instructions::AddPrimitiveType<double>>();
+    auto i2 = std::make_shared<Instructions::AddPrimitiveType<float>>();
     s.add(i1);
     s.add(i2);
     ASSERT_EQ(s.getNbInstructions(), 2)
@@ -46,8 +46,8 @@ TEST(InstructionSetTest, SetGetInstruction)
 {
     Instructions::Set s;
 
-    Instructions::AddPrimitiveType<float> iAdd;
-    Instructions::AddPrimitiveType<double> iAddDouble;
+    auto iAdd = std::make_shared<Instructions::AddPrimitiveType<float>>();
+    auto iAddDouble = std::make_shared<Instructions::AddPrimitiveType<double>>();
     s.add(iAdd);
     s.add(iAddDouble);
 
@@ -57,7 +57,7 @@ TEST(InstructionSetTest, SetGetInstruction)
            "with a valid index.";
 
     // Compare that the returned reference points to the right object.
-    ASSERT_EQ(res, &iAddDouble)
+    ASSERT_EQ(res, iAddDouble.get())
         << "Incorrect Instruction was returned by valid Set::getInstruction.";
 
     // Check that exception is thrown when an invalid index is given.
@@ -74,13 +74,13 @@ TEST(InstructionSetTest, SetGetNbMaxOperands)
         << "Max number of operands returned by the empty Instructions::Set is "
            "incorrect.";
 
-    Instructions::AddPrimitiveType<float> iAdd; // one operand
+    auto iAdd = std::make_shared<Instructions::AddPrimitiveType<float>>(); // one operand
     auto minus = [](double a, double b) -> double {
         return a - b;
     }; // two operands
 
     s.add(iAdd);
-    s.add(Instructions::LambdaInstruction<double, double, double>(minus));
+    s.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(minus));
 
     ASSERT_EQ(s.getMaxNbOperands(), 2) << "Max number of operands returned by "
                                           "the Instructions::Set is incorrect.";
@@ -89,12 +89,12 @@ TEST(InstructionSetTest, SetGetNbMaxOperands)
 TEST(InstructionSetTest, filterSet) {
     
     Instructions::Set s;
-    Instructions::AddPrimitiveType<float> iAdd; // one operand
+    auto iAdd = std::make_shared<Instructions::AddPrimitiveType<float>>(); // one operand
     
     auto minus = [](double a, double b) -> double {
         return a - b;
     }; // two operands
-    Instructions::LambdaInstruction<double, double, double> iMinus(minus);
+    auto iMinus = std::make_shared<Instructions::LambdaInstruction<double, double, double>>(minus);
 
     s.add(iAdd);
     s.add(iMinus);
@@ -112,8 +112,8 @@ TEST(InstructionSetTest, filterSet) {
 
     ASSERT_THROW(s.filterInstructionSet({}, output), std::runtime_error) << "Should throw with empty list";   
 
-    Instructions::LambdaInstruction<double[2], const double[2][3], const double[3][2]>
-        iBig([](const double left[2][3], const double right[3][2]) {
+    auto iBig = std::make_shared<Instructions::LambdaInstruction<double[2], const double[2][3], const double[3][2]>>(
+        [](const double left[2][3], const double right[3][2]) {
             return Data::DataValue::array1d<double[2]>({0.0, 0.0});
         });
 

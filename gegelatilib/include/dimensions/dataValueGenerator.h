@@ -15,6 +15,8 @@ namespace Dimensions {
     class DataValueGenerator {
 
         public:
+            /// Default destructor for polymorphism
+            virtual ~DataValueGenerator() = default;
 
             /**
              * \brief Initialize a value for a newly-created node.
@@ -152,19 +154,26 @@ namespace Dimensions {
 
             /**
              * \brief randomly select a generator based on the weights.
+             *
+             * \throw std::runtime_error if there is no generator.
              */
             virtual const DataValueGenerator& sampleGenerator(RNG::RNG& rng) const {
+                if(this->generators.empty()) {
+                    throw std::runtime_error("MultiGenerator::sampleGenerator: there is no generator to sample from.");
+                }
+
                 const double totalWeight = std::accumulate(this->weights.begin(), this->weights.end(), 0.0);
 
                 const double randomValue =
                     rng.uniformSample<double>(0.0, totalWeight);
 
-                double cumulativeWeight = 0.0;
                 size_t index = 0;
-                for(;cumulativeWeight < randomValue; index++) {
-                    cumulativeWeight += this->weights[index];
+                double cumulativeWeight = this->weights.at(0);
+                while(cumulativeWeight <= randomValue && index < this->generators.size() - 1) {
+                    index++;
+                    cumulativeWeight += this->weights.at(index);
                 }
-                return *this->generators.at(index - 1);
+                return *this->generators.at(index);
             }
 
 

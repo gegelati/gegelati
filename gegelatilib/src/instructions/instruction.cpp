@@ -98,7 +98,7 @@ bool Instruction::handleInputTypes(const std::vector<Data::DataType>& types) con
     for(const Data::DataType& operandType: this->operandTypes) {
         bool canOperandHandle = false;
         for(const Data::DataType& inputType: types) {
-            if(operandType.elementType == inputType.elementType && inputType.canFitIn(operandType, 0)) {
+            if(Data::sameElementType(*operandType.elementType, *inputType.elementType) && inputType.canFitIn(operandType, 0)) {
                 canOperandHandle = true;
                 break;
             }
@@ -111,7 +111,7 @@ bool Instruction::handleInputTypes(const std::vector<Data::DataType>& types) con
 }
 bool Instruction::handleOutputType(const Data::DataType& type) const
 {
-    return (this->outputType.elementType == type.elementType && type.canFitIn(this->outputType, 0));
+    return (Data::sameElementType(*this->outputType.elementType, *type.elementType) && type.canFitIn(this->outputType, 0));
 }
 
 #ifdef CODE_GENERATION

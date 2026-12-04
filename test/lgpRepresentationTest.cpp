@@ -61,21 +61,13 @@ class LGPRepresentationTest : public ::testing::Test
         auto times = [](double a, double b) -> double { return a * b; };
         auto div = [](double a, double b) -> double { return a / b; };
         
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(add)));
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(minus)));
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(times)));
-        set.add(*(new Instructions::LambdaInstruction<double, double, double>(div)));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(add));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(minus));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(times));
+        set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>(div));
 
         inputType = Dimensions::Requirement(Data::DataType::type<double>({4}));
         outputType = Dimensions::Requirement(Data::DataType::type<double>());
-    }
-
-    virtual void TearDown()
-    {
-        delete (&set.getInstruction(0));
-        delete (&set.getInstruction(1));
-        delete (&set.getInstruction(2));
-        delete (&set.getInstruction(3));
     }
 };
 
@@ -195,11 +187,9 @@ TEST_F(LGPRepresentationTest, detectIntronNodes)
 TEST_F(LGPRepresentationTest, detectIntronNodesWithArrayInstructions)
 {
     // R[x] = R[y] + R[z] (index 0), and R[x] = sum of the array of 2 registers starting at R[y] (index 1).
-    Instructions::LambdaInstruction<double, double, double> add([](double a, double b) -> double { return a + b; });
-    Instructions::LambdaInstruction<double, const double[2]> sum([](const double a[2]) -> double { return a[0] + a[1]; });
     Instructions::Set arraySet;
-    arraySet.add(add);
-    arraySet.add(sum);
+    arraySet.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>([](double a, double b) -> double { return a + b; }));
+    arraySet.add(std::make_shared<Instructions::LambdaInstruction<double, const double[2]>>([](const double a[2]) -> double { return a[0] + a[1]; }));
 
     // Registers of one dimension: the array at index 1 is R[1] and R[2].
     {
@@ -322,22 +312,22 @@ TEST_F(LGPRepresentationTest, CheckWrongInstructionIgnored)
 
     
     Instructions::Set customSet;
-    customSet.add(*(new Instructions::LambdaInstruction<double, double>([](double a) -> double { return 1.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double, float>([](float a) -> double { return 2.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double, int>([](int a) -> double { return 3.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double, const double[16][16]>([](const double a[16][16]) -> double { return 4.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double, const float[16][16]>([](const float a[16][16]) -> double { return 5.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double[4], const int[16][16]>([](const int a[16][16]) { 
-        return Data::DataValue::array1d<double[4]>({6.0, 7.0, 8.0, 9.0}); })));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, double>>([](double a) -> double { return 1.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, float>>([](float a) -> double { return 2.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, int>>([](int a) -> double { return 3.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, const double[16][16]>>([](const double a[16][16]) -> double { return 4.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, const float[16][16]>>([](const float a[16][16]) -> double { return 5.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double[4], const int[16][16]>>([](const int a[16][16]) { 
+        return Data::DataValue::array1d<double[4]>({6.0, 7.0, 8.0, 9.0}); }));
 
     Representations::LGP representation(inputTypes, Data::DataType::type<double>({16}), customSet, Data::DataType::type<double>({16}), 1, 10);
     ASSERT_EQ(representation.getInstructionSet().getNbInstructions(), 6) << "All instruction should have been kept";
 
-    customSet.add(*(new Instructions::LambdaInstruction<float, double, double>([](double a, double b) -> double { return 6.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double[17], double, double>([](double a, double b) { return Data::DataValue::zeros<double>({17}); })));
-    customSet.add(*(new Instructions::LambdaInstruction<double, const double[16][17], const double[16][16]>([](const double a[16][17], const double b[16][16]) -> double { return 8.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double, const float[16][17], const int[16][16]>([](const float a[16][17], const int b[16][16]) -> double { return 9.0; })));
-    customSet.add(*(new Instructions::LambdaInstruction<double, const float[16][16], const int[16][17]>([](const float a[16][16], const int b[16][17]) -> double { return 10.0; })));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<float, double, double>>([](double a, double b) -> double { return 6.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double[17], double, double>>([](double a, double b) { return Data::DataValue::zeros<double>({17}); }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, const double[16][17], const double[16][16]>>([](const double a[16][17], const double b[16][16]) -> double { return 8.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, const float[16][17], const int[16][16]>>([](const float a[16][17], const int b[16][16]) -> double { return 9.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<double, const float[16][16], const int[16][17]>>([](const float a[16][16], const int b[16][17]) -> double { return 10.0; }));
 
 
     Representations::LGP representation1(inputTypes, Data::DataType::type<double>({16}), customSet, Data::DataType::type<double>({16}), 1, 10);
@@ -345,7 +335,7 @@ TEST_F(LGPRepresentationTest, CheckWrongInstructionIgnored)
 
     // Should throw
     Instructions::Set smallSet;
-    smallSet.add(*(new Instructions::LambdaInstruction<double, float>([](double a) -> double { return 2.0; })));
+    smallSet.add(std::make_shared<Instructions::LambdaInstruction<double, float>>([](double a) -> double { return 2.0; }));
     ASSERT_THROW(Representations::LGP({Dimensions::Requirement(Data::DataType::type<std::string>({8}))}, Data::DataType::type<double>({16}), smallSet, Data::DataType::type<double>({16}), 1, 10), std::runtime_error) << "Should throw because set is empty";
 
     // Should never throw!
@@ -368,9 +358,4 @@ TEST_F(LGPRepresentationTest, CheckWrongInstructionIgnored)
             }
         }
     }
-
-    for (size_t idx = 0; idx < 11; idx++) {
-        delete (&customSet.getInstruction(idx));
-    }
-    delete (&smallSet.getInstruction(0));
 }

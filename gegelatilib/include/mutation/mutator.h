@@ -7,9 +7,9 @@
 #include <array>
 #include <set>
 
+#include <future>
 #include <mutex>
 #include <queue>
-#include <thread>
 
 #include "graphBased/genotypeGenerator.h"
 #include "individual.h"
