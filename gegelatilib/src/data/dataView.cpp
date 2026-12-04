@@ -121,7 +121,7 @@ size_t Data::DataView::getCombinedHash(const std::vector<DataView>& views)
 uint64_t Data::DataView::hashBytes(const unsigned char* bytes, size_t size) noexcept
 {
     constexpr uint64_t prime = 0x9E3779B97F4A7C15ull;
-    auto mix = [](uint64_t lane, uint64_t word) {
+    auto mix = [&](uint64_t lane, uint64_t word) {
         lane = (lane ^ word) * prime;
         return lane ^ (lane >> 29);
     };

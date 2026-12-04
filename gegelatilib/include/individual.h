@@ -35,7 +35,7 @@ protected:
     /**
      * \brief Incremente the individual ID counter and return the new value.
      */
-    static uint64_t incrementeCounter();
+    static size_t incrementeCounter();
 
     /**
      * \brief Reset the individual ID counter.

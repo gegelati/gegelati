@@ -34,11 +34,14 @@
  * knowledge of the CeCILL-C license and that you accept its terms.
  */
 
+#include <cstdlib>
 #include <stdexcept>
 
 #include "data/demangle.h"
 
 #ifdef __GNUC__
+#include <cxxabi.h>
+
 std::string Data::demangle(const char* name)
 {
     int status = -4;
@@ -52,5 +55,11 @@ std::string Data::demangle(const char* name)
         throw std::runtime_error("Error while trying to demangle a value.");
     }
     return result;
+}
+#else
+std::string Data::demangle(const char* name)
+{
+    // The names given by MSVC are already readable.
+    return name;
 }
 #endif

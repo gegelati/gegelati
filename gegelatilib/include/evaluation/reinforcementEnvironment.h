@@ -88,6 +88,9 @@ namespace Evaluation {
         ReinforcementEnvironment(const std::vector<Dimensions::Requirement>& inputDimensions, const Dimensions::Requirement& outputDimension, uint64_t maxSteps = UINT64_MAX)
             : inputDimensions(inputDimensions), outputDimension(outputDimension), maxSteps{maxSteps} {};
 
+        /// Default virtual destructor.
+        virtual ~ReinforcementEnvironment() = default;
+
         /**
          * \brief Get a copy of the environment.
          *
