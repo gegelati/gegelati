@@ -8,11 +8,9 @@
 #include "evolution/module.h"
 #include "evolution/originTPGEvolutionConfig.h"
 #include "evolution/steps/tpgSteps.h"
-#include "evaluation/predictionProblem.h"
 #include "metrics/inputMetric.h"
 #include "mutation/pointMutator.h"
 
-#include "learn/dataSetExamples.h"
 #include "learn/fakeRepresentation.h"
 #include "util/counterReset.h"
 
@@ -65,7 +63,6 @@ class TPGStepsTest : public ::testing::Test
 
     // Keys of data of the steps.
     const std::string archiveKey{"archive"};
-    const std::string cacheKey{"cache"};
     const std::string protectedKey{"protectedVertices"};
     const std::string aggregatorsKey{"aggregators"};
 
@@ -140,35 +137,6 @@ TEST_F(TPGStepsTest, graphHelpers)
     std::vector<std::shared_ptr<const Individual>> members = Evolution::getMembersOf(all, *memberRep);
     ASSERT_EQ(members.size(), 1U);
     EXPECT_EQ(members.at(0), member);
-}
-
-TEST_F(TPGStepsTest, sharedVerticesByHeight)
-{
-    std::shared_ptr<Individual> leaf = makeLeaf(rep, member);
-    std::shared_ptr<Individual> vertexA = makeVertex(rep, member, {leaf});
-    std::shared_ptr<Individual> vertexB = makeVertex(rep, member, {leaf});
-    std::shared_ptr<Individual> vertexC = makeVertex(rep, member, {vertexA});
-    using Layers = std::vector<std::vector<uint64_t>>;
-    const auto layersOf = [](const std::vector<std::shared_ptr<const Individual>>& evaluated) {
-        Layers ids;
-        for(const auto& layer: Evolution::CacheVertexOutputsStep::getSharedVerticesByHeight(evaluated)) {
-            ids.push_back(idsOf(layer));
-        }
-        return ids;
-    };
-
-    // Vertices executed once per sample are not cached.
-    EXPECT_TRUE(layersOf({vertexC}).empty());
-    EXPECT_TRUE(layersOf({}).empty());
-
-    // The leaf is reached by two vertices.
-    EXPECT_EQ(layersOf({vertexA, vertexB}), (Layers{{leaf->getIndividualID()}}));
-
-    // A is reached by C and evaluated itself: it comes after the leaf it points to, which A and B share.
-    EXPECT_EQ(layersOf({vertexA, vertexB, vertexC}), (Layers{{leaf->getIndividualID()}, {vertexA->getIndividualID()}}));
-
-    // A vertex referenced by a single vertex is cached only if it is also evaluated, and it is never in the layer of its sub-vertices.
-    EXPECT_EQ(layersOf({vertexC, vertexA}), (Layers{{}, {vertexA->getIndividualID()}}));
 }
 
 TEST_F(TPGStepsTest, protectAggregated)
@@ -279,68 +247,6 @@ TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
     // A new evolution creates the archive again, replacing the previous one.
     ASSERT_NO_THROW(create.apply(state));
     EXPECT_NE(state.get<Evaluation::DataSet>(archiveKey), archive);
-}
-
-TEST_F(TPGStepsTest, cacheMemberOutputs)
-{
-    std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
-    auto problem = std::make_shared<Evaluation::PredictionProblem>(dataSet);
-
-    // Members output a constant, whatever the sample.
-    auto memberRep = std::make_shared<Representations::FakeRepresentation>(problem->getInputDimensions(), Dimensions::Requirement(Data::DataType::type<double>()));
-    std::shared_ptr<const Individual> cachedMember = std::make_shared<Individual>(memberRep,
-        GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0})));
-    ASSERT_TRUE(cachedMember->isValid());
-    std::shared_ptr<Individual> vertex = makeLeaf(rep, cachedMember);
-
-    // The members of the roots and of the offspring are cached.
-    const auto offspring = roots.offspring;
-    Evolution::CacheMemberOutputsStep step({roots.population, offspring}, cacheKey, problem->getName(), memberRep->getName(), 2);
-    Evolution::EvolutionData state = makeState({vertex});
-    state.set(offspring, std::make_shared<std::vector<std::shared_ptr<Individual>>>());
-    EXPECT_EQ(step.requiredData(), (std::set<std::string>{roots.population, offspring, problem->getName(), memberRep->getName()}));
-    EXPECT_EQ(step.providedData(), (std::set<std::string>{cacheKey}));
-    EXPECT_THROW(step.apply(state), std::runtime_error) << "The problem is a component of the data";
-    state.set(problem->getName(), std::shared_ptr<Evaluation::Problem>(problem));
-    state.set(memberRep->getName(), std::shared_ptr<const Representations::Representation>(memberRep));
-
-    EXPECT_EQ(cachedMember->getNbCachedOutputs(), 0U);
-    ASSERT_NO_THROW(step.apply(state));
-
-    // One output by sample of the evaluation, indexed by the address of the sample.
-    EXPECT_EQ(cachedMember->getNbCachedOutputs(), 2U);
-    size_t nbFound = 0;
-    for(size_t idx = 0; idx < dataSet->size(); idx++) {
-        if(const Data::DataValue* output = cachedMember->getCachedOutput(dataSet->getInputsAt(idx).at(0).getPtr())) {
-            EXPECT_EQ(output->getScalar<double>(), 1.0);
-            nbFound++;
-        }
-    }
-    EXPECT_EQ(nbFound, 2U) << "Outputs are cached for the samples of the dataset";
-    EXPECT_EQ(cachedMember->getCachedOutput(nullptr), nullptr);
-
-    // The cached members are a data of the population, and the next run clears their outputs.
-    ASSERT_TRUE(state.has(cacheKey));
-    EXPECT_EQ(state.get<std::vector<std::shared_ptr<const Individual>>>(cacheKey)->size(), 1U);
-    setRoots(state, {});
-    ASSERT_NO_THROW(step.apply(state));
-    EXPECT_EQ(cachedMember->getNbCachedOutputs(), 0U);
-    EXPECT_TRUE(state.get<std::vector<std::shared_ptr<const Individual>>>(cacheKey)->empty());
-}
-
-TEST_F(TPGStepsTest, cachedOutputsAreClearedWithTheGenotype)
-{
-    auto memberRep = std::make_shared<Representations::FakeRepresentation>(std::vector<Dimensions::Requirement>{Dimensions::Requirement(Data::DataType::type<double>())},
-                                                                          Dimensions::Requirement(Data::DataType::type<double>()));
-    auto member = std::make_shared<Individual>(memberRep, GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0})));
-    const double input = 0.0;
-
-    member->cacheOutput(&input, Data::DataValue::scalar(42.0));
-    ASSERT_NE(member->getCachedOutput(&input), nullptr);
-    EXPECT_EQ(member->getCachedOutput(&input)->getScalar<double>(), 42.0);
-
-    member->setGenotype(GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0})));
-    EXPECT_EQ(member->getCachedOutput(&input), nullptr) << "Outputs of the previous genotype are not valid anymore";
 }
 
 TEST_F(TPGStepsTest, mutateVerticesStep)

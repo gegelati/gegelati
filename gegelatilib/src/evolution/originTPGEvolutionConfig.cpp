@@ -7,7 +7,6 @@
 #include <queue>
 
 #include "dimensions/individualValueGenerator.h"
-#include "evaluation/predictionProblem.h"
 #include "evolution/steps/assignFitnessStep.h"
 #include "evolution/steps/evaluateStep.h"
 #include "evolution/steps/initPopulationStep.h"
@@ -74,23 +73,6 @@ void Evolution::OriginTPGEvolutionConfig::addComponents(Module& module) const
     data.set(this->memberMutation->getName(), this->memberMutation);
 }
 
-std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::makeValidationModule(const std::string& name, size_t period) const
-{
-    std::shared_ptr<Module> validation = BasicEvolutionConfig::makeValidationModule(name, period);
-
-    // Outputs of the members, then of the shared vertices, are cached before the validation evaluation (prediction problems only).
-    const std::shared_ptr<Evaluation::Problem> validated = (this->validationProblem != nullptr) ? this->validationProblem : this->problem;
-    if(std::dynamic_pointer_cast<Evaluation::PredictionProblem>(validated) != nullptr) {
-        validation->insertBefore(this->names.validationEvaluationStep, std::make_shared<CacheMemberOutputsStep>(
-            std::vector<std::string>{this->names.population}, this->tpgNames.validationMemberOutputCache, validated->getName(), this->memberRepresentation->getName(),
-            this->nbValidationIterations, Evaluation::Mode::VALIDATION, this->nbThreads, this->tpgNames.validationCacheMemberOutputsStep));
-        validation->insertBefore(this->names.validationEvaluationStep, std::make_shared<CacheVertexOutputsStep>(
-            std::vector<std::string>{this->names.population}, this->tpgNames.validationVertexOutputCache, validated->getName(),
-            this->nbValidationIterations, Evaluation::Mode::VALIDATION, this->nbThreads, this->tpgNames.validationCacheVertexOutputsStep));
-    }
-    return validation;
-}
-
 std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildModule()
 {
     // Step 1: build the basic evolution (it updates the empty components), its steps are then changed for the TPG.
@@ -133,16 +115,6 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
         evolutionModule->replace(this->names.mutationStep, std::make_shared<MutateVerticesStep>(
             this->names.offspring, this->names.population, this->names.generator,
             this->mutation->getName(), this->nbThreads, this->names.mutationStep));
-    }
-
-    // Outputs of the members, then of the shared vertices, are cached before the evaluation (prediction problems only).
-    if(std::dynamic_pointer_cast<Evaluation::PredictionProblem>(this->problem) != nullptr) {
-        evolutionModule->insertBefore(this->names.trainingEvaluationStep, std::make_shared<CacheMemberOutputsStep>(
-            std::vector<std::string>{this->names.population, this->names.offspring}, this->tpgNames.memberOutputCache, this->problem->getName(), this->memberRepresentation->getName(),
-            this->nbTrainingIterations, Evaluation::Mode::TRAINING, this->nbThreads, this->tpgNames.cacheMemberOutputsStep));
-        evolutionModule->insertBefore(this->names.trainingEvaluationStep, std::make_shared<CacheVertexOutputsStep>(
-            std::vector<std::string>{this->names.population, this->names.offspring}, this->tpgNames.vertexOutputCache, this->problem->getName(),
-            this->nbTrainingIterations, Evaluation::Mode::TRAINING, this->nbThreads, this->tpgNames.cacheVertexOutputsStep));
     }
 
     // After the surviving selection: protection of the aggregated vertices, then update of the archive.

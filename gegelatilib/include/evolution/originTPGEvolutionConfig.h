@@ -55,11 +55,6 @@ namespace Evolution {
      *    are proposed, and members are mutated with the member mutation. The range of the number of nodes is the one of the TPG
      *    representation, and new vertices start with the minimum. BasicEvolutionConfig::generator is therefore ignored, with a
      *    warning: to use another generator, replace the UpdateGenerator steps of the module after the build.
-     *  - CacheMemberOutputs (after Mutation), only for prediction problems, executes each member once per sample.
-     *  - CacheVertexOutputs (after CacheMemberOutputs), only for prediction problems, executes once per sample each vertex shared
-     *    by several individuals, layer by layer from the lowest vertices.
-     *  - If the validation is used and its problem is a prediction problem, ValidationCacheMemberOutputs and
-     *    ValidationCacheVertexOutputs do the same before the validation evaluation, with the same period, for the population.
      *  - ProtectAggregated (after TrainingFitness at initialization, after SurvivorSelection at each generation) removes from
      *    the population the vertices referenced by others.
      *  - If the archive size is positive, CreateArchive (first step of the initialization) creates an archive on which mutated
@@ -94,18 +89,6 @@ namespace Evolution {
             /// Data: the archive of inputs and of the answers of the members.
             std::string archive = "memberArchive";
 
-            /// Data: the members whose outputs are cached.
-            std::string memberOutputCache = "memberOutputCache";
-
-            /// Data: the vertices whose outputs are cached.
-            std::string vertexOutputCache = "vertexOutputCache";
-
-            /// Data: the members whose outputs are cached for the validation.
-            std::string validationMemberOutputCache = "validationMemberOutputCache";
-
-            /// Data: the vertices whose outputs are cached for the validation.
-            std::string validationVertexOutputCache = "validationVertexOutputCache";
-
             /// Data: the vertices removed from the roots by the protection.
             std::string protectedVertices = "protectedVertices";
 
@@ -114,17 +97,6 @@ namespace Evolution {
 
             /// Step creating the archive.
             std::string createArchiveStep = "CreateArchive";
-
-            /// Step caching the outputs of the members.
-            std::string cacheMemberOutputsStep = "CacheMemberOutputs";
-
-            /// Step caching the outputs of the vertices shared by several individuals.
-            std::string cacheVertexOutputsStep = "CacheVertexOutputs";
-
-            /// Steps caching the outputs of the members for the validation.
-            std::string validationCacheMemberOutputsStep = "ValidationCacheMemberOutputs";
-            /// Steps caching the outputs of the shared vertices for the validation.
-            std::string validationCacheVertexOutputsStep = "ValidationCacheVertexOutputs";
 
             /// Step protecting the vertices referenced by others.
             std::string protectAggregatedStep = "ProtectAggregated";
@@ -184,9 +156,6 @@ namespace Evolution {
          * \param[in] memberRepresentation name of the representation of the members, a component of the data.
          */
         static double getNbMembers(const EvolutionData& state, const std::string& roots, const std::string& memberRepresentation);
-
-        /// Inherited from BasicEvolutionConfig, caches the outputs of the members and of the shared vertices before the validation evaluation (prediction problems only).
-        virtual std::shared_ptr<Module> makeValidationModule(const std::string& name, size_t period) const override;
     };
 
 }; // namespace Evolution

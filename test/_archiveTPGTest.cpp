@@ -329,11 +329,6 @@ TEST_F(TPGAlgoTest, customEvolutionLGPAndTPGApart) {
     tpgModule->getInitialization()->insertBefore("InitPopulation", makeGeneratorStep());
     tpgModule->insertBefore("Mutation", makeGeneratorStep());
 
-    // The outputs of the members (the LGP individuals) on the samples of the evaluation are computed once, whatever the number of vertices using them.
-    const std::string cacheKey("TPG.memberOutputCache");
-    tpgModule->insertAfter("Mutation", std::make_shared<Evolution::CacheMemberOutputsStep>(
-        std::vector<std::string>{tpgKeys.population, tpgKeys.offspring}, cacheKey, tpgProblem->getName(), lgpRep->getName(),
-        tpg.nbTrainingIterations, Evaluation::Mode::TRAINING, tpg.nbThreads));
     // The log of the TPG: the columns of the preset and the number of vertices, and a second log written for another tool with the time of each step.
     const std::shared_ptr<Evolution::LogColumnStep> nbVertex = std::make_shared<Evolution::LogColumnStep>("NbVertex", [tpgKeys](const Evolution::EvolutionData& data) {
         return static_cast<double>(Evolution::getAllVertices(constIndividuals(*data.get<std::vector<std::shared_ptr<Individual>>>(tpgKeys.population))).size());
@@ -368,13 +363,6 @@ TEST_F(TPGAlgoTest, customEvolutionLGPAndTPGApart) {
     const std::vector<std::shared_ptr<const Individual>> roots = constIndividuals(*data.get<std::vector<std::shared_ptr<Individual>>>(tpgKeys.population));
     ASSERT_EQ(roots.size(), tpg.sizePopulation);
     EXPECT_TRUE(data.isUpToDate(tpgKeys.trainingFitness));
-
-    // The cache holds the members used by the TPG, which are individuals of the LGP.
-    ASSERT_TRUE(data.has(cacheKey));
-    EXPECT_FALSE(data.get<std::vector<std::shared_ptr<const Individual>>>(cacheKey)->empty());
-    for(const auto& member: *data.get<std::vector<std::shared_ptr<const Individual>>>(cacheKey)) {
-        EXPECT_EQ(&member->getRepresentation(), lgpRep.get());
-    }
 
     // The nodes of the TPG bid with individuals of the LGP.
     for(const auto& vertex: roots) {
@@ -435,7 +423,6 @@ TEST_F(TPGAlgoTest, customEvolutionTPG3) {
     config.memberRepresentation = lgpRep;
     config.problem = problem;
     auto evolutionModule = config.buildModule();
-    //evolutionModule->remove(evolutionModule->findStep("CacheMemberOutputs"));
     std::cout<<evolutionModule->summary(1)<<std::endl;
 
     std::string str = "graph";

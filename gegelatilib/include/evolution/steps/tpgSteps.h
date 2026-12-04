@@ -9,8 +9,6 @@
 
 #include "dimensions/requirement.h"
 #include "evaluation/dataset.h"
-#include "evaluation/evaluate.h"
-#include "evaluation/predictionProblem.h"
 #include "individual.h"
 #include "metrics/metricMap.h"
 #include "evolution/module.h"
@@ -20,37 +18,6 @@
 #include "representations/representation.h"
 
 namespace Evolution {
-
-    /**
-     * \brief Execute individuals once on the samples of an evaluation and cache their outputs in them (Individual::cacheOutput).
-     *
-     * Individuals whose own sub-individuals are already cached run faster, so callers order them accordingly.
-     *
-     * \param[in] individuals the individuals executed.
-     * \param[in,out] problem the problem giving the samples.
-     * \param[in] nbIterations number of samples of the evaluation.
-     * \param[in] generation the current generation.
-     * \param[in] mode evaluation mode, given to the problem.
-     * \param[in] nbThreads maximum number of threads executing the individuals (see Evaluation::evaluateIndividuals).
-     */
-    void cacheOutputsOf(const std::vector<std::shared_ptr<const Individual>>& individuals, Evaluation::PredictionProblem& problem,
-                        size_t nbIterations, uint64_t generation, Evaluation::Mode mode, size_t nbThreads);
-
-    /**
-     * \brief Gather the individuals of lists of the data.
-     *
-     * \param[in] state the data of the evolution.
-     * \param[in] keys names of the lists of individuals (list of individuals or list of mutable individuals).
-     */
-    std::vector<std::shared_ptr<const Individual>> gatherIndividuals(const EvolutionData& state, const std::vector<std::string>& keys);
-
-    /**
-     * \brief Clear the outputs cached at the previous run of a caching step: they are for samples of a previous generation.
-     *
-     * \param[in] state the data of the evolution.
-     * \param[in] cache name of the cached individuals, a list of individuals, ignored if it does not exist yet.
-     */
-    void clearPreviousCache(const EvolutionData& state, const std::string& cache);
 
     /**
      * \brief Step mutating TPG vertices with the generator found in the data.
@@ -142,130 +109,6 @@ namespace Evolution {
             UpdateGeneratorStep(std::string generator, std::string representation, std::string memberRepresentation, std::string memberMutator,
                                 std::string archive = "", std::string vertices = "", double teamDestinationProbability = 0.005, std::string name = "UpdateGenerator");
 
-            /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
-    };
-
-    /**
-     * \brief Step caching the outputs of the members on the samples of a dataset.
-     *
-     * The members of the individuals about to be evaluated are evaluated once on the samples of the evaluation,
-     * and their outputs are cached in the members (Individual::cacheOutput), so that a member shared by many vertices
-     * is executed only once per sample. This is only an optimization: results are unchanged.
-     *
-     * The cached members are a data of the state, and their outputs are cleared at the next run of the step,
-     * so the cache only holds the samples of the current generation.
-     * Outputs are indexed by the address of the samples: the dataset of the problem must outlive the individuals.
-     */
-    class CacheMemberOutputsStep : public Module {
-        protected:
-            /// Names of the lists of individuals about to be evaluated.
-            std::vector<std::string> evaluated;
-
-            /// Name of the cached members, a list of individuals.
-            std::string cache;
-
-            /// Name of the problem, a component of the data (Evaluation::Problem, a Evaluation::PredictionProblem).
-            std::string problem;
-
-            /// Name of the representation of the members, a component of the data (const Representations::Representation).
-            std::string memberRepresentation;
-
-            /// Number of samples of the evaluation.
-            size_t nbIterations;
-
-            /// Evaluation mode, given to the problem: the outputs are cached for the samples of this mode.
-            Evaluation::Mode mode;
-
-            /// Maximum number of threads evaluating the individuals.
-            size_t nbThreads;
-
-        public:
-            /**
-             * \brief Constructor.
-             *
-             * \param[in] evaluated names of the lists of individuals about to be evaluated (list of individuals or list of mutable individuals).
-             * \param[in] cache name of the cached members, a list of individuals.
-             * \param[in] problem name of the problem in which members are evaluated, stored in the data as an Evaluation::Problem that is a Evaluation::PredictionProblem.
-             * \param[in] memberRepresentation name of the representation of the members, stored in the data.
-             * \param[in] nbIterations number of samples of the evaluation.
-             * \param[in] mode evaluation mode, given to the problem.
-             * \param[in] nbThreads maximum number of threads evaluating the individuals (see Evaluation::evaluateIndividuals).
-             * \param[in] name name of the step.
-             */
-            CacheMemberOutputsStep(std::vector<std::string> evaluated, std::string cache, std::string problem, std::string memberRepresentation, size_t nbIterations, Evaluation::Mode mode = Evaluation::Mode::TRAINING, size_t nbThreads = 1, std::string name = "CacheMemberOutputs");
-
-            /// Inherited from Module
-            virtual std::string details() const override;
-            /// Inherited from Module
-            virtual void apply(EvolutionData& state) override;
-    };
-
-    /**
-     * \brief Step caching the outputs of the vertices shared by several individuals on the samples of a dataset.
-     *
-     * A vertex referenced by several vertices (or by a vertex and the evaluated individuals) would be executed several times
-     * for the same sample. Its output, the action it leads to, is cached in the vertex (Individual::cacheOutput) after a single execution.
-     * Vertices executed once per sample are not cached, since there would be no gain.
-     *
-     * Vertices are executed layer by layer, from the ones pointing only to actions to the ones with the highest sub-graphs
-     * (see getSharedVerticesByHeight), so that cached vertices are used by the layers above and each vertex costs only the bids of its own nodes.
-     * Ordering the vertices is linear in the number of vertices and edges, negligible compared to the executions on the samples.
-     * Run CacheMemberOutputsStep first, so that bids are cached as well. This is only an optimization: results are unchanged.
-     *
-     * The cached vertices are a data of the state, and their outputs are cleared at the next run of the step.
-     * Outputs are indexed by the address of the samples: the dataset of the problem must outlive the individuals.
-     */
-    class CacheVertexOutputsStep : public Module {
-        protected:
-            /// Names of the lists of individuals about to be evaluated.
-            std::vector<std::string> evaluated;
-
-            /// Name of the cached vertices, a list of individuals.
-            std::string cache;
-
-            /// Name of the problem, a component of the data (Evaluation::Problem, a Evaluation::PredictionProblem).
-            std::string problem;
-
-            /// Number of samples of the evaluation.
-            size_t nbIterations;
-
-            /// Evaluation mode, given to the problem: the outputs are cached for the samples of this mode.
-            Evaluation::Mode mode;
-
-            /// Maximum number of threads evaluating the individuals.
-            size_t nbThreads;
-
-        public:
-            /**
-             * \brief Constructor.
-             *
-             * \param[in] evaluated names of the lists of individuals about to be evaluated (list of individuals or list of mutable individuals).
-             * \param[in] cache name of the cached vertices, a list of individuals.
-             * \param[in] problem name of the problem in which vertices are evaluated, stored in the data as an Evaluation::Problem that is a Evaluation::PredictionProblem.
-             * \param[in] nbIterations number of samples of the evaluation.
-             * \param[in] mode evaluation mode, given to the problem.
-             * \param[in] nbThreads maximum number of threads evaluating the individuals (see Evaluation::evaluateIndividuals).
-             * \param[in] name name of the step.
-             */
-            CacheVertexOutputsStep(std::vector<std::string> evaluated, std::string cache, std::string problem,
-                                   size_t nbIterations, Evaluation::Mode mode = Evaluation::Mode::TRAINING, size_t nbThreads = 1,
-                                   std::string name = "CacheVertexOutputs");
-
-            /**
-             * \brief Return the vertices executed several times per sample, grouped by height.
-             *
-             * The height of a vertex is 0 if it points only to actions, else one more than the highest of its sub-vertices.
-             * A vertex is executed several times if it is evaluated and referenced, or referenced by several vertices.
-             *
-             * \param[in] evaluated the individuals about to be evaluated.
-             * \return the layers of vertices, from height 0 up; a layer can be empty.
-             * \throw std::runtime_error if the graph has a cycle.
-             */
-            static std::vector<std::vector<std::shared_ptr<const Individual>>> getSharedVerticesByHeight(const std::vector<std::shared_ptr<const Individual>>& evaluated);
-
-            /// Inherited from Module
-            virtual std::string details() const override;
             /// Inherited from Module
             virtual void apply(EvolutionData& state) override;
     };

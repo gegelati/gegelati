@@ -56,6 +56,10 @@ if(CODE_GEN)
     add_definitions(-DCODE_GENERATION)
 endif()
 
+# Maximum number of axes of the data (Data::DataType::MaxRank).
+# For example, use -DGEGELATI_MAX_RANK=4 to change it.
+set(GEGELATI_MAX_RANK 8 CACHE STRING "Maximum number of axes of the data.")
+
 
 # Defines the CMAKE_INSTALL_LIBDIR, CMAKE_INSTALL_BINDIR and many other useful macros.
 # See https://cmake.org/cmake/help/latest/module/GNUInstallDirs.html

@@ -408,7 +408,6 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipeline) {
     for(const std::string& stepName: {"CreateArchive", "ParentSelection", "Mutation", "SurvivorSelection", "ProtectAggregated", "UpdateArchive"}) {
         EXPECT_NE(summary.find(stepName), std::string::npos) << stepName;
     }
-    EXPECT_EQ(summary.find("CacheMemberOutputs"), std::string::npos) << "Members are only cached for prediction problems";
 
     // The archive is a data of the population, filled with inputs of the population.
     ASSERT_TRUE(state.has(Evolution::OriginTPGEvolutionConfig::TPGNames().archive));
