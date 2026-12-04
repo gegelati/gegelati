@@ -10,6 +10,11 @@
 #include "learn/fakeRepresentation.h"
 #include "learn/dataSetExamples.h"
 
+/// Environment that cannot be copied.
+class GameWithoutCopy : public StickGameWithOpponent {
+    public:
+    bool isCopyable() const override { return false; };
+};
 
 
 
@@ -226,4 +231,15 @@ TEST(RewardsMetricTest, toString)
     Metrics::RewardsMetric metric;
 
     ASSERT_NO_THROW(metric.toString()) << "Converting metric to string failed";
+}
+
+TEST(ReinforcementProblemTest, environmentThatCannotBeCopied)
+{
+    Evaluation::ReinforcementProblem problem(std::make_shared<GameWithoutCopy>());
+    EXPECT_FALSE(problem.isCopyable());
+    EXPECT_THROW(problem.cloneUniquePtr(), std::runtime_error);
+
+    // By default, a problem cannot be copied.
+    EXPECT_FALSE(problem.Evaluation::Problem::isCopyable());
+    EXPECT_EQ(problem.Evaluation::Problem::cloneUniquePtr(), nullptr);
 }

@@ -328,3 +328,9 @@ TEST(DataValueTest, DataViewCreation)
     ASSERT_EQ(data[1], 2);
     ASSERT_EQ(data[2], 3);
 }
+
+TEST(DataValueTest, toValueString)
+{
+    EXPECT_EQ(Data::DataValue::scalar<double>(1.5).toValueString(), "1.5");
+    EXPECT_EQ(Data::DataValue::array1d(std::vector<int>{1, 2}).toValueString(), "[1, 2]");
+}

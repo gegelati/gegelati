@@ -197,3 +197,19 @@ TEST(InstructionTest, handleOutputType)
     ASSERT_FALSE(instruction.handleOutputType(Data::DataType::type<float>()));
 }
 
+TEST(InstructionTest, defaultExecution)
+{
+    Instructions::AddPrimitiveType<double> instruction;
+    const double first = 2.0;
+    const double second = 3.0;
+    const std::vector<Data::DataView> operands{Data::DataView(first), Data::DataView(second)};
+
+    // By default, the result is computed then copied in the destination.
+    Data::DataValue destination = Data::DataValue::zeros<double>({3});
+    instruction.executeInto(operands, destination, 1);
+    EXPECT_EQ(destination, Data::DataValue::array1d(std::vector<double>{0.0, 5.0, 0.0}));
+
+    // The execution of the base class only checks the operands.
+    EXPECT_THROW(instruction.Instructions::Instruction::execute({}), std::invalid_argument);
+    EXPECT_THROW(instruction.Instructions::Instruction::execute(operands), std::logic_error);
+}

@@ -1,5 +1,4 @@
 #include <gtest/gtest.h>
-#include "evolutionTestHelpers.h"
 #include "util/individualUtils.h"
 #include <algorithm>
 #include <iterator>
@@ -143,7 +142,7 @@ TEST_F(ModuleTest, classicFlow)
 
     const Evolution::BasicEvolutionConfig::Names population;
     EXPECT_EQ(state.nbGenerationsDone, 20U);
-    const std::vector<std::shared_ptr<const Individual>> individuals = constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population));
+    const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(population.population);
     EXPECT_EQ(individuals.size(), 100U);
     EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(population.parents)->size(), 100U);
     EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(population.offspring)->size(), 100U);
@@ -154,7 +153,7 @@ TEST_F(ModuleTest, classicFlow)
     EXPECT_EQ((state.get<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>(population.trainingMetrics)->size()), 200U);
 
     // The best individual is in the population, with the highest fitness of the population.
-    std::shared_ptr<const Individual> best = Util::bestIndividual(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population)), *state.get<std::map<uint64_t, double>>(population.trainingFitness));
+    std::shared_ptr<const Individual> best = Util::bestIndividual({individuals.begin(), individuals.end()}, fitness);
     ASSERT_NE(best, nullptr);
     EXPECT_NE(std::find(individuals.begin(), individuals.end(), best), individuals.end());
     for(const std::shared_ptr<const Individual>& individual: individuals) {
@@ -206,6 +205,36 @@ TEST_F(ModuleTest, settingsAreChecked)
     EXPECT_THROW(evolution.buildModule(), std::runtime_error) << "The validation period cannot be zero";
 }
 
+TEST_F(ModuleTest, representationMustMatchTheProblem)
+{
+    Evolution::BasicEvolutionConfig wrongInputs = makeEvolution(10, 10, 2);
+    const std::vector<Dimensions::Requirement> otherInputs{Dimensions::Requirement(Data::DataType::type<double>({4}))};
+    wrongInputs.representation = std::make_shared<Representations::LGP>(otherInputs, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
+    EXPECT_THROW(wrongInputs.buildModule(), std::runtime_error);
+
+    // Without ArgMax, the output is not an action.
+    Evolution::BasicEvolutionConfig wrongOutput = makeEvolution(10, 10, 2);
+    wrongOutput.representation = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
+    EXPECT_THROW(wrongOutput.buildModule(), std::runtime_error);
+}
+
+TEST_F(ModuleTest, assignersNeedTheirMetric)
+{
+    // No metric has the hash 0.
+    const auto assignerWithoutMetric = std::make_shared<FitnessAssignment::DefaultAssigner>(0, "AssignerWithoutMetric");
+    Evolution::BasicEvolutionConfig training = makeEvolution(10, 10, 2);
+    training.assigner = assignerWithoutMetric;
+    EXPECT_THROW(training.buildModule(), std::runtime_error);
+
+    Evolution::BasicEvolutionConfig parents = makeEvolution(10, 10, 2);
+    parents.parentAssigner = assignerWithoutMetric;
+    EXPECT_THROW(parents.buildModule(), std::runtime_error);
+
+    Evolution::BasicEvolutionConfig validation = makeEvolution(10, 10, 2, 2);
+    validation.validationAssigner = assignerWithoutMetric;
+    EXPECT_THROW(validation.buildModule(), std::runtime_error);
+}
+
 TEST_F(ModuleTest, insertSecondMutation)
 {
     auto evolutionModule = makeSteps(20, 20, 2);
@@ -222,7 +251,7 @@ TEST_F(ModuleTest, insertSecondMutation)
 
     Evolution::EvolutionData& state = evolutionModule->evolve(5, 4);
     EXPECT_EQ(nbCalls, 5U);
-    for(const auto& individual: constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population))) {
+    for(const auto& individual: *state.get<std::vector<std::shared_ptr<Individual>>>(population.population)) {
         EXPECT_TRUE(individual->isValid());
     }
 
@@ -286,7 +315,7 @@ TEST_F(ModuleTest, evolveContinues)
     continued->evolve(5, 4);
     EXPECT_EQ(state.nbGenerationsDone, 5U);
     EXPECT_EQ(referenceDraw, state.rng.uniformSample<uint64_t>(0, UINT64_MAX));
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)).size(), 20U);
+    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)->size(), 20U);
 }
 
 TEST_F(ModuleTest, customStopIsALoop)
@@ -351,7 +380,8 @@ TEST_F(ModuleTest, validationWithItsOwnProblemAndAssigner)
     Evolution::EvolutionData& state = evolutionModule->evolve(2, 0);
 
     EXPECT_EQ((state.get<std::map<uint64_t, double>>(population.validationFitness)->size()), 10U);
-    EXPECT_NE(Util::bestIndividual(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population)), *state.get<std::map<uint64_t, double>>(population.validationFitness)), nullptr);
+    const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(population.population);
+    EXPECT_NE(Util::bestIndividual({individuals.begin(), individuals.end()}, *state.get<std::map<uint64_t, double>>(population.validationFitness)), nullptr);
 }
 
 TEST_F(ModuleTest, parentsWithTheirOwnFitness)
@@ -398,7 +428,7 @@ TEST_F(ModuleTest, selectionIsGeneric)
     EXPECT_EQ(best.name(), "Best");
     EXPECT_EQ(best.requiredData(), (std::set<std::string>{listA, listB, fitness, "TruncationSelector"}));
     best.apply(state);
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(selected)), (std::vector<std::shared_ptr<const Individual>>{a, b}));
+    EXPECT_EQ(*state.get<std::vector<std::shared_ptr<Individual>>>(selected), (std::vector<std::shared_ptr<Individual>>{a, b}));
 
     // A selection can replace one of its candidate lists, and keep duplicates.
     Evolution::SelectStep withDuplicates({listA}, fitness, "RandomSelector", 5, listA);
@@ -498,6 +528,32 @@ TEST_F(ModuleTest, loggerSeparator)
     EXPECT_EQ(nbRows, 4U) << "The generation 0 (the initial state) and the three generations";
 }
 
+TEST_F(ModuleTest, loggerColumnWithAPeriod)
+{
+    std::ostringstream output;
+    auto column = std::make_shared<Evolution::LogColumnStep>("Seven", [](const Evolution::EvolutionData&) { return 7.0; }, 0);
+    column->setPeriod(2);
+    auto log = std::make_shared<Evolution::LogModule>(output, ";");
+    log->addSubModule(column);
+    Evolution::Module evolutionModule("Root");
+    evolutionModule.addSubModule(log);
+    evolutionModule.evolve(2, 0);
+    EXPECT_EQ(output.str(), "Seven\n7\n-\n7\n") << "The column has no value at the generation 1";
+}
+
+TEST_F(ModuleTest, loggerSettings)
+{
+    // The times of the steps are the last columns of a log without the time of the generation.
+    std::ostringstream output;
+    Evolution::LogModule log(output);
+    Evolution::BasicLogConfig::addStepTimeColumns(log, *makeSteps(10, 10, 2));
+    EXPECT_TRUE(log.has("Mutation"));
+
+    Evolution::BasicLogConfig noOutput;
+    noOutput.output = nullptr;
+    EXPECT_THROW(noOutput.buildModule(), std::runtime_error);
+}
+
 TEST_F(ModuleTest, stepsOfThePreset)
 {
     auto evolutionModule = makeSteps(10, 10, 3);
@@ -523,7 +579,7 @@ TEST_F(ModuleTest, parentsComeFromPopulation)
     size_t nbParentsChecked = 0;
     evolutionModule->insertAfter("ParentSelection", std::make_shared<Evolution::LambdaStep>("CheckParents",
         [&nbParentsChecked, individuals, parents](Evolution::EvolutionData& state) {
-            const std::vector<std::shared_ptr<const Individual>> current = constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(individuals));
+            const std::vector<std::shared_ptr<Individual>>& current = *state.get<std::vector<std::shared_ptr<Individual>>>(individuals);
             for(const auto& parent: *state.get<std::vector<std::shared_ptr<Individual>>>(parents)) {
                 EXPECT_NE(std::find(current.begin(), current.end(), parent), current.end());
                 nbParentsChecked++;
@@ -574,11 +630,11 @@ TEST_F(ModuleTest, stateEntries)
     const std::string second("Second");
     state.set(first, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{individual}));
     state.set(second, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{other}));
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(first)), (std::vector<std::shared_ptr<const Individual>>{individual}));
+    EXPECT_EQ(*state.get<std::vector<std::shared_ptr<Individual>>>(first), (std::vector<std::shared_ptr<Individual>>{individual}));
     EXPECT_FALSE(state.has("Absent"));
     EXPECT_THROW(state.get<std::vector<std::shared_ptr<Individual>>>("Absent"), std::runtime_error);
     state.set(Counter, std::make_shared<int>(4));
-    EXPECT_THROW(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(Counter)), std::runtime_error) << "The counter is not a list of individuals";
+    EXPECT_THROW(state.get<std::vector<std::shared_ptr<Individual>>>(Counter), std::runtime_error) << "The counter is not a list of individuals";
     EXPECT_THROW(state.get<double>(Counter), std::runtime_error) << "A key of the wrong type is refused at runtime too, when built from a name";
     EXPECT_EQ(*state.get<int>(Counter), 4) << "Keys are names with a type";
 }
@@ -616,7 +672,7 @@ TEST_F(ModuleTest, mutationComponentsAreRequired)
     EXPECT_THROW(init.apply(state), std::runtime_error) << "No generator in the data";
     setGenerator(state);
     ASSERT_NO_THROW(init.apply(state));
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population)).size(), 10U);
+    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(population.population)->size(), 10U);
 }
 
 namespace {
@@ -679,14 +735,14 @@ TEST_F(ModuleTest, twoPopulations)
     }
     Evolution::EvolutionData& state = evolutionModule->evolve(3, 4);
 
-    const std::vector<std::shared_ptr<const Individual>> individualsA = constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(populationA.population));
-    const std::vector<std::shared_ptr<const Individual>> individualsB = constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(populationB.population));
+    const std::vector<std::shared_ptr<Individual>>& individualsA = *state.get<std::vector<std::shared_ptr<Individual>>>(populationA.population);
+    const std::vector<std::shared_ptr<Individual>>& individualsB = *state.get<std::vector<std::shared_ptr<Individual>>>(populationB.population);
     EXPECT_EQ(individualsA.size(), 10U);
     EXPECT_EQ(individualsB.size(), 6U);
     for(const auto& individual: individualsB) {
         EXPECT_EQ(std::find(individualsA.begin(), individualsA.end(), individual), individualsA.end()) << "The populations are separate";
     }
-    EXPECT_NE(Util::bestIndividual(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(populationB.population)), *state.get<std::map<uint64_t, double>>(populationB.trainingFitness)), nullptr);
+    EXPECT_NE(Util::bestIndividual({individualsB.begin(), individualsB.end()}, *state.get<std::map<uint64_t, double>>(populationB.trainingFitness)), nullptr);
 
     // Steps of the second population are checked like the others.
     EXPECT_THROW(makeModule(false)->evolve(1, 4), std::runtime_error) << "No fitness for the second population";
@@ -703,9 +759,14 @@ TEST_F(ModuleTest, presetsShareARoot)
     second.names = namesOf("Second");
     evolutionModule->addSubModule(second.buildModule());
 
+    // With one level, only the first steps of each evolution are listed.
+    const std::string summary = evolutionModule->summary(1);
+    EXPECT_NE(summary.find("`- (initialization, "), std::string::npos) << summary;
+    EXPECT_NE(summary.find(", ...)"), std::string::npos) << summary;
+
     Evolution::EvolutionData& state = evolutionModule->evolve(2, 4);
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>("First")).size(), 10U);
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>("Second")).size(), 6U);
+    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>("First")->size(), 10U);
+    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>("Second")->size(), 6U);
 }
 
 TEST_F(ModuleTest, componentsWithTheSameName)
@@ -736,6 +797,9 @@ TEST_F(ModuleTest, mergeWarnsAboutIgnoredData)
     EXPECT_NE(warning.find("Different"), std::string::npos) << warning;
     EXPECT_EQ(warning.find("Shared"), std::string::npos) << "The same object is not a conflict";
     EXPECT_EQ(*first.get<int>("Different"), 2) << "The first data is kept";
+
+    second.set("Shared", std::make_shared<double>(1.0));
+    EXPECT_THROW(first.mergeWith(second), std::runtime_error) << "Two data of different types cannot have the same name";
 }
 
 TEST_F(ModuleTest, evolutionAddedLater)
@@ -761,7 +825,7 @@ TEST_F(ModuleTest, evolutionAddedLater)
     evolutionModule->evolve(2, 4);
     EXPECT_EQ(nbInitializations, 2U) << "A new evolution initializes the first population again";
     EXPECT_EQ(state.nbGenerationsDone, 2U);
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(secondIndividuals)).size(), 6U);
+    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(secondIndividuals)->size(), 6U);
     EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names(namesOf("First")).population)->size(), 10U);
 
     // The new steps are checked against the data of the module: a step needing data nobody makes is refused before anything runs.
@@ -838,7 +902,7 @@ TEST_F(ModuleTest, moduleOwnsTheProblemAndTheRepresentation)
     }();
     EXPECT_FALSE(weakProblem.expired()) << "The data of the module keep the problem alive";
     Evolution::EvolutionData& state = evolutionModule->evolve(2, 0);
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)).size(), 10U);
+    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)->size(), 10U);
 
     // The components and the individuals are data of the module: nothing keeps them once it is gone.
     evolutionModule.reset();
@@ -870,7 +934,7 @@ TEST_F(ModuleTest, reproduceStep)
     ASSERT_NO_THROW(step.apply(state));
 
     // Offspring are new individuals copying the parents, which stay in the population.
-    const std::vector<std::shared_ptr<const Individual>> parents = constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population));
+    const std::vector<std::shared_ptr<Individual>>& parents = *state.get<std::vector<std::shared_ptr<Individual>>>(population.population);
     const std::vector<std::shared_ptr<Individual>>& children = *state.get<std::vector<std::shared_ptr<Individual>>>(offspring);
     EXPECT_EQ(parents.size(), 10U);
     ASSERT_EQ(children.size(), 25U);
@@ -880,6 +944,7 @@ TEST_F(ModuleTest, reproduceStep)
         }));
     }
     EXPECT_TRUE(state.isUpToDate(offspring));
+    EXPECT_THROW(Reproduction::Replicator().reproduce({}, 5, state.rng), std::runtime_error) << "Offspring need parents";
 }
 
 TEST_F(ModuleTest, mutateStep)
@@ -903,7 +968,7 @@ TEST_F(ModuleTest, mutateStep)
         ASSERT_NO_THROW(step.apply(state));
 
         // Offspring are not copies of their parents anymore, and remain valid.
-        const std::vector<std::shared_ptr<const Individual>> parents = constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population));
+        const std::vector<std::shared_ptr<Individual>>& parents = *state.get<std::vector<std::shared_ptr<Individual>>>(population.population);
         const std::vector<std::shared_ptr<Individual>>& children = *state.get<std::vector<std::shared_ptr<Individual>>>(offspring);
         size_t nbChanged = 0;
         for(const std::shared_ptr<Individual>& child: children) {
@@ -943,7 +1008,7 @@ TEST_F(ModuleTest, evaluateStep)
     const std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>& results = *state.get<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>(metrics);
     EXPECT_EQ(results.size(), 15U);
     for(std::string& list: std::vector<std::string>{population.population, offspring}) {
-        for(const std::shared_ptr<const Individual>& individual: constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(list))) {
+        for(const std::shared_ptr<const Individual>& individual: *state.get<std::vector<std::shared_ptr<Individual>>>(list)) {
             ASSERT_EQ(results.count(individual->getIndividualID()), 1U);
             EXPECT_FALSE(results.at(individual->getIndividualID())->getMetricValues<Metrics::RewardsMetric>(Metrics::RewardsMetric::staticHash()).empty());
         }
@@ -970,7 +1035,8 @@ TEST_F(ModuleTest, assignFitnessStep)
     // One fitness per evaluated individual, and the best individual has the highest one.
     const std::map<uint64_t, double>& values = *state.get<std::map<uint64_t, double>>(fitness);
     EXPECT_EQ(values.size(), 10U);
-    const std::shared_ptr<const Individual> best = Util::bestIndividual(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population)), *state.get<std::map<uint64_t, double>>(fitness));
+    const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(population.population);
+    const std::shared_ptr<const Individual> best = Util::bestIndividual({individuals.begin(), individuals.end()}, values);
     ASSERT_NE(best, nullptr);
     for(const auto& [id, value]: values) {
         EXPECT_LE(value, values.at(best->getIndividualID()));
@@ -1007,6 +1073,11 @@ TEST_F(ModuleTest, exportStep)
     ASSERT_TRUE(std::filesystem::exists(path + "_all3.dot"));
     ASSERT_TRUE(std::filesystem::exists(path + "_best.dot"));
     EXPECT_LT(std::filesystem::file_size(path + "_best.dot"), std::filesystem::file_size(path + "_all3.dot")) << "Only the best individual is exported";
+
+    // Nothing is exported without fitness to find the best individual.
+    Evolution::ExportStep noBest(population.population, path + "_noBest", false, "NoFitness");
+    ASSERT_NO_THROW(noBest.apply(state));
+    EXPECT_FALSE(std::filesystem::exists(path + "_noBest.dot"));
 
     std::filesystem::remove(path + "_all3.dot");
     std::filesystem::remove(path + "_best.dot");
@@ -1100,8 +1171,10 @@ TEST_F(ModuleTest, initializeCreatesTheDataAndEvolveContinues)
     auto module = makeSteps(20, 20, 2);
     Evolution::EvolutionData& data = module->evolve(3, 4);
     EXPECT_EQ(&data, &module->getData()) << "The data of the evolution are the ones of the module";
+    const Evolution::Module& constModule = *module;
+    EXPECT_EQ(&data, &constModule.getData());
     EXPECT_EQ(data.nbGenerationsDone, 3U);
-    EXPECT_EQ(constIndividuals(*data.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)).size(), 20U);
+    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)->size(), 20U);
     module->runGenerations(2);
     EXPECT_EQ(data.nbGenerationsDone, 5U);
 
@@ -1246,6 +1319,8 @@ TEST_F(ModuleTest, summaryShowsTheDataOfTheEvolution)
     EXPECT_NE(summary.find("up to date"), std::string::npos) << summary;
     EXPECT_NE(summary.find("stored at generation 2"), std::string::npos) << "The validation fitness is older: " << summary;
 
+    EXPECT_NE(Evolution::EvolutionData().summary().find("(empty)"), std::string::npos);
+
     // Numbers are shown with their value.
     module->getData().set(Counter, std::make_shared<int>(7));
     EXPECT_NE(data.summary().find("Counter"), std::string::npos);
@@ -1273,7 +1348,7 @@ TEST_F(ModuleTest, namesAreSettings)
     EXPECT_EQ(keys.parents, "MatingPool");
     EXPECT_EQ(keys.offspring, "Pool.offspring");
     EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(keys.parents)->size(), 10U);
-    EXPECT_EQ(constIndividuals(*data.get<std::vector<std::shared_ptr<Individual>>>(keys.population)).size(), 10U);
+    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(keys.population)->size(), 10U);
     EXPECT_FALSE(data.has("Parents"));
 }
 
@@ -1321,7 +1396,7 @@ TEST_F(ModuleTest, loggerCustomColumns)
         log->insertBefore("T_Gen", std::make_shared<Evolution::LogColumnStep>("Best" + std::to_string(rank + 1), [population, rank](const Evolution::EvolutionData& data) {
             std::vector<double> values;
             const auto fitnessOfIndividuals = data.get<std::map<uint64_t, double>>(population.trainingFitness);
-            for(const auto& individual: constIndividuals(*data.get<std::vector<std::shared_ptr<Individual>>>(population.population))) {
+            for(const auto& individual: *data.get<std::vector<std::shared_ptr<Individual>>>(population.population)) {
                 const auto found = fitnessOfIndividuals->find(individual->getIndividualID());
                 if(found != fitnessOfIndividuals->end()) {
                     values.push_back(found->second);

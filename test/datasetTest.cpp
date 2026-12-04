@@ -121,3 +121,9 @@ TEST(DataSetTest, getInputsOutput)
 
     ASSERT_NO_THROW(dataset.toString()) << "should not throw!";
 }
+
+TEST(DataSetTest, setOutputOutOfRange)
+{
+    Evaluation::DataSet dataset({Dimensions::Requirement(Data::DataType::type<int>())}, Dimensions::Requirement(Data::DataType::type<int>()));
+    EXPECT_THROW(dataset.setOutputAt(0, Data::DataValue::scalar<int>(1)), std::runtime_error);
+}

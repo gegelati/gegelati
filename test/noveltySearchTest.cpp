@@ -11,7 +11,9 @@
 #include "evaluation/reinforcementProblem.h"
 #include "util/counterReset.h"
 
+#include <cmath>
 #include <cstdlib>
+#include <limits>
 
 class FakeVectorMetric: public Metrics::VectorMetric {
     public:
@@ -39,6 +41,7 @@ class FakeVectorMetric2: public Metrics::VectorMetric {
                 for(size_t idx = 0; idx < hash; idx++) {
                     this->values.push_back(idx);
                 }
+                this->ranges.assign(hash, Dimensions::NumericRange<double>::unbounded());
             }
 };
 
@@ -87,6 +90,20 @@ TEST(DescriptorTest, averageVectorDescriptor)
     ASSERT_EQ(descriptorRanges.at(0).maximum, 1.0);
     ASSERT_EQ(descriptorRanges.at(1).minimum, 2.0);
     ASSERT_FALSE(descriptorRanges.at(1).maximum.has_value()) << "The range stays unbounded";
+}
+
+TEST(DescriptorTest, averageVectorDescriptorInvalidMetrics)
+{
+    Descriptors::AverageVectorDescriptor descriptor;
+    const uint64_t metricHash = FakeVectorMetric2().hash();
+
+    auto noMetric = makeMetricMap(std::make_unique<FakeVectorMetric2>(), 0);
+    EXPECT_THROW(descriptor.compute(*noMetric, metricHash), std::runtime_error);
+    EXPECT_THROW(descriptor.ranges(*noMetric, metricHash), std::runtime_error);
+
+    // This metric has a different number of values for each feature.
+    auto differentSizes = makeMetricMap(std::make_unique<FakeVectorMetric2>(), 2);
+    EXPECT_THROW(descriptor.ranges(*differentSizes, metricHash), std::runtime_error);
 }
 
 TEST(DescriptorTest, scalarListDescriptor)
@@ -470,4 +487,10 @@ TEST(NoveltySearchTest, doSelection)
     ASSERT_NEAR(noveltyFitness.at(indivs.at(3)->getIndividualID()), (0.9 + 0.7) / 2, 0.00001);
 } 
 
-
+TEST(NoveltySearchTest, distanceOfInvalidDescriptorsIsInfinite)
+{
+    FitnessAssignment::NoveltySearchAssigner noveltySearch(1, averageOf(), FakeVectorMetric().hash());
+    const std::map<uint64_t, std::map<uint64_t, double>> distances = noveltySearch.computeDistances({{0, {0.0}}, {1, {std::nan("")}}});
+    EXPECT_EQ(distances.at(0).at(1), std::numeric_limits<double>::infinity());
+    EXPECT_EQ(distances.at(1).at(0), std::numeric_limits<double>::infinity());
+}

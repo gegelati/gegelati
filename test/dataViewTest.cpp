@@ -194,6 +194,7 @@ TEST(DataViewTest, CanFitCoversEveryRankAndTypeCombination)
     Data::DataView oneDView(oneD.data(), Data::DataType::type<int>({oneD.size()}));
     Data::DataView twoDView(twoD, Data::DataType::type<int>({2, 3}));
 
+    EXPECT_FALSE(scalarView.canFit(Data::DataType(), 0)) << "The type is not set";
     EXPECT_TRUE(scalarView.canFit(Data::DataType::type<int>(), 0));
     EXPECT_FALSE(scalarView.canFit(Data::DataType::type<int>({1}), 0));
     EXPECT_FALSE(scalarView.canFit(Data::DataType::type<int>({1, 1}), 0));
@@ -465,4 +466,31 @@ TEST(DataViewTest, deepClonePreserves2DSourceLayout)
     EXPECT_EQ(clonedData[1], 7);
     EXPECT_EQ(clonedData[2], 11);
     EXPECT_EQ(clonedData[3], 12);
+}
+
+TEST(DataViewTest, hashOfAWindow)
+{
+    int matrix[3][3] = {{0, 1, 2}, {3, 4, 5}, {6, 7, 8}};
+    int copy[2][2] = {{4, 5}, {7, 8}};
+    const Data::DataView window = Data::DataView(matrix, Data::DataType::type<int>({3, 3})).getSubView(Data::DataType::type<int>({2, 2}), 4);
+    EXPECT_EQ(window.hash(), Data::DataView(copy, Data::DataType::type<int>({2, 2})).hash()) << "The hash does not depend on the layout";
+}
+
+TEST(DataViewTest, scaleLocation)
+{
+    // A 2x2 window has four positions in a 3x3 matrix: the elements 0, 1, 3 and 4.
+    int matrix[3][3] = {};
+    const Data::DataView view(matrix, Data::DataType::type<int>({3, 3}));
+    EXPECT_EQ(view.scaleLocation(Data::DataType::type<int>({2, 2}), 2), 3U);
+    EXPECT_EQ(view.scaleLocation(Data::DataType::type<int>({2, 2}), 7), 4U) << "Too high locations start again from the first position";
+}
+
+TEST(DataViewTest, hashOfABigArray)
+{
+    std::vector<double> values(10, 1.0);
+    const Data::DataView view(values.data(), Data::DataType::type<double>({10}));
+    const size_t hash = view.hash();
+    EXPECT_EQ(view.hash(), hash);
+    values[2] = 2.0;
+    EXPECT_NE(view.hash(), hash);
 }

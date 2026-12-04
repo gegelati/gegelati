@@ -142,6 +142,13 @@ TEST(DataValueGeneratorTest, Rejects)
         Dimensions::MultiGenerator({gen}, {-1.0}),
         std::runtime_error)
         << "MultiGenerator should reject negative weights.";
+
+
+    RNG::RNG rng;
+    EXPECT_THROW(
+        Dimensions::MultiGenerator().initialize(rng),
+        std::runtime_error)
+        << "MultiGenerator should reject sampling without generator.";
 }
 
 TEST(DataValueGeneratorTest, AddGeneratorExtendsAvailableGenerators)

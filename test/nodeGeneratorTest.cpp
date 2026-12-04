@@ -85,3 +85,18 @@ TEST(GenotypeGeneratorTest, addValue) {
     ASSERT_THROW(genotypeGenerator.getMutationRangeAt(2), std::runtime_error) << "Should have failed with out of range.";
     ASSERT_THROW(genotypeGenerator.getInitRangeAt(2), std::runtime_error) << "Should have failed with out of range.";
 }
+
+TEST(GenotypeGeneratorTest, clone)
+{
+    GraphBased::NodeGenerator nodeGenerator;
+    nodeGenerator.addGenerator(Dimensions::NumericUniformGenerator<int>(42, 42));
+    GraphBased::GenotypeGenerator genotypeGenerator;
+    genotypeGenerator.addNodeGenerator(nodeGenerator, {1, 5}, {6, 10});
+
+    const std::unique_ptr<GraphBased::GenotypeGenerator> clone = genotypeGenerator.cloneUniquePtr();
+    RNG::RNG rng;
+    ASSERT_EQ(clone->size(), 1U);
+    EXPECT_EQ(clone->getNodeGeneratorAt(0).getGeneratorAt(0).initialize(rng), Data::DataValue::scalar<int>(42));
+    EXPECT_EQ(clone->getMutationRangeAt(0), (std::pair<size_t, size_t>(1, 5)));
+    EXPECT_EQ(clone->getInitRangeAt(0), (std::pair<size_t, size_t>(6, 10)));
+}

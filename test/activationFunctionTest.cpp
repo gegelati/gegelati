@@ -1206,3 +1206,21 @@ TEST(ActivationFunctionsSumTest, RejectsOutOfRangeReductionAxis)
         std::invalid_argument);
 }
 
+TEST(ActivationFunctionsSumTest, ReducesOneAxisOfThreeDimensionalArray)
+{
+    const auto input = Dimensions::Requirement(Data::DataType::type<int>({2, 2, 3}));
+    const Dimensions::ActivationFunctions::Sum<int> sum(input, {2});
+
+    const auto result = sum.execute(Data::DataValue::array(std::vector<int>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}, {2, 2, 3}));
+
+    EXPECT_EQ(result, Data::DataValue::array(std::vector<int>{6, 15, 24, 33}, {2, 2}));
+}
+
+TEST(ActivationFunctionsSumTest, RejectsAnotherElementType)
+{
+    const auto input = Dimensions::Requirement(Data::DataType::type<double>({4}));
+    EXPECT_THROW(Dimensions::ActivationFunctions::Sum<int>{input}, std::invalid_argument);
+
+    const Dimensions::ActivationFunctions::Sum<double> sum(input);
+    EXPECT_THROW(sum.execute(Data::DataValue::zeros<int>({4})), std::invalid_argument);
+}

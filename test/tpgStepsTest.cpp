@@ -1,5 +1,4 @@
 #include <gtest/gtest.h>
-#include "evolutionTestHelpers.h"
 #include "util/individualUtils.h"
 #include <algorithm>
 
@@ -98,7 +97,8 @@ class TPGStepsTest : public ::testing::Test
     // Individuals of the population of roots.
     std::vector<std::shared_ptr<const Individual>> rootsOf(const Evolution::EvolutionData& state) const
     {
-        return constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(this->roots.population));
+        const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(this->roots.population);
+        return {individuals.begin(), individuals.end()};
     }
 
     // State where the roots have a "fitness", and empty "metrics".
@@ -266,4 +266,36 @@ TEST_F(TPGStepsTest, mutateVerticesStep)
     Evolution::EvolutionData state;
     state.set(transfer->getName(), std::shared_ptr<Mutation::Mutator>(std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5)));
     EXPECT_THROW(mutate.apply(state), std::runtime_error);
+}
+
+TEST_F(TPGStepsTest, protectAggregatedIgnoresSelfReferences)
+{
+    // A vertex referencing itself is still a root.
+    std::shared_ptr<Individual> vertex = makeLeaf(rep, member);
+    vertex->setGenotype(GraphBased::Genotype::singleNodeGenotype(makeNode(member, Data::DataValue::scalar<std::shared_ptr<const Individual>>(vertex))));
+
+    Evolution::ProtectAggregatedStep step{roots.population, protectedKey, aggregatorsKey};
+    Evolution::EvolutionData state = makeState({vertex});
+    initProtection(step, state);
+    step.apply(state);
+    EXPECT_EQ(idsOf(rootsOf(state)), (std::vector<uint64_t>{vertex->getIndividualID()}));
+    EXPECT_EQ(nbProtected(state), 0U);
+
+    // The vertex keeps itself alive until its genotype is removed.
+    vertex->setGenotype(std::make_unique<GraphBased::Genotype>());
+}
+
+TEST_F(TPGStepsTest, updateGeneratorRequiresATPG)
+{
+    Evolution::EvolutionData state;
+    state.set(rep->getName(), std::shared_ptr<const Representations::Representation>(rep));
+    Evolution::UpdateGeneratorStep update("Generator", rep->getName(), rep->getName(), "MemberMutator");
+    EXPECT_THROW(update.apply(state), std::runtime_error);
+}
+
+TEST_F(TPGStepsTest, transferWithoutPotentialNodes)
+{
+    RNG::RNG rng;
+    GraphBased::NodeGroup group;
+    EXPECT_THROW(Mutation::NodeTransferMutation(0.1).addNode(group, 0, GraphBased::NodeGenerator(), rng), std::runtime_error);
 }

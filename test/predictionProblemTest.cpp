@@ -42,6 +42,7 @@ TEST(PredictionProblemTest, name)
 
     Evaluation::PredictionProblem problem(dataSet, nullptr, nullptr, 3, "SmallDataSet");
     ASSERT_EQ(problem.getName(), "SmallDataSet");
+    ASSERT_TRUE(problem.isCopyable());
     ASSERT_EQ(problem.cloneUniquePtr()->getName(), "SmallDataSet") << "A clone keeps the name";
 }
 

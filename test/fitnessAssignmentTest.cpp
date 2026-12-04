@@ -1,12 +1,14 @@
 #include <gtest/gtest.h>
 
 #include "fitnessAssignment/assigner.h"
+#include "fitnessAssignment/classificationF1Assigner.h"
 #include "fitnessAssignment/defaultAssigner.h"
 
 #include "metrics/scalarMetric.h"
 
 #include "learn/fakeRepresentation.h"
 #include "learn/stickGameWithOpponent.h"
+#include "evaluation/predictionProblem.h"
 #include "evaluation/reinforcementProblem.h"
 #include "util/counterReset.h"
 
@@ -60,4 +62,36 @@ TEST(FitnessAssignmentTest, assignFitness)
 
         it++;
     }
+}
+
+TEST(FitnessAssignmentTest, individualWithoutMetric)
+{
+    std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>> metrics;
+    metrics.emplace(3, std::make_unique<Metrics::MetricMap>(std::make_shared<Metrics::MetricMapTemplate>()));
+
+    EXPECT_THROW(FitnessAssignment::DefaultAssigner(0).assignFitness(metrics), std::runtime_error);
+    EXPECT_EQ(FitnessAssignment::ClassificationF1Assigner().assignFitness(metrics), (std::map<uint64_t, double>{{3, 0.0}})) << "Nothing was predicted";
+}
+
+TEST(FitnessAssignmentTest, classificationF1)
+{
+    // Three samples, of the classes 0, 0 and 1.
+    auto dataSet = std::make_shared<Evaluation::DataSet>(std::vector<Dimensions::Requirement>{}, Dimensions::Requirement(Data::DataType::type<size_t>()));
+    for(size_t target: {0, 0, 1}) {
+        dataSet->addData({}, Data::DataValue::scalar<size_t>(target));
+    }
+    Evaluation::PredictionProblem problem(dataSet);
+
+    // The second sample is predicted in the class 1.
+    Individual individual(std::make_shared<Representations::FakeRepresentation>());
+    auto metricMap = std::make_unique<Metrics::MetricMap>(std::make_shared<Metrics::MetricMapTemplate>(std::make_unique<Metrics::PredictionMetric>()));
+    metricMap->extractAfterExecution(0, individual, Data::DataValue::scalar<size_t>(0), problem);
+    metricMap->extractAfterExecution(1, individual, Data::DataValue::scalar<size_t>(1), problem);
+    metricMap->extractAfterExecution(2, individual, Data::DataValue::scalar<size_t>(1), problem);
+    metricMap->extractionEnd(0, individual, problem);
+    std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>> metrics;
+    metrics.emplace(3, std::move(metricMap));
+
+    // Class 0: precision 1 and recall 1/2. Class 1: precision 1/2 and recall 1. The F1 score of both is 2/3.
+    EXPECT_DOUBLE_EQ(FitnessAssignment::ClassificationF1Assigner().assignFitness(metrics).at(3), 2.0 / 3.0);
 }

@@ -93,6 +93,7 @@ TEST_F(TPGRepresentationTest, Constructor)
     ASSERT_NO_THROW(representation = new Representations::TPG({inputType}, 3, 2)) << "Constructor of Representation failed.";
 
     ASSERT_NO_THROW(representation->cloneUniquePtr()) << "Cloning should not fail";
+    ASSERT_EQ(representation->getDetails(), "TPG(3 actions, 2 to 2 members)");
 
     ASSERT_NO_THROW(delete representation) << "Destructor of Representation failed.";
 }
@@ -272,6 +273,15 @@ TEST_F(TPGRepresentationTest, executeIndividual)
     ASSERT_EQ(output, 1) << "Value is not correct.";
     ASSERT_NO_THROW(output = representation->execute(genotype, {inputSource.view()}).getScalar<size_t>()) << "Execution of individual failed.";
     ASSERT_EQ(output, 1) << "Value is not correct.";
+
+    // The introns do not bid: without the first node, the best bid is the one of the last node. At least one node must bid.
+    GraphBased::NodeGroup& nodes = genotype.getNodeGroup(0);
+    nodes.getNode(0).setIsIntron(true);
+    ASSERT_EQ(representation->execute(genotype, {inputSource.view()}).getScalar<size_t>(), 2);
+    nodes.getNode(1).setIsIntron(true);
+    nodes.getNode(2).setIsIntron(true);
+    ASSERT_THROW(representation->execute(genotype, {inputSource.view()}), std::out_of_range);
+    nodes.getNode(0).setIsIntron(false);
 
     std::cout<<representation->summary()<<std::endl;
 

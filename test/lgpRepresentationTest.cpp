@@ -77,8 +77,13 @@ TEST_F(LGPRepresentationTest, Constructor)
 
     ASSERT_NO_THROW(representation = new Representations::LGP({inputType}, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({1}), 5)) << "Constructor of Representation failed.";
     ASSERT_THROW(Representations::LGP({inputType}, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({10}), 5, 10), std::runtime_error) << "Constructor of Representation should fail.";
+    ASSERT_THROW(Representations::LGP({inputType}, Data::DataType::type<float>({8}), set, Data::DataType::type<float>({1}), 5, 10), std::runtime_error) << "The registers are double.";
 
     ASSERT_NO_THROW(representation->cloneUniquePtr()) << "Cloning should not fail";
+    ASSERT_EQ(representation->getDetails(), "LGP(5 to 5 lines, 8 registers)");
+
+    GraphBased::Genotype emptyGenotype;
+    ASSERT_NO_THROW(representation->detectIntronNodes(emptyGenotype)) << "An empty genotype has no intron";
 
     ASSERT_NO_THROW(delete representation) << "Destructor of Representation failed.";
 }

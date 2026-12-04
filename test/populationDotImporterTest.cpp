@@ -12,6 +12,7 @@
 #include "file/populationDotImporter.h"
 #include "instructions/lambdaInstruction.h"
 #include "instructions/set.h"
+#include "learn/fakeRepresentation.h"
 #include "learn/stickGameWithOpponent.h"
 #include "learn/tpgGenerator.h"
 #include "mutation/pointMutator.h"
@@ -279,4 +280,62 @@ TEST_F(PopulationDotImporterTest, evolutionContinuedAfterImport)
         EXPECT_EQ(fullFitness.at(fullPopulation.at(idx)->getIndividualID()), cutFitness.at(cutPopulation.at(idx)->getIndividualID())) << idx;
     }
     EXPECT_EQ(fullData.rng.uniformSample<uint64_t>(0, UINT64_MAX), cutData.rng.uniformSample<uint64_t>(0, UINT64_MAX));
+}
+
+TEST_F(PopulationDotImporterTest, roundTripOfEveryScalarType)
+{
+    std::unique_ptr<GraphBased::GPNode> node = std::make_unique<GraphBased::GPNode>();
+    node->addValue(Data::DataValue::scalar<int>(-3));
+    node->addValue(Data::DataValue::scalar<double>(0.1));
+    node->addValue(Data::DataValue::scalar<float>(0.1f));
+    auto fakeRep = std::make_shared<Representations::FakeRepresentation>();
+    auto individual = std::make_shared<const Individual>(fakeRep, GraphBased::Genotype::singleNodeGenotype(std::move(node)));
+
+    std::istringstream file(File::PopulationDotExporter::toString({individual}));
+    const std::vector<std::shared_ptr<Individual>> imported = File::PopulationDotImporter::read(file, {fakeRep});
+    ASSERT_EQ(imported.size(), 1U);
+    expectSameIndividual(*individual, *imported.at(0));
+}
+
+TEST_F(PopulationDotImporterTest, individualsThatCannotBeExported)
+{
+    auto fakeRep = std::make_shared<Representations::FakeRepresentation>();
+    auto withArray = std::make_shared<Individual>(fakeRep);
+    auto withText = std::make_shared<Individual>(fakeRep);
+    std::unique_ptr<GraphBased::GPNode> arrayNode = std::make_unique<GraphBased::GPNode>();
+    arrayNode->addValue(Data::DataValue::zeros<int>({2}));
+    withArray->setGenotype(GraphBased::Genotype::singleNodeGenotype(std::move(arrayNode)));
+    std::unique_ptr<GraphBased::GPNode> textNode = std::make_unique<GraphBased::GPNode>();
+    textNode->addValue(Data::DataValue::scalar<std::string>("text"));
+    withText->setGenotype(GraphBased::Genotype::singleNodeGenotype(std::move(textNode)));
+
+    EXPECT_THROW(File::PopulationDotExporter::toString({withArray}), std::runtime_error) << "Only the scalars are exported";
+    EXPECT_THROW(File::PopulationDotExporter::toString({withText}), std::runtime_error) << "The type is not supported";
+
+    const std::string path = (std::filesystem::temp_directory_path() / "gegelati_missing_folder" / "population.dot").string();
+    EXPECT_THROW(File::PopulationDotExporter::exportToFile(path, roots), std::runtime_error) << "The folder does not exist";
+}
+
+TEST_F(PopulationDotImporterTest, invalidFiles)
+{
+    // The same file with one mistake each time, and the expected error.
+    const std::string text = File::PopulationDotExporter::toString(roots, true);
+    std::string notANumber = text;
+    notANumber.replace(text.find("st:"), 3, "st:x");
+    std::string noType = text;
+    noType.replace(text.find("st:"), 3, "");
+    std::string unknownIndividual = text;
+    unknownIndividual.insert(text.find("{ rank= same ") + 13, "LGP_99999 ");
+    const std::vector<std::pair<std::string, std::string>> invalidFiles{
+        {notANumber, "cannot read the value"}, {noType, "has no type"}, {unknownIndividual, "is not in the file"}, {text + text, "two individuals have the ID"}};
+
+    for(const auto& [invalidText, expectedError]: invalidFiles) {
+        std::istringstream file(invalidText);
+        try {
+            File::PopulationDotImporter::read(file, representations);
+            FAIL() << "Expected error: " << expectedError;
+        } catch(const std::runtime_error& error) {
+            EXPECT_NE(std::string(error.what()).find(expectedError), std::string::npos) << error.what();
+        }
+    }
 }

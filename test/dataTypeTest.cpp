@@ -316,3 +316,8 @@ TEST(DataTypeTest, ToString)
 
 }
 
+TEST(DataTypeTest, ShapesThatDoNotFit)
+{
+    EXPECT_FALSE(Data::DataType::type<int>({0}).canFitIn(Data::DataType::type<int>(), 0)) << "Nothing fits in an empty array";
+    EXPECT_EQ(Data::DataType::type<int>({2, 2}).getValidAddress(Data::DataType::type<int>({3, 3}), 5), 5U) << "The address is unchanged";
+}

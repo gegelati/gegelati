@@ -37,6 +37,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <numeric>
@@ -44,6 +45,7 @@
 #include "individual.h"
 #include "learn/fakeRepresentation.h"
 #include "util/counterReset.h"
+#include "util/individualUtils.h"
 
 
 // Set all file in comment
@@ -120,6 +122,7 @@ TEST_F(IndividualTest, validAndExecute)
     ASSERT_FALSE(individual.isValid()) << "Should not be valid";
     Data::DataValue source = Data::DataValue::scalar<int>(1);
     ASSERT_THROW(individual.execute({source.view()}), std::runtime_error) << "Should throw with invalid individual";
+    ASSERT_THROW(individual.execute(std::vector<Data::DataValue>{}), std::runtime_error) << "Should throw with invalid individual";
 
     std::unique_ptr<GraphBased::Genotype> genotypeSet2 = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{4}));
     individual.setGenotype(std::move(genotypeSet2));
@@ -157,4 +160,13 @@ TEST_F(IndividualTest, IDCounter)
 
     ASSERT_TRUE(individual2 <= individual1) << "operator <= failed.";
     ASSERT_TRUE(individual1 >= individual2) << "operator >= failed.";
+}
+
+TEST_F(IndividualTest, bestIndividual)
+{
+    auto invalidFitness = std::make_shared<const Individual>(fakeRep);
+    auto noFitness = std::make_shared<const Individual>(fakeRep);
+    auto best = std::make_shared<const Individual>(fakeRep);
+    const std::map<uint64_t, double> fitness{{invalidFitness->getIndividualID(), std::nan("")}, {best->getIndividualID(), -1.0}};
+    EXPECT_EQ(Util::bestIndividual({invalidFitness, noFitness, best}, fitness), best);
 }

@@ -39,7 +39,6 @@
 #include <algorithm>
 #include <fstream>
 #include <gtest/gtest.h>
-#include "evolutionTestHelpers.h"
 #include "util/individualUtils.h"
 #include <numeric>
 #include <sstream>
@@ -48,6 +47,7 @@
 #include "instructions/set.h"
 #include "instructions/lambdaInstruction.h"
 #include "learn/stickGameWithOpponent.h"
+#include "evaluation/predictionProblem.h"
 #include "evaluation/reinforcementProblem.h"
 #include "evaluation/evaluate.h"
 #include "metrics/rewardsMetric.h"
@@ -208,6 +208,39 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionLGP2) {
     Evolution::EvolutionData& state = evolutionModule->evolve(20, 4);
 
     ASSERT_EQ(1704165046166301501U, state.rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
+}
+
+TEST_F(EvolutionAlgorithmTest, predictionEvolution) {
+    // Each sample has two different numbers, its class is the index of the highest one.
+    const std::vector<Dimensions::Requirement> inputDimensions{Dimensions::Requirement(Data::DataType::type<double>({2}))};
+    auto dataSet = std::make_shared<Evaluation::DataSet>(inputDimensions, Dimensions::Requirement(Data::DataType::type<size_t>()));
+    for(size_t first = 0; first < 10; first++) {
+        for(size_t second = 0; second < 10; second++) {
+            if(first != second) {
+                std::vector<Data::DataValue> inputs;
+                inputs.push_back(Data::DataValue::array1d(std::vector<double>{double(first), double(second)}));
+                dataSet->addData(std::move(inputs), Data::DataValue::scalar<size_t>(first > second ? 0 : 1));
+            }
+        }
+    }
+
+    auto lgpRep = std::make_shared<Representations::LGP>(inputDimensions, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({2}), 10, 20);
+    lgpRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
+
+    Evolution::BasicEvolutionConfig basic;
+    basic.representation = lgpRep;
+    basic.problem = std::make_shared<Evaluation::PredictionProblem>(dataSet);
+    basic.sizePopulation = 50;
+    basic.nbOffspring = 50;
+    basic.nbTrainingIterations = dataSet->size();
+    auto evolutionModule = basic.buildModule();
+    Evolution::EvolutionData& state = evolutionModule->evolve(10, 4);
+
+    // Always predicting the same class is right half of the time.
+    const std::map<uint64_t, double>& fitness = *state.get<std::map<uint64_t, double>>(basic.names.trainingFitness);
+    const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(basic.names.population);
+    const auto best = Util::bestIndividual({individuals.begin(), individuals.end()}, fitness);
+    EXPECT_EQ(fitness.at(best->getIndividualID()), 1.0) << "Should learn to solve the problem";
 }
 
 TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
@@ -412,14 +445,15 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipeline) {
     EXPECT_LE(archive->size(), 50U);
 
     // Every vertex of the graphs is valid, with a number of nodes following the representation.
-    const std::vector<std::shared_ptr<const Individual>> vertices = Evolution::getAllVertices(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population)));
+    const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(population.population);
+    const std::vector<std::shared_ptr<const Individual>> vertices = Evolution::getAllVertices({individuals.begin(), individuals.end()});
     ASSERT_FALSE(vertices.empty());
     for(const std::shared_ptr<const Individual>& vertex: vertices) {
         EXPECT_TRUE(vertex->isValid());
         EXPECT_LE(vertex->getGenotype().getNodeGroup(0).getSize(), 10U);
     }
     EXPECT_FALSE(Evolution::getMembersOf(vertices, *lgpRep).empty());
-    EXPECT_NE(Util::bestIndividual(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(population.population)), *state.get<std::map<uint64_t, double>>(population.trainingFitness)), nullptr);
+    EXPECT_NE(Util::bestIndividual({individuals.begin(), individuals.end()}, *state.get<std::map<uint64_t, double>>(population.trainingFitness)), nullptr);
 }
 
 TEST_F(EvolutionAlgorithmTest, originTPGPipelineIsDeterministicWithThreads) {
@@ -439,7 +473,8 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipelineIsDeterministicWithThreads) {
         Evolution::EvolutionData& state = evolutionModule->evolve(20, 4);
         lastRng[idx] = state.rng.uniformSample<uint64_t>(0, UINT64_MAX);
         nbIndividuals[idx] = Individual::getIndividualIDCounter();
-        nbVertices[idx] = Evolution::getAllVertices(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population))).size();
+        const std::vector<std::shared_ptr<Individual>>& individuals = *state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population);
+        nbVertices[idx] = Evolution::getAllVertices({individuals.begin(), individuals.end()}).size();
     }
 
     EXPECT_EQ(lastRng[0], lastRng[1]) << "Evolution should not depend on the number of threads";
@@ -478,8 +513,8 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipelineProtectsAggregatedVertices) {
 
     EXPECT_EQ(nbChecks, 30U);
     // Every protected vertex is still reachable, through the graphs of the population.
-    const std::vector<std::shared_ptr<const Individual>> roots = constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(individuals));
-    EXPECT_GE(Evolution::getAllVertices(roots).size(), roots.size() + nbProtected);
+    const std::vector<std::shared_ptr<Individual>>& roots = *state.get<std::vector<std::shared_ptr<Individual>>>(individuals);
+    EXPECT_GE(Evolution::getAllVertices({roots.begin(), roots.end()}).size(), roots.size() + nbProtected);
 }
 
 TEST_F(EvolutionAlgorithmTest, originTPGPipelineWithoutProtection) {
@@ -495,7 +530,7 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipelineWithoutProtection) {
     EXPECT_FALSE(evolutionModule->has("UpdateArchive"));
     EXPECT_FALSE(evolutionModule->getInitialization()->has("CreateArchive"));
     Evolution::EvolutionData& state = evolutionModule->evolve(5, 4);
-    EXPECT_EQ(constIndividuals(*state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)).size(), 50U);
+    EXPECT_EQ(state.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names().population)->size(), 50U);
 }
 
 TEST_F(EvolutionAlgorithmTest, originTPGSettingsAreChecked) {
@@ -529,6 +564,15 @@ TEST_F(EvolutionAlgorithmTest, originTPGSettingsAreChecked) {
     Evolution::OriginTPGEvolutionConfig noMembers = tpg;
     noMembers.memberRepresentation = nullptr;
     EXPECT_THROW(noMembers.buildModule(), std::runtime_error) << "The members are required";
+
+    // The members must read the inputs of the TPG and output a double.
+    const std::vector<Dimensions::Requirement> otherInputs{Dimensions::Requirement(Data::DataType::type<double>({4}))};
+    Evolution::OriginTPGEvolutionConfig wrongInputs = tpg;
+    wrongInputs.memberRepresentation = std::make_shared<Representations::LGP>(otherInputs, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({1}), 10, 20);
+    EXPECT_THROW(wrongInputs.buildModule(), std::runtime_error) << "The members have other inputs";
+    Evolution::OriginTPGEvolutionConfig wrongOutput = tpg;
+    wrongOutput.memberRepresentation = policyRep;
+    EXPECT_THROW(wrongOutput.buildModule(), std::runtime_error) << "The members output an action";
 }
 
 TEST_F(EvolutionAlgorithmTest, originTPGGeneratorAndMutation) {
@@ -552,4 +596,24 @@ TEST_F(EvolutionAlgorithmTest, originTPGGeneratorAndMutation) {
     testing::internal::CaptureStderr();
     tpg.buildModule();
     EXPECT_NE(testing::internal::GetCapturedStderr().find("the generator is ignored"), std::string::npos);
+}
+
+TEST_F(EvolutionAlgorithmTest, originTPGFixedArchive) {
+    auto lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
+    auto tpgRep = std::make_shared<Representations::TPG>(le->getInputDimensions(), 3, 2, 10);
+    auto problem = std::make_shared<Evaluation::ReinforcementProblem>(le, 3);
+
+    Evolution::OriginTPGEvolutionConfig tpg = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
+    tpg.isArchiveFixed = true;
+    auto evolutionModule = tpg.buildModule();
+    Evolution::EvolutionData& state = evolutionModule->evolve(0, 4);
+
+    // The inputs of the archive are sampled during the initialization, then they do not change.
+    const std::shared_ptr<const Evaluation::DataSet> archive = state.get<Evaluation::DataSet>(Evolution::OriginTPGEvolutionConfig::TPGNames().archive);
+    const size_t size = archive->size();
+    ASSERT_GT(size, 0U);
+    const Data::DataValue firstInput = archive->getInputsAt(0).at(0).clone();
+    evolutionModule->runGenerations(3);
+    EXPECT_EQ(archive->size(), size);
+    EXPECT_EQ(archive->getInputsAt(0).at(0), firstInput);
 }
