@@ -132,14 +132,14 @@ uint64_t Data::DataView::hashBytes(const unsigned char* bytes, size_t size) noex
 
     for (; idx + 32 <= size; idx += 32) {
         std::memcpy(words, bytes + idx, 32);
-        for (size_t lane = 0; lane < 4; ++lane) {
+        for (size_t lane = 0; lane < 4; lane++) {
             lanes[lane] = mix(lanes[lane], words[lane]);
         }
     }
 
     // Last bytes, one by one.
     uint64_t hash = mix(mix(lanes[0], lanes[1]), mix(lanes[2], lanes[3]));
-    for (; idx < size; ++idx) {
+    for (; idx < size; idx++) {
         hash = mix(hash, bytes[idx]);
     }
     return mix(hash, size);
@@ -158,15 +158,15 @@ size_t Data::DataView::hash() const
             std::vector<unsigned char> compact(totalBytes);
             const size_t elementSize = this->type.elementSize;
             const auto* source = static_cast<const unsigned char*>(this->ptr);
-            this->type.forEachRun(this->type, 0, [&](size_t memoryOffset, size_t blockOffset, size_t length) {
-                std::memcpy(compact.data() + blockOffset * elementSize, source + memoryOffset * elementSize, length * elementSize);
-            });
+            for (size_t idx = 0; idx < this->type.totalElements(); idx++) {
+                std::memcpy(compact.data() + idx * elementSize, source + this->type.offsetOf(idx) * elementSize, elementSize);
+            }
             hash = hashBytes(compact.data(), totalBytes);
         }
     }
 
     // Arrays of the same values with another shape are different data.
-    for (size_t axis = 0; axis < this->type.rank; ++axis) {
+    for (size_t axis = 0; axis < this->type.rank; axis++) {
         hash = (hash ^ this->type.dimensions[axis]) * 0x100000001B3ull;
     }
     return static_cast<size_t>(hash);

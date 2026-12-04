@@ -27,9 +27,7 @@ void Data::DataValue::setSubValue(const Data::DataValue& value, size_t address) 
         );
     }
 
-    const DataType& requested = value.type;
-
-    if (!this->canFit(requested, address)) {
+    if (!this->canFit(value.type, address)) {
         throw std::out_of_range(
             "Data::DataValue::setSubValue failed at address " + std::to_string(address) + ".\n"
             "Destination:\n" + this->toString() + "\n"
@@ -37,20 +35,22 @@ void Data::DataValue::setSubValue(const Data::DataValue& value, size_t address) 
         );
     }
 
-    // Copy the source value run by run, respecting the strides of the destination layout.
-    const size_t base = this->type.offsetOf(address);
+    // The element type is not known here, so the elements are copied as bytes.
     const size_t elementSize = this->type.elementSize;
-
     const char* src = static_cast<const char*>(value.storage->data());
-    char* dst = static_cast<char*>(this->storage->data());
+    // First element of the window to write.
+    char* dst = static_cast<char*>(this->storage->data()) + this->type.offsetOf(address) * elementSize;
 
-    this->type.forEachRun(requested, base, [&](size_t dstOffset, size_t srcOffset, size_t length) {
-        std::copy(
-            src + srcOffset * elementSize,
-            src + (srcOffset + length) * elementSize,
-            dst + dstOffset * elementSize
-        );
-    });
+    const DataType window = DataType::subView(value.type, this->type);
+    const size_t total = window.totalElements();
+    if (window.isContiguous()) {
+        std::copy(src, src + total * elementSize, dst);
+    } else {
+        for (size_t idx = 0; idx < total; idx++) {
+            const char* element = src + idx * elementSize;
+            std::copy(element, element + elementSize, dst + window.offsetOf(idx) * elementSize);
+        }
+    }
 }
 
 std::string Data::DataValue::toString(std::string prefix) const {

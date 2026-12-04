@@ -10,9 +10,6 @@
  * DataView and DataValue only hold a data pointer and a DataType. Because the layout is stored in the strides,
  * a sub-view (a window inside a bigger array) is just the same pointer moved to the window origin and a
  * DataType with the window dimensions and the strides of the source: no information about the source is needed.
- *
- * DataType is a plain value (no heap allocation, trivially copyable), because views are created and copied
- * constantly while the individuals are executed.
  */
 
 #ifndef DATA_TYPE_H
@@ -21,8 +18,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <initializer_list>
-#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -32,100 +27,18 @@
 #include <vector>
 #include "data/demangle.h"
 
+
+#ifndef GEGELATI_MAX_RANK
+/// Maximum number of axes of the data. Set by CMake: this default value is only for tools that do not read the CMake configuration.
+#define GEGELATI_MAX_RANK 8
+#endif
+
 namespace Data {
 
     /// \brief Compares two type_info, with a pointer-equality fast path (type_info::operator== can be slow).
     inline bool sameElementType(const std::type_info& a, const std::type_info& b) noexcept {
         return &a == &b || a == b;
     }
-
-    /**
-     * \brief List of at most Capacity sizes (the extents or the strides of the axes of a DataType).
-     *
-     * It behaves like a small std::vector<size_t> that never allocates. It converts implicitly from
-     * std::vector<size_t> and from a braced list, so `DataType::type<double>({2, 3})` works.
-     */
-    class Extents {
-      public:
-        /// Maximum number of axes of a DataType.
-        static constexpr size_t Capacity = 8;
-
-        /// Empty list.
-        Extents() = default;
-
-        /// List of the given values. \throw std::length_error if there are more than Capacity values.
-        Extents(std::initializer_list<size_t> values) { this->assign(values.begin(), values.end()); }
-
-        /// List of the given values. \throw std::length_error if there are more than Capacity values.
-        Extents(const std::vector<size_t>& values) { this->assign(values.begin(), values.end()); }
-
-        /// Number of values.
-        size_t size() const noexcept { return this->count; }
-
-        /// Return true if there is no value.
-        bool empty() const noexcept { return this->count == 0; }
-
-        /// Value at an index (not checked).
-        size_t& operator[](size_t index) noexcept { return this->values[index]; }
-
-        /// Value at an index (not checked).
-        const size_t& operator[](size_t index) const noexcept { return this->values[index]; }
-
-        /// Iterator on the first value.
-        const size_t* begin() const noexcept { return this->values.data(); }
-
-        /// Iterator after the last value.
-        const size_t* end() const noexcept { return this->values.data() + this->count; }
-
-        /// Iterator on the first value.
-        size_t* begin() noexcept { return this->values.data(); }
-
-        /// Iterator after the last value.
-        size_t* end() noexcept { return this->values.data() + this->count; }
-
-        /// Change the number of values, new values being zero. \throw std::length_error if it is more than Capacity.
-        void resize(size_t newSize) {
-            if (newSize > Capacity) {
-                throw std::length_error("Data::Extents: at most " + std::to_string(Capacity) + " axes are supported.");
-            }
-            for (size_t idx = this->count; idx < newSize; ++idx) {
-                this->values[idx] = 0;
-            }
-            this->count = newSize;
-        }
-
-        /// Copy of the values in a std::vector.
-        std::vector<size_t> toVector() const { return std::vector<size_t>(this->begin(), this->end()); }
-
-        /// Same number of values, and same values.
-        bool operator==(const Extents& other) const noexcept {
-            if (this->count != other.count) {
-                return false;
-            }
-            for (size_t idx = 0; idx < this->count; ++idx) {
-                if (this->values[idx] != other.values[idx]) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        /// Different number of values, or different values.
-        bool operator!=(const Extents& other) const noexcept { return !(*this == other); }
-
-      private:
-        template <typename Iterator> void assign(Iterator first, Iterator last) {
-            this->count = 0;
-            this->resize(static_cast<size_t>(std::distance(first, last)));
-            size_t idx = 0;
-            for (; first != last; ++first) {
-                this->values[idx++] = *first;
-            }
-        }
-
-        std::array<size_t, Capacity> values{};
-        size_t count = 0;
-    };
 
     /**
      * \brief Descriptor of a typed view or value: shape, memory layout and element type.
@@ -165,17 +78,17 @@ namespace Data {
      */
     struct DataType {
 
-        /// Maximum number of axes.
-        static constexpr size_t MaxRank = Extents::Capacity;
+        /// Maximum number of axes, set by the CMake option GEGELATI_MAX_RANK.
+        static constexpr size_t MaxRank = GEGELATI_MAX_RANK;
 
         /// Number of axes: 0 for a scalar.
         uint8_t rank = 0;
 
-        /// Number of elements along each axis (`rank` values).
-        Extents dimensions;
+        /// Number of elements along each axis. Only the first `rank` values are used, the others are 0.
+        std::array<size_t, MaxRank> dimensions{};
 
-        /// Distance in memory, in elements, between two neighbours along each axis (`rank` values).
-        Extents strides;
+        /// Distance in memory, in elements, between two neighbours along each axis. Only the first `rank` values are used, the others are 0.
+        std::array<size_t, MaxRank> strides{};
 
         /// Type of the elements, null if unknown.
         const std::type_info* elementType = nullptr;
@@ -206,22 +119,28 @@ namespace Data {
          * \throw std::length_error if there are more than MaxRank axes.
          */
         template <typename T>
-        static DataType type(const Extents& dims) {
-            DataType dt;
+        static DataType type(const std::vector<size_t>& dims) {
+            if (dims.size() > MaxRank) {
+                throw std::length_error("DataType::type: at most " + std::to_string(MaxRank) + " axes are supported.");
+            }
+            DataType dt = type<T>();
             dt.rank = static_cast<uint8_t>(dims.size());
-            dt.dimensions = dims;
-            dt.strides = rowMajorStrides(dims);
-            dt.elementType = &typeid(T);
-            dt.elementSize = sizeof(T);
+            for (size_t axis = 0; axis < dims.size(); axis++) {
+                dt.dimensions[axis] = dims[axis];
+            }
+            dt.strides = rowMajorStrides(dt.dimensions, dt.rank);
             return dt;
         }
 
         /**
          * \brief Strides of an array of the given dimensions stored in one block of memory (row-major).
          *
-         * For example `{2, 3, 4}` gives `{12, 4, 1}`.
+         * For example the dimensions `{2, 3, 4}` give the strides `{12, 4, 1}`.
+         *
+         * \param[in] dimensions Number of elements along each axis.
+         * \param[in] rank Number of axes.
          */
-        static Extents rowMajorStrides(const Extents& dims);
+        static std::array<size_t, MaxRank> rowMajorStrides(const std::array<size_t, MaxRank>& dimensions, size_t rank);
 
         /**
          * \brief Descriptor of a window inside data described by `source`.
@@ -263,71 +182,6 @@ namespace Data {
          * The address must be smaller than totalElements().
          */
         size_t offsetOf(size_t address) const noexcept;
-
-        /**
-         * \brief Call a function for each run of consecutive elements of a block of this layout.
-         *
-         * The block is a window of this view, with the dimensions of `block`, and it follows the strides of this
-         * view along its axes (the last axes of this view). The elements of the block are visited in row-major
-         * order, grouped in the longest runs that are consecutive in memory: a block that is contiguous in
-         * memory is one run, otherwise there is one run per line of the block (or more when the last axes are contiguous).
-         *
-         * \param[in] block Dimensions of the block, its rank must not exceed the rank of this view.
-         * \param[in] baseOffset Position in memory of the first element of the block.
-         * \param[in] fn Called as `fn(memoryOffset, blockOffset, length)` for each run: the run covers
-         *               `length` elements starting at position `memoryOffset` in memory, and they are the
-         *               elements `blockOffset ... blockOffset + length - 1` of the block read as a flat array.
-         */
-        template <typename F>
-        void forEachRun(const DataType& block, size_t baseOffset, F&& fn) const
-        {
-            // A scalar block is one element.
-            if (block.rank == 0) {
-                fn(baseOffset, size_t{0}, size_t{1});
-                return;
-            }
-            if (block.rank > this->rank) {
-                throw std::invalid_argument("DataType::forEachRun: the block has more axes than the view.");
-            }
-
-            const size_t total = block.totalElements();
-            if (total == 0) {
-                return;
-            }
-
-            // The axes of the block are the last axes of this view: block axis k is the axis (firstAxis + k) of this view.
-            const size_t firstAxis = this->rank - block.rank;
-            auto strideOf = [&](size_t blockAxis) { return this->strides[firstAxis + blockAxis]; };
-
-            // Group the last axes of the block that follow each other in memory into one run.
-            // An axis follows the previous ones when its stride is the length of the run built so far.
-            // The axes that are not grouped are walked one step at a time.
-            size_t runLength = 1;
-            size_t nbWalkedAxes = block.rank;
-            while (nbWalkedAxes > 0 && (block.dimensions[nbWalkedAxes - 1] == 1 || strideOf(nbWalkedAxes - 1) == runLength)) {
-                runLength *= block.dimensions[nbWalkedAxes - 1];
-                --nbWalkedAxes;
-            }
-
-            // Walk the remaining axes like an odometer: advance the last one, and carry to the previous one when it wraps.
-            std::array<size_t, MaxRank> coordinate{};
-            size_t memoryOffset = baseOffset;
-            const size_t nbRuns = total / runLength;
-            for (size_t run = 0; run < nbRuns; ++run) {
-                fn(memoryOffset, run * runLength, runLength);
-
-                for (size_t axis = nbWalkedAxes; axis-- > 0;) {
-                    ++coordinate[axis];
-                    memoryOffset += strideOf(axis);
-                    if (coordinate[axis] < block.dimensions[axis]) {
-                        break;
-                    }
-                    // This axis wrapped: go back to its start, and advance the previous axis.
-                    memoryOffset -= coordinate[axis] * strideOf(axis);
-                    coordinate[axis] = 0;
-                }
-            }
-        }
 
         // --- Addressing of windows ---
 
@@ -390,8 +244,8 @@ namespace Data {
         std::string summary() const;
 
       private:
-        /// Print a list like [2, 3], used by toString.
-        static void printList(std::ostream& oss, const Extents& list);
+        /// Print the dimensions or the strides like [2, 3] (one value per axis), used by toString.
+        void printList(std::ostream& oss, const std::array<size_t, MaxRank>& list) const;
     };
 
     /// Print the full description of a DataType (see DataType::toString).

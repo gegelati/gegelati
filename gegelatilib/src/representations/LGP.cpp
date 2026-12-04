@@ -60,12 +60,12 @@ std::vector<size_t> Representations::LGP::registerElementsOf(const Data::DataTyp
     if(this->registersType.rank >= 2) {
         location = this->registersType.getValidAddress(type, location);
     }
+    const size_t firstElement = this->registersType.offsetOf(location);
+    const Data::DataType window = Data::DataType::subView(type, this->registersType);
     std::vector<size_t> elements;
-    this->registersType.forEachRun(type, this->registersType.offsetOf(location), [&elements](size_t memoryOffset, size_t, size_t length) {
-        for(size_t idx = 0; idx < length; idx++) {
-            elements.push_back(memoryOffset + idx);
-        }
-    });
+    for(size_t idx = 0; idx < window.totalElements(); idx++) {
+        elements.push_back(firstElement + window.offsetOf(idx));
+    }
     return elements;
 }
 

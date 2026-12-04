@@ -134,22 +134,18 @@ namespace Data {
             size_t count;
 
             /**
-             * \brief Extent of each axis (its size is the rank).
+             * \brief Dimensions of the array.
              */
-            Extents shape;
+            DataType type;
 
             /**
              * \brief Constructs an N-dimensional array storage model.
              *
-             * \param[in] values Buffer owning the array elements.
-             * \param[in] shape Extent of each axis; the buffer holds their product.
+             * \param[in] values Buffer owning the array elements, as many as `type.totalElements()`.
+             * \param[in] type Dimensions of the array.
              */
-            ArrayModel(std::unique_ptr<T[]> values, Extents shape)
-                : values(std::move(values)), count(1), shape(std::move(shape)) {
-                for (size_t extent : this->shape) {
-                    this->count *= extent;
-                }
-            }
+            ArrayModel(std::unique_ptr<T[]> values, const DataType& type)
+                : values(std::move(values)), count(type.totalElements()), type(type) {}
 
             /**
              * \brief Returns the mutable address of the array buffer.
@@ -166,7 +162,7 @@ namespace Data {
             std::unique_ptr<ValueConcept> clone() const override {
                 auto copy = std::make_unique<T[]>(this->count);
                 std::copy(this->values.get(), this->values.get() + this->count, copy.get());
-                return std::make_unique<ArrayModel<T>>(std::move(copy), this->shape);
+                return std::make_unique<ArrayModel<T>>(std::move(copy), this->type);
             }
 
             /**
@@ -187,7 +183,7 @@ namespace Data {
             bool equals(const ValueConcept& other) const override {
                 const auto* otherPtr = dynamic_cast<const ArrayModel<T>*>(&other);
 
-                if (otherPtr == nullptr || this->shape != otherPtr->shape) {
+                if (otherPtr == nullptr || this->type != otherPtr->type) {
                     return false;
                 }
 
@@ -198,11 +194,11 @@ namespace Data {
             /// \brief Recursively prints the axis `axis` starting at the linear `index`.
             void write(std::ostringstream& oss, size_t axis, size_t& index) const {
                 oss << "[";
-                for (size_t i = 0; i < this->shape[axis]; ++i) {
+                for (size_t i = 0; i < this->type.dimensions[axis]; i++) {
                     if (i > 0) {
                         oss << ", ";
                     }
-                    if (axis + 1 == this->shape.size()) {
+                    if (axis + 1 == this->type.rank) {
                         oss << this->values[index++];
                     } else {
                         this->write(oss, axis + 1, index);

@@ -101,12 +101,12 @@ namespace Data {
         /**
          * \brief Returns the dimensions of THIS view.
          */
-        const Extents& getDimensions() const noexcept { return this->type.dimensions; }
+        const std::array<size_t, DataType::MaxRank>& getDimensions() const noexcept { return this->type.dimensions; }
 
         /**
          * \brief Returns the strides of THIS view: the distance in memory, in elements, between two neighbours along each axis.
          */
-        const Extents& getStrides() const noexcept { return this->type.strides; }
+        const std::array<size_t, DataType::MaxRank>& getStrides() const noexcept { return this->type.strides; }
 
         /**
          * \brief Returns the element type of the viewed data.
@@ -188,24 +188,6 @@ namespace Data {
         }
 
         /**
-         * \brief Deleter of the pointers returned by \ref getData.
-         *
-         * Does nothing when the pointer borrows the view memory, and frees
-         * the buffer when it is a copy made for a strided sub-view.
-         */
-        template <typename T>
-        struct DataDeleter {
-            /// \brief Whether the pointer owns a copy to free.
-            bool owned = false;
-            /// \brief Frees the pointed array only if it is an owned copy.
-            void operator()(const T* ptr) const noexcept {
-                if (this->owned) {
-                    delete[] ptr;
-                }
-            }
-        };
-
-        /**
          * \brief Returns a pointer to the first element of an N-dimensional array of type T, or to a scalar value.
          *
          * The elements are always laid out in a contiguous block. If the view
@@ -220,28 +202,44 @@ namespace Data {
          * \throws std::runtime_error If the view is null or the type does not match.
          */
         template <typename T>
-        std::unique_ptr<const std::remove_const_t<T>[], DataDeleter<std::remove_const_t<T>>> getData() const
+        std::shared_ptr<const T[]> getData() const
         {
             this->canBeAccess(typeid(T));
-            using ValueType = std::remove_const_t<T>;
-            using Result = std::unique_ptr<const ValueType[], DataDeleter<ValueType>>;
-
-            const ValueType* source = static_cast<const ValueType*>(this->ptr);
+            const T* source = static_cast<const T*>(this->ptr);
 
             if (this->type.isContiguous()) {
-                return Result(source, DataDeleter<ValueType>{false});
+                // Point to the memory of the view without owning it: nothing is copied, and nothing will be freed.
+                return std::shared_ptr<const T[]>(std::shared_ptr<void>(), source);
             }
 
+            // Copy the elements next to each other. The copy is freed with the returned pointer.
+            using ValueType = std::remove_const_t<T>;
+            std::shared_ptr<ValueType[]> copy(new ValueType[this->type.totalElements()]);
+            this->copyTo<ValueType>(copy.get());
+            return copy;
+        }
+
+        /**
+         * \brief Copies the elements of the view next to each other, in row-major order.
+         *
+         * \tparam T The element type of the data.
+         * \param[out] destination Where to copy the elements. It must have room for all of them.
+         * \throws std::runtime_error If the view is null or the type does not match.
+         */
+        template <typename T>
+        void copyTo(void* destination) const
+        {
+            this->canBeAccess(typeid(T));
+            const T* source = static_cast<const T*>(this->ptr);
+            T* copy = static_cast<T*>(destination);
+
+            // The elements of a row follow each other in memory, so each row is copied in one go.
             const size_t total = this->type.totalElements();
-            if (total == 0) {
-                return Result(source, DataDeleter<ValueType>{false});
+            const size_t rowSize = (this->type.rank == 0) ? 1 : this->type.dimensions[this->type.rank - 1];
+            for (size_t i = 0; i < total; i += rowSize) {
+                const T* row = source + this->type.offsetOf(i);
+                std::copy(row, row + rowSize, copy + i);
             }
-
-            ValueType* contiguous = new ValueType[total];
-            this->type.forEachRun(this->type, 0, [&](size_t srcOffset, size_t dstOffset, size_t length) {
-                std::copy(source + srcOffset, source + srcOffset + length, contiguous + dstOffset);
-            });
-            return Result(contiguous, DataDeleter<ValueType>{true});
         }
 
         /**

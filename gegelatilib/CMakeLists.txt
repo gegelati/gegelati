@@ -71,6 +71,9 @@ else()
         message(STATUS "Code generation module of GEGELATI is disabled.")
 endif()
 
+# PUBLIC: the programs using the library must be compiled with the same value.
+target_compile_definitions(${LIBRARY_TARGET_NAME} PUBLIC GEGELATI_MAX_RANK=${GEGELATI_MAX_RANK})
+
 
 # Within this project, you can link to this library by just specifing the name
 # of the target, i.e. ${LIBRARY_TARGET_NAME} = LibTemplateCMake. It is useful,

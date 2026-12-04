@@ -12,10 +12,10 @@ TEST(DataTypeTest, DefaultConstructorCreatesInvalidDescriptor)
     Data::DataType descriptor;
 
     EXPECT_EQ(descriptor.rank, 0u) << "Default rank should be 0.";
-    EXPECT_EQ(descriptor.dimensions.size(), 0u) << "Default dimension 0 should be 0.";
+    EXPECT_EQ(descriptor.dimensions[0], 0u) << "Default dimension 0 should be 0.";
     EXPECT_EQ(descriptor.elementType, nullptr) << "Default element type should be null.";
     EXPECT_EQ(descriptor.elementSize, 0u) << "Default element size should be 0.";
-    EXPECT_EQ(descriptor.strides.size(), 0u) << "Default strides should be empty.";
+    EXPECT_EQ(descriptor.strides[0], 0u) << "Default strides should be empty.";
     EXPECT_EQ(descriptor.totalElements(), 1u) << "Default total elements should be 1.";
     EXPECT_EQ(descriptor.memorySpan(), 1u) << "Default memory span should be 1.";
     EXPECT_TRUE(descriptor.isContiguous()) << "A scalar is contiguous.";
@@ -27,11 +27,11 @@ TEST(DataTypeTest, ScalarFactoryCreatesScalarDescriptor)
     const Data::DataType descriptor = Data::DataType::type<double>();
 
     EXPECT_EQ(descriptor.rank, 0u) << "Scalar rank should be 0.";
-    EXPECT_EQ(descriptor.dimensions.size(), 0u) << "Default dimension 0 should be 0.";
+    EXPECT_EQ(descriptor.dimensions[0], 0u) << "Default dimension 0 should be 0.";
     ASSERT_NE(descriptor.elementType, nullptr) << "Scalar elementType should not be null.";
     EXPECT_TRUE(*descriptor.elementType == typeid(double)) << "Scalar type should be double.";
     EXPECT_EQ(descriptor.elementSize, sizeof(double)) << "Scalar size should be sizeof(double).";
-    EXPECT_EQ(descriptor.strides.size(), 0u) << "A scalar has no strides.";
+    EXPECT_EQ(descriptor.strides[0], 0u) << "A scalar has no strides.";
     EXPECT_EQ(descriptor.totalElements(), 1u) << "Scalar total elements should be 1.";
     EXPECT_TRUE(descriptor.canFitIn(descriptor, 0)) << "descriptor should always fit inside itself at index 0.";
     EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<double>(), 0)) << "Scalar should fit inside itself at offset 0.";
@@ -45,12 +45,10 @@ TEST(DataTypeTest, Array1dFactoryCreates1DDescriptor)
     const Data::DataType descriptor = Data::DataType::type<int>({4});
 
     EXPECT_EQ(descriptor.rank, 1u) << "1D rank should be 1.";
-    EXPECT_EQ(descriptor.dimensions.size(), 1u) << "Default dimension 0 should be 0.";
     EXPECT_EQ(descriptor.dimensions[0], 4u) << "1D size should be 4.";
     ASSERT_NE(descriptor.elementType, nullptr) << "1D elementType should not be null.";
     EXPECT_TRUE(*descriptor.elementType == typeid(int)) << "1D type should be int.";
     EXPECT_EQ(descriptor.elementSize, sizeof(int)) << "1D size should be sizeof(int).";
-    ASSERT_EQ(descriptor.strides.size(), 1u) << "1D should have one stride.";
     EXPECT_EQ(descriptor.strides[0], 1u) << "The elements of a 1D array follow each other.";
     EXPECT_EQ(descriptor.totalElements(), 4u) << "1D total elements should be 4.";
     EXPECT_EQ(descriptor.memorySpan(), 4u) << "1D memory span should be 4.";
@@ -72,13 +70,11 @@ TEST(DataTypeTest, Array2dFactoryCreates2DDescriptor)
     const Data::DataType descriptor = Data::DataType::type<float>({2, 3});
 
     EXPECT_EQ(descriptor.rank, 2u) << "2D rank should be 2.";
-    EXPECT_EQ(descriptor.dimensions.size(), 2u) << "Default dimension 0 should be 0.";
     EXPECT_EQ(descriptor.dimensions[0], 2u) << "2D row count should be 2.";
     EXPECT_EQ(descriptor.dimensions[1], 3u) << "2D column count should be 3.";
     ASSERT_NE(descriptor.elementType, nullptr) << "2D elementType should not be null.";
     EXPECT_TRUE(*descriptor.elementType == typeid(float)) << "2D type should be float.";
     EXPECT_EQ(descriptor.elementSize, sizeof(float)) << "2D size should be sizeof(float).";
-    ASSERT_EQ(descriptor.strides.size(), 2u) << "2D should have two strides.";
     EXPECT_EQ(descriptor.strides[0], 3u) << "Moving to the next row skips a whole row.";
     EXPECT_EQ(descriptor.strides[1], 1u) << "Moving to the next column skips one element.";
     EXPECT_EQ(descriptor.totalElements(), 6u) << "2D total elements should be 6.";
@@ -107,7 +103,6 @@ TEST(DataTypeTest, SubViewKeepsTheStridesOfTheSource)
     EXPECT_EQ(sub.dimensions[0], 2u) << "Sub-view row count should be 2.";
     EXPECT_EQ(sub.dimensions[1], 3u) << "Sub-view col count should be 3.";
     EXPECT_TRUE(*sub.elementType == typeid(double)) << "Sub-view element type should stay double.";
-    ASSERT_EQ(sub.strides.size(), 2u);
     EXPECT_EQ(sub.strides[0], 4u) << "The next row of the window is a whole row of the source further.";
     EXPECT_EQ(sub.strides[1], 1u);
     EXPECT_EQ(sub.totalElements(), 6u) << "Sub-view total elements should be rows * cols.";
@@ -120,11 +115,11 @@ TEST(DataTypeTest, SubViewKeepsTheStridesOfTheSource)
 
     // A window of lower rank follows the last axes of the source.
     const Data::DataType cube = Data::DataType::type<int>({2, 3, 4});
-    EXPECT_EQ(cube.strides, (Data::Extents{12, 4, 1}));
+    EXPECT_EQ(cube.strides, (std::array<size_t, Data::DataType::MaxRank>{12, 4, 1}));
     const Data::DataType slice = Data::DataType::subView(Data::DataType::type<int>({3, 4}), cube);
-    EXPECT_EQ(slice.strides, (Data::Extents{4, 1}));
+    EXPECT_EQ(slice.strides, (std::array<size_t, Data::DataType::MaxRank>{4, 1}));
     const Data::DataType line = Data::DataType::subView(Data::DataType::type<int>({2}), cube);
-    EXPECT_EQ(line.strides, (Data::Extents{1}));
+    EXPECT_EQ(line.strides, (std::array<size_t, Data::DataType::MaxRank>{1}));
     const Data::DataType element = Data::DataType::subView(Data::DataType::type<int>(), cube);
     EXPECT_EQ(element.rank, 0u);
 
@@ -146,69 +141,38 @@ TEST(DataTypeTest, IsContiguousAndMemorySpan)
     EXPECT_EQ(Data::DataType::type<int>({0, 3}).memorySpan(), 0u) << "An empty view has no memory.";
 }
 
-TEST(DataTypeTest, ForEachRunVisitsTheRunsOfAnyLayout)
+TEST(DataTypeTest, OffsetOfGivesThePositionsOfTheElementsOfAWindow)
 {
-    using Run = std::array<size_t, 3>; // memory offset, block offset, length
-    auto runsOf = [](const Data::DataType& layout, const Data::DataType& block, size_t base) {
-        std::vector<Run> runs;
-        layout.forEachRun(block, base, [&](size_t memory, size_t blockOffset, size_t length) { runs.push_back({memory, blockOffset, length}); });
-        return runs;
+    auto positionsOf = [](const Data::DataType& window) {
+        std::vector<size_t> positions;
+        for (size_t idx = 0; idx < window.totalElements(); idx++) {
+            positions.push_back(window.offsetOf(idx));
+        }
+        return positions;
     };
 
-    // A block of a contiguous array is one run.
+    // 2D: the second line of the window is a whole line of the matrix further.
     const Data::DataType matrix = Data::DataType::type<int>({4, 5});
-    EXPECT_EQ(runsOf(matrix, matrix, 0), (std::vector<Run>{{0, 0, 20}}));
-    EXPECT_EQ(runsOf(matrix, Data::DataType::type<int>({2, 5}), 5), (std::vector<Run>{{5, 0, 10}})) << "Full lines are one run.";
-
-    // A narrower block is one run per line.
-    EXPECT_EQ(runsOf(matrix, Data::DataType::type<int>({2, 3}), 6), (std::vector<Run>{{6, 0, 3}, {11, 3, 3}}));
-
-    // A scalar block is one element.
-    EXPECT_EQ(runsOf(matrix, Data::DataType::type<int>(), 7), (std::vector<Run>{{7, 0, 1}}));
-
-    // 3D: a block of 2 planes of 2 lines of 2 elements in a 3x3x4 array has 4 runs.
-    const Data::DataType cube = Data::DataType::type<int>({3, 3, 4});
-    EXPECT_EQ(runsOf(cube, Data::DataType::type<int>({2, 2, 2}), 0),
-              (std::vector<Run>{{0, 0, 2}, {4, 2, 2}, {12, 4, 2}, {16, 6, 2}}));
-
-    // 3D: when the last two axes are complete, each plane is one run.
-    EXPECT_EQ(runsOf(cube, Data::DataType::type<int>({2, 3, 4}), 12), (std::vector<Run>{{12, 0, 24}}));
-    EXPECT_EQ(runsOf(cube, Data::DataType::type<int>({2, 2, 4}), 0), (std::vector<Run>{{0, 0, 8}, {12, 8, 8}}));
-
-    // The layout of a window is used: lines of a window of a window.
     const Data::DataType window = Data::DataType::subView(Data::DataType::type<int>({3, 3}), matrix);
-    EXPECT_EQ(runsOf(window, Data::DataType::type<int>({2, 2}), 0), (std::vector<Run>{{0, 0, 2}, {5, 2, 2}}));
+    EXPECT_EQ(positionsOf(window), (std::vector<size_t>{0, 1, 2, 5, 6, 7, 10, 11, 12}));
 
-    // An empty block has no run, and a block cannot have more axes than the layout.
-    EXPECT_TRUE(runsOf(matrix, Data::DataType::type<int>({0, 3}), 0).empty());
-    EXPECT_THROW(runsOf(matrix, Data::DataType::type<int>({1, 1, 1}), 0), std::invalid_argument);
+    // A window of a window keeps the strides of the matrix.
+    EXPECT_EQ(positionsOf(Data::DataType::subView(Data::DataType::type<int>({2, 2}), window)), (std::vector<size_t>{0, 1, 5, 6}));
+
+    // 3D: 2 planes of 2 lines of 2 elements in a 3x3x4 array.
+    const Data::DataType cube = Data::DataType::type<int>({3, 3, 4});
+    EXPECT_EQ(positionsOf(Data::DataType::subView(Data::DataType::type<int>({2, 2, 2}), cube)),
+              (std::vector<size_t>{0, 1, 4, 5, 12, 13, 16, 17}));
+
+    // A scalar window is one element, and an empty window has none.
+    EXPECT_EQ(positionsOf(Data::DataType::subView(Data::DataType::type<int>(), matrix)), (std::vector<size_t>{0}));
+    EXPECT_TRUE(positionsOf(Data::DataType::subView(Data::DataType::type<int>({0, 3}), matrix)).empty());
 }
 
-TEST(DataTypeTest, ExtentsBehaveLikeASmallVector)
+TEST(DataTypeTest, TooManyAxesThrows)
 {
-    Data::Extents extents{2, 3};
-    EXPECT_EQ(extents.size(), 2u);
-    EXPECT_FALSE(extents.empty());
-    EXPECT_EQ(extents[1], 3u);
-    EXPECT_EQ(extents, Data::Extents(std::vector<size_t>{2, 3}));
-    EXPECT_NE(extents, (Data::Extents{2, 3, 1}));
-    EXPECT_NE(extents, (Data::Extents{2, 4}));
-    EXPECT_EQ(extents.toVector(), (std::vector<size_t>{2, 3}));
-
-    extents.resize(3);
-    EXPECT_EQ(extents, (Data::Extents{2, 3, 0})) << "New values are zero.";
-    extents.resize(1);
-    EXPECT_EQ(extents, (Data::Extents{2}));
-
-    size_t sum = 0;
-    for(size_t value: Data::Extents{1, 2, 3}) {
-        sum += value;
-    }
-    EXPECT_EQ(sum, 6u);
-
-    EXPECT_THROW(Data::Extents(std::vector<size_t>(Data::Extents::Capacity + 1, 1)), std::length_error) << "At most 8 axes.";
-    EXPECT_THROW(Data::DataType::type<int>(std::vector<size_t>(Data::DataType::MaxRank + 1, 1)), std::length_error);
     EXPECT_NO_THROW(Data::DataType::type<int>(std::vector<size_t>(Data::DataType::MaxRank, 1)));
+    EXPECT_THROW(Data::DataType::type<int>(std::vector<size_t>(Data::DataType::MaxRank + 1, 1)), std::length_error);
 }
 
 TEST(DataTypeTest, CanFitInHandlesScalar1DAnd2DCases)

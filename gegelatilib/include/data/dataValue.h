@@ -38,6 +38,18 @@ namespace Data {
         /// \param[in] type Metadata describing the stored data.
         DataValue(std::unique_ptr<detail::ValueConcept> storage, DataType type);
 
+        /// \brief Creates an array that takes ownership of a buffer. All the arrays are created here.
+        /// \param[in] buffer Elements of the array (row-major), as many as the product of the dimensions.
+        /// \param[in] shape Type with the dimensions of the array. Its element type and its strides are not used.
+        template <typename T>
+        static DataValue fromBuffer(std::unique_ptr<T[]> buffer, const DataType& shape) {
+            DataType type = DataType::type<T>();
+            type.rank = shape.rank;
+            type.dimensions = shape.dimensions;
+            type.strides = DataType::rowMajorStrides(shape.dimensions, shape.rank);
+            return DataValue(std::make_unique<detail::ArrayModel<T>>(std::move(buffer), type), type);
+        }
+
     public:
         /// \brief Deleted default constructor (DataValue must own its data).
         DataValue() = delete;
@@ -82,298 +94,141 @@ namespace Data {
         }
 
         /**
-         * \brief Creates a DataValue owning a 1D array.
+         * \brief Creates an array of any dimensions from a flat list of values.
          *
-         * @tparam T The element type of the array.
-         * \param[in] values A unique_ptr to the array data (takes ownership).
-         * \param[in] count The number of elements in the array.
-         * \return A DataValue owning the array.
-         */
-        template <typename T>
-        static DataValue array1d(std::unique_ptr<T[]> values, size_t count) {
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(std::move(values), Extents{count}),
-                DataType::type<T>({count})
-            );
-        }
-
-        /**
-         * \brief Creates a DataValue owning an N-dimensional array (row-major).
+         * For example `array(std::vector<int>{1, 2, 3, 4, 5, 6}, {2, 3})` is the matrix [[1, 2, 3], [4, 5, 6]].
          *
-         * \param[in] values Buffer owning the data (takes ownership), holding the product of the extents.
-         * \param[in] shape Extent of each axis (1 to DataType::MaxRank axes).
-         * \return A DataValue owning the array.
-         * \throws std::length_error If there are more than DataType::MaxRank axes.
-         */
-        template <typename T>
-        static DataValue array(std::unique_ptr<T[]> values, std::initializer_list<size_t> shape) {
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(std::move(values), Extents(shape)),
-                DataType::type<T>(shape)
-            );
-        }
-
-        /**
-         * \brief Creates a DataValue owning an N-dimensional array (row-major) from a flat range.
-         *
-         * \param[in] range Flat data, whose size must equal the product of the extents.
-         * \param[in] shape Extent of each axis (1 to DataType::MaxRank axes).
-         * \return A DataValue owning a copy of the data.
-         * \throws std::invalid_argument If the size does not match the shape.
+         * \param[in] values Values to copy, in row-major order (std::vector, std::array, raw array...).
+         * \param[in] dimensions Number of elements along each axis. No dimension gives a scalar.
+         * \throws std::invalid_argument If the number of values does not match the dimensions.
          * \throws std::length_error If there are more than DataType::MaxRank axes.
          */
         template <typename Range>
-        static DataValue array(const Range& range, std::initializer_list<size_t> shape) {
-            using T = typename std::iterator_traits<decltype(std::begin(range))>::value_type;
-            DataType type = DataType::type<T>(shape);
-            const size_t total = type.totalElements();
-            const auto size = static_cast<size_t>(std::distance(std::begin(range), std::end(range)));
-            if (size != total) {
-                throw std::invalid_argument(
-                    "DataValue::array failed: range size (" + std::to_string(size) +
-                    ") must equal the product of the extents (" + std::to_string(total) +
-                    "). Requested type: " + type.toString()
-                );
-            }
-            auto ptr = std::make_unique<T[]>(total);
-            std::copy(std::begin(range), std::end(range), ptr.get());
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(std::move(ptr), Extents(shape)),
-                std::move(type)
-            );
+        static DataValue array(const Range& values, std::initializer_list<size_t> dimensions) {
+            using T = typename std::iterator_traits<decltype(std::begin(values))>::value_type;
+            return DataValue::array(values, DataType::type<T>(dimensions));
         }
 
         /**
-         * \brief Creates a DataValue owning a 1D array from **any iterable range**.
+         * \brief Creates an array with the same dimensions as a type, from a flat list of values.
          *
-         * Works with:
-         * - std::vector<T>
-         * - std::list<T>
-         * - std::array<T, N>
-         * - Raw arrays (T[])
-         * - Any type with std::begin() and std::end()
+         * For example `array(values, other.getType())` has the same dimensions as `other`.
          *
-         * @tparam Range The container type (e.g., std::vector<T>, std::list<T>).
-         * \param[in] range The iterable range to copy.
-         * \return A DataValue owning a copy of the range's elements.
+         * \param[in] values Values to copy, in row-major order (std::vector, std::array, raw array...).
+         * \param[in] shape Type with the dimensions of the array. Its element type is not used.
+         * \throws std::invalid_argument If the number of values does not match the dimensions.
          */
         template <typename Range>
-        static DataValue array1d(const Range& range) {
-            // Extract the element type from the range's iterator
-            using T = typename std::iterator_traits<
-                decltype(std::begin(range))
-            >::value_type;
+        static DataValue array(const Range& values, const DataType& shape) {
+            using T = typename std::iterator_traits<decltype(std::begin(values))>::value_type;
 
-            // Compute size and allocate
-            auto begin = std::begin(range);
-            auto end = std::end(range);
-            size_t count = std::distance(begin, end);
-            auto ptr = std::make_unique<T[]>(count);
-
-            // Copy elements
-            std::copy(begin, end, ptr.get());
-
-            // Return as DataValue
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(std::move(ptr), Extents{count}),
-                DataType::type<T>({count})
-            );
-        }
-
-        /**
-         * \brief Creates a DataValue of the given shape from a flat range (row-major).
-         *
-         * \param[in] range Flat data, whose size must equal type.totalElements().
-         * \param[in] type Requested shape (rank 0 to DataType::MaxRank); only rank and dimensions are used.
-         * \return A DataValue owning a copy of the data.
-         * \throws std::invalid_argument If the size does not match the shape.
-         */
-        template <typename Range>
-        static DataValue fromRange(const Range& range, const DataType& type) {
-            using T = typename std::iterator_traits<decltype(std::begin(range))>::value_type;
-            const size_t total = type.totalElements();
-            const auto size = static_cast<size_t>(std::distance(std::begin(range), std::end(range)));
-            if (size != total) {
+            const size_t count = static_cast<size_t>(std::distance(std::begin(values), std::end(values)));
+            if (count != shape.totalElements()) {
                 throw std::invalid_argument(
-                    "DataValue::fromRange failed: range size (" + std::to_string(size) +
-                    ") must equal the product of the extents (" + std::to_string(total) + ")."
+                    "DataValue::array failed: got " + std::to_string(count) + " values, but " +
+                    std::to_string(shape.totalElements()) + " are needed for " + shape.toString()
                 );
             }
-            if (type.rank == 0) {
-                return DataValue::scalar<T>(*std::begin(range));
+
+            if (shape.rank == 0) {
+                return DataValue::scalar<T>(*std::begin(values));
             }
-            auto ptr = std::make_unique<T[]>(total);
-            std::copy(std::begin(range), std::end(range), ptr.get());
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(
-                    std::move(ptr),
-                    type.dimensions),
-                DataType::type<T>(type.dimensions)
-            );
+
+            auto buffer = std::make_unique<T[]>(count);
+            std::copy(std::begin(values), std::end(values), buffer.get());
+            return DataValue::fromBuffer(std::move(buffer), shape);
         }
 
         /**
-         * \brief Creates a DataValue owning a 2D array (row-major).
+         * \brief Creates a 1D array from a list of values.
          *
-         * @tparam T The element type of the array.
-         * \param[in] values A unique_ptr to the array data (takes ownership).
-         * \param[in] rows The number of rows.
-         * \param[in] cols The number of columns.
-         * \return A DataValue owning the 2D array.
+         * \param[in] values Values to copy (std::vector, std::array, raw array...).
          */
-        template <typename T>
-        static DataValue array2d(std::unique_ptr<T[]> values, size_t rows, size_t cols) {
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(std::move(values), Extents{rows, cols}),
-                DataType::type<T>({rows, cols})
-            );
+        template <typename Range>
+        static DataValue array1d(const Range& values) {
+            const size_t count = static_cast<size_t>(std::distance(std::begin(values), std::end(values)));
+            return DataValue::array(values, {count});
         }
 
         /**
-         * \brief Creates a DataValue owning a 2D array from a **flat 1D range** (row-major).
+         * \brief Creates a 2D array from a flat list of values.
          *
-         * @tparam Range The 1D range type (e.g., std::vector<T>, T[]).
-         * \param[in] range The flat data to interpret as 2D.
+         * \param[in] values Values to copy, one row after the other.
          * \param[in] rows Number of rows.
          * \param[in] cols Number of columns.
-         * \return A DataValue owning the 2D array.
-         * \throws std::invalid_argument If `range.size() != rows * cols`.
+         * \throws std::invalid_argument If there are not `rows * cols` values.
          */
         template <typename Range>
-        static DataValue array2d(const Range& range, size_t rows, size_t cols) {
-            using T = typename std::iterator_traits<decltype(std::begin(range))>::value_type;
-            size_t total = rows * cols;
-            if (std::distance(std::begin(range), std::end(range)) != total) {
-                throw std::invalid_argument(
-                    "DataValue::array2d failed: range size (" +
-                    std::to_string(std::distance(std::begin(range), std::end(range))) +
-                    ") must equal rows * cols (" + std::to_string(total) + "). Requested type: " +
-                    DataType::type<T>({rows, cols}).toString()
-                );
-            }
-            auto ptr = std::make_unique<T[]>(total);
-            std::copy(std::begin(range), std::end(range), ptr.get());
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(std::move(ptr), Extents{rows, cols}),
-                DataType::type<T>({rows, cols})
-            );
+        static DataValue array2d(const Range& values, size_t rows, size_t cols) {
+            return DataValue::array(values, {rows, cols});
         }
 
         /**
-         * \brief Creates a DataValue owning a 2D array from a **nested range** (e.g., vector<vector<T>>).
+         * \brief Creates a 2D array from a list of rows (e.g. std::vector<std::vector<int>>).
          *
-         * @tparam RangeOfRanges The nested range type (e.g., std::vector<std::vector<T>>).
-         * \param[in] rows_range The nested range (each inner range is a row).
-         * \return A DataValue owning the 2D array.
-         * \throws std::invalid_argument If inner ranges have inconsistent sizes or the outer range is empty.
+         * \param[in] rows Rows to copy, all of the same size.
+         * \throws std::invalid_argument If there is no row, or if the rows have different sizes.
          */
         template <typename RangeOfRanges>
-        static DataValue array2d(const RangeOfRanges& rows_range) {
-            auto outer_begin = std::begin(rows_range);
-            auto outer_end = std::end(rows_range);
+        static DataValue array2d(const RangeOfRanges& rows) {
+            using T = typename std::iterator_traits<decltype(std::begin(*std::begin(rows)))>::value_type;
 
-            if (outer_begin == outer_end) {
-                throw std::invalid_argument(
-                    "DataValue::array2d failed: outer range is empty; no DataValue was created."
-                );
+            const size_t nbRows = static_cast<size_t>(std::distance(std::begin(rows), std::end(rows)));
+            if (nbRows == 0) {
+                throw std::invalid_argument("DataValue::array2d failed: there is no row.");
             }
 
-            // Deduce element type from the first inner range
-            using InnerIter = decltype(std::begin(*outer_begin));
-            using T = typename std::iterator_traits<InnerIter>::value_type;
+            // The first row gives the number of columns.
+            const auto& firstRow = *std::begin(rows);
+            const size_t nbCols = static_cast<size_t>(std::distance(std::begin(firstRow), std::end(firstRow)));
 
-            // Get cols from the first inner range
-            size_t cols = std::distance(std::begin(*outer_begin), std::end(*outer_begin));
-            size_t rows = std::distance(outer_begin, outer_end);
-
-            // Validate all inner ranges have the same size
-            for (auto it = outer_begin; it != outer_end; ++it) {
-                size_t current_cols = std::distance(std::begin(*it), std::end(*it));
-                if (current_cols != cols) {
+            auto buffer = std::make_unique<T[]>(nbRows * nbCols);
+            T* destination = buffer.get();
+            for (const auto& row : rows) {
+                const size_t rowSize = static_cast<size_t>(std::distance(std::begin(row), std::end(row)));
+                if (rowSize != nbCols) {
                     throw std::invalid_argument(
-                        "DataValue::array2d failed: all inner ranges must have the same size. "
-                        "Expected " + std::to_string(cols) + ", got " + std::to_string(current_cols) + "."
+                        "DataValue::array2d failed: all the rows must have the same size. "
+                        "Expected " + std::to_string(nbCols) + ", got " + std::to_string(rowSize) + "."
                     );
                 }
+                std::copy(std::begin(row), std::end(row), destination);
+                destination += nbCols;
             }
-
-            // Allocate and copy row-by-row
-            size_t total = rows * cols;
-            auto ptr = std::make_unique<T[]>(total);
-            size_t row_idx = 0;
-            for (auto it = outer_begin; it != outer_end; ++it, ++row_idx) {
-                std::copy(std::begin(*it), std::end(*it), ptr.get() + row_idx * cols);
-            }
-
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(std::move(ptr), Extents{rows, cols}),
-                DataType::type<T>({rows, cols})
-            );
+            return DataValue::fromBuffer(std::move(buffer), DataType::type<T>({nbRows, nbCols}));
         }
 
-        template <typename T>
         /**
-         * \brief Creates a zero-initialized value with the requested shape and element type.
-         * \tparam T Element type used for storage.
-         * \param[in] dims Dimensions of the required value.
-         * \return A zero-initialized owning value.
+         * \brief Creates a value filled with zeros.
+         *
+         * For example `zeros<double>()` is a scalar and `zeros<double>({2, 3})` is a matrix.
+         *
+         * \tparam T Type of the elements.
+         * \param[in] dimensions Number of elements along each axis. No dimension gives a scalar.
+         * \throws std::length_error If there are more than DataType::MaxRank axes.
          */
-        static DataValue zeros(const Extents& dims)
-        {
-            static_assert(std::is_arithmetic_v<T>,
-                "DataValue::zeros requires an arithmetic element type.");
+        template <typename T>
+        static DataValue zeros(std::initializer_list<size_t> dimensions = {}) {
+            return DataValue::zeros<T>(DataType::type<T>(dimensions));
+        }
 
-            if (dims.empty()) {
+        /**
+         * \brief Creates a value filled with zeros, with the same dimensions as a type.
+         *
+         * \tparam T Type of the elements.
+         * \param[in] shape Type with the dimensions of the value. Its element type is not used.
+         */
+        template <typename T>
+        static DataValue zeros(const DataType& shape) {
+            static_assert(std::is_arithmetic_v<T>, "DataValue::zeros requires an arithmetic element type.");
+
+            if (shape.rank == 0) {
                 return DataValue::scalar<T>(T{});
             }
 
-            DataType type = DataType::type<T>(dims);
-            auto buffer = std::make_unique<T[]>(type.totalElements());
-
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(
-                    std::move(buffer),
-                    dims),
-                std::move(type)
-            );
+            // make_unique fills the buffer with zeros.
+            return DataValue::fromBuffer(std::make_unique<T[]>(shape.totalElements()), shape);
         }
-        
-        template <typename T>
-        /**
-         * \brief Creates a zero-initialized scalar value.
-         * \tparam T Element type used for storage.
-         * \return A zero-initialized owning value.
-         */
-        static DataValue zeros()
-        {
-            static_assert(std::is_arithmetic_v<T>,
-                "DataValue::zeros requires an arithmetic element type.");
-            return DataValue::scalar<T>(T{});
-        }
-
-        template <typename T>
-        /**
-         * \brief Creates a zero-initialized value with the requested type.
-         * \tparam T Element type used for storage.
-         * \param[in] type Dimensions of the required value.
-         * \return A zero-initialized owning value.
-         */
-        static DataValue zeros(const DataType& type) {
-            return zeros<T>(type.dimensions);
-        }
-
-        template <typename T>
-        /**
-         * \brief Creates a zero-initialized value with the requested type.
-         * \tparam T Element type used for storage.
-         * \param[in] dims Dimensions of the required value.
-         * \return A zero-initialized owning value.
-         * \throws std::length_error If there are more than DataType::MaxRank axes.
-         */
-        static DataValue zeros(std::initializer_list<size_t> dims) {
-            return zeros<T>(Extents(dims));
-        }
-
 
         /**
          * \brief Creates a **deep copy** of a sub-region of this DataValue.
@@ -389,7 +244,7 @@ namespace Data {
          * \throws std::bad_alloc If memory allocation fails.
          */
         template <typename T>
-        DataValue getSubValue(DataType requested, size_t address) const {
+        DataValue getSubValue(const DataType& requested, size_t address) const {
             if (*this->getType().elementType != typeid(T)) {
                 throw std::runtime_error(
                     "DataValue::getSubValue failed: requested element type does not match the value.\n"
@@ -405,23 +260,17 @@ namespace Data {
                 );
             }
 
-            const T* src = static_cast<const T*>(this->storage->data());
-            const size_t base = this->getType().offsetOf(address);
+            // First element of the window.
+            const T* src = static_cast<const T*>(this->storage->data()) + this->getType().offsetOf(address);
 
             if (requested.rank == 0) {
-                return DataValue::scalar<T>(src[base]);
+                return DataValue::scalar<T>(*src);
             }
 
+            const DataView window(src, DataType::subView(requested, this->getType()));
             auto buffer = std::make_unique<T[]>(requested.totalElements());
-            this->getType().forEachRun(requested, base, [&](size_t srcOffset, size_t dstOffset, size_t length) {
-                std::copy(src + srcOffset, src + srcOffset + length, buffer.get() + dstOffset);
-            });
-            return DataValue(
-                std::make_unique<detail::ArrayModel<T>>(
-                    std::move(buffer),
-                    requested.dimensions),
-                DataType::type<T>(requested.dimensions)
-            );
+            window.copyTo<T>(buffer.get());
+            return DataValue::fromBuffer(std::move(buffer), requested);
         }
 
         /**
@@ -504,11 +353,11 @@ namespace Data {
             size_t count = source.getType().totalElements();
             auto data = source.getData<S>();
             std::vector<D> values(count);
-            for (size_t idx = 0; idx < count; ++idx) {
+            for (size_t idx = 0; idx < count; idx++) {
                 values[idx] = static_cast<D>(data[idx]);
             }
 
-            return DataValue::fromRange(values, source.getType());
+            return DataValue::array(values, source.getType());
         }
 
         

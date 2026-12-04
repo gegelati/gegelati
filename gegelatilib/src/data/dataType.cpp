@@ -1,13 +1,14 @@
 #include "data/dataType.h"
 
-Data::Extents Data::DataType::rowMajorStrides(const Extents& dims)
+std::array<size_t, Data::DataType::MaxRank> Data::DataType::rowMajorStrides(const std::array<size_t, MaxRank>& dimensions, size_t rank)
 {
     // The last axis moves by one element, and each previous axis by the size of everything after it.
-    Extents strides = dims;
+    std::array<size_t, MaxRank> strides{};
     size_t stride = 1;
-    for (size_t axis = dims.size(); axis-- > 0;) {
+    for (size_t i = 0; i < rank; i++) {
+        const size_t axis = rank - 1 - i; // From the last axis to the first.
         strides[axis] = stride;
-        stride *= dims[axis];
+        stride *= dimensions[axis];
     }
     return strides;
 }
@@ -25,9 +26,8 @@ Data::DataType Data::DataType::subView(const DataType& requested, const DataType
     window.elementSize = requested.elementSize;
 
     // The window axes are the last axes of the source, so they move in memory like the last axes of the source.
-    window.strides.resize(requested.rank);
     const size_t firstAxis = source.rank - requested.rank;
-    for (size_t axis = 0; axis < requested.rank; ++axis) {
+    for (size_t axis = 0; axis < requested.rank; axis++) {
         window.strides[axis] = source.strides[firstAxis + axis];
     }
     return window;
@@ -37,7 +37,7 @@ size_t Data::DataType::totalElements() const noexcept
 {
     // A scalar (rank 0) is one element.
     size_t total = 1;
-    for (size_t axis = 0; axis < this->rank; ++axis) {
+    for (size_t axis = 0; axis < this->rank; axis++) {
         total *= this->dimensions[axis];
     }
     return total;
@@ -50,7 +50,7 @@ size_t Data::DataType::memorySpan() const noexcept
     }
     // The last element is at the coordinates (dimensions - 1) on every axis.
     size_t lastOffset = 0;
-    for (size_t axis = 0; axis < this->rank; ++axis) {
+    for (size_t axis = 0; axis < this->rank; axis++) {
         lastOffset += (this->dimensions[axis] - 1) * this->strides[axis];
     }
     return lastOffset + 1;
@@ -61,7 +61,8 @@ bool Data::DataType::isContiguous() const noexcept
     // Going from the last axis to the first, each axis must move by the size of all the axes after it.
     // An axis of size 1 never moves, so its stride does not matter.
     size_t expectedStride = 1;
-    for (size_t axis = this->rank; axis-- > 0;) {
+    for (size_t i = 0; i < this->rank; i++) {
+        const size_t axis = this->rank - 1 - i; // From the last axis to the first.
         if (this->dimensions[axis] != 1 && this->strides[axis] != expectedStride) {
             return false;
         }
@@ -75,7 +76,8 @@ size_t Data::DataType::offsetOf(size_t address) const noexcept
     // Split the address into one coordinate per axis, starting with the last axis,
     // and add the distance in memory of each coordinate.
     size_t offset = 0;
-    for (size_t axis = this->rank; axis-- > 0;) {
+    for (size_t i = 0; i < this->rank; i++) {
+        const size_t axis = this->rank - 1 - i; // From the last axis to the first.
         offset += (address % this->dimensions[axis]) * this->strides[axis];
         address /= this->dimensions[axis];
     }
@@ -116,7 +118,8 @@ bool Data::DataType::canFitIn(const DataType& requested, size_t address) const n
     // and check that the window stays inside the view along each of them.
     size_t remaining = address;
 
-    for (size_t axis = this->rank; axis-- > 0;) {
+    for (size_t i = 0; i < this->rank; i++) {
+        const size_t axis = this->rank - 1 - i; // From the last axis to the first.
         size_t dimension = this->dimensions[axis];
 
         // Avoid division or modulo by zero for an empty dimension.
@@ -156,7 +159,7 @@ size_t Data::DataType::getAddressSpace(const DataType& requested) const noexcept
     // Along an axis of size D with a window of size E, the window can start at D - E + 1 positions.
     // The positions of the axes combine by multiplication.
     size_t space = 1;
-    for (size_t axis = 0; axis < this->rank; ++axis) {
+    for (size_t axis = 0; axis < this->rank; axis++) {
         size_t extent = this->requestedExtent(requested, this->rank, axis);
         space *= this->dimensions[axis] - extent + 1;
     }
@@ -176,7 +179,8 @@ size_t Data::DataType::getValidAddress(const Data::DataType& requested, const si
     size_t result = 0;
     size_t stride = 1; // Size of everything after the axis in the full shape.
 
-    for (size_t axis = this->rank; axis-- > 0;) {
+    for (size_t i = 0; i < this->rank; i++) {
+        const size_t axis = this->rank - 1 - i; // From the last axis to the first.
         size_t extent = this->requestedExtent(requested, this->rank, axis);
 
         // An oversized window cannot be mapped to a valid position.
@@ -214,15 +218,15 @@ bool Data::DataType::equalsWithLayout(const DataType& other) const noexcept
     return *this == other && this->strides == other.strides;
 }
 
-// Print a list like [2, 3].
-void Data::DataType::printList(std::ostream& oss, const Data::Extents& list)
+// Print the dimensions or the strides like [2, 3].
+void Data::DataType::printList(std::ostream& oss, const std::array<size_t, MaxRank>& list) const
 {
     oss << "[";
-    for (size_t idx = 0; idx < list.size(); ++idx) {
-        if (idx > 0) {
+    for (size_t axis = 0; axis < this->rank; axis++) {
+        if (axis > 0) {
             oss << ", ";
         }
-        oss << list[idx];
+        oss << list[axis];
     }
     oss << "]";
 }

@@ -105,7 +105,7 @@ namespace Dimensions
                     values[idx] = static_cast<T>(std::tanh(data[idx]));
                 }
 
-                return Data::DataValue::fromRange(values, value.getType());
+                return Data::DataValue::array(values, value.getType());
             }
 
              /**
@@ -163,7 +163,7 @@ namespace Dimensions
                     }
                 }
 
-                return Data::DataValue::fromRange(values, value.getType());
+                return Data::DataValue::array(values, value.getType());
             }
 
             /**
@@ -291,15 +291,13 @@ namespace Dimensions
                     reduced[axis] = true;
                 }
 
-                auto dimensions = inputType.dimensions;
-                size_t outputRank = 0;
-
+                // Keep the dimensions of the axes that are not reduced.
+                std::vector<size_t> dimensions;
                 for (size_t axis = 0; axis < rank; ++axis) {
                     if (!reduced[axis]) {
-                        dimensions[outputRank++] = dimensions[axis];
+                        dimensions.push_back(inputType.dimensions[axis]);
                     }
                 }
-                dimensions.resize(outputRank);
                 return Data::DataType::type<T>(dimensions);
             }
 
@@ -422,7 +420,7 @@ namespace Dimensions
                     result[outputIndex] += data[flat];
                 }
 
-                return Data::DataValue::fromRange(result, resultType);
+                return Data::DataValue::array(result, resultType);
             }
         };
     };
