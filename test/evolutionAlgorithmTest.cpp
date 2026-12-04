@@ -535,3 +535,26 @@ TEST_F(EvolutionAlgorithmTest, originTPGSettingsAreChecked) {
     noMembers.memberRepresentation = nullptr;
     EXPECT_THROW(noMembers.buildModule(), std::runtime_error) << "The members are required";
 }
+
+TEST_F(EvolutionAlgorithmTest, originTPGGeneratorAndMutation) {
+    auto lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
+    auto tpgRep = std::make_shared<Representations::TPG>(le->getInputDimensions(), 3, 2, 10);
+    auto problem = std::make_shared<Evaluation::ReinforcementProblem>(le, 3);
+
+    // The mutation of the vertices can be changed.
+    Evolution::OriginTPGEvolutionConfig tpg = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
+    tpg.logOutput = nullptr;
+    tpg.mutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5);
+    auto evolutionModule = tpg.buildModule();
+    Evolution::EvolutionData& state = evolutionModule->evolve(3, 4);
+    EXPECT_EQ(state.get<Mutation::Mutator>("PointMutator"), tpg.mutation);
+
+    // The generator is ignored with a warning, which is not written when the same settings are built twice.
+    testing::internal::CaptureStderr();
+    tpg.buildModule();
+    EXPECT_EQ(testing::internal::GetCapturedStderr(), "");
+    tpg.generator = std::make_shared<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint());
+    testing::internal::CaptureStderr();
+    tpg.buildModule();
+    EXPECT_NE(testing::internal::GetCapturedStderr().find("the generator is ignored"), std::string::npos);
+}

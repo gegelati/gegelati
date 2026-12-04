@@ -49,10 +49,12 @@ namespace Evolution {
      *
      * Vertices are TPG individuals (BasicEvolutionConfig::representation must be a Representations::TPG) bidding through members
      * of another representation (e.g. LGP). The flow is the one of BasicEvolutionConfig, with the following changes:
-     *  - Vertices are mutated by a NodeTransferMutation transferring nodes of the current population, and the generator of the
-     *    genotypes depends on the evolution: tangled connections towards any current vertex are proposed, and members are mutated
-     *    with the member mutation. The range of the number of nodes is the one of the TPG representation, and new vertices start
-     *    with the minimum. BasicEvolutionConfig::mutation is replaced by the nodeTransfer.
+     *  - Vertices are mutated by BasicEvolutionConfig::mutation, NodeTransferMutation(0.1, 0.7, 0.7) if null. A NodeTransferMutation
+     *    transfers nodes of the current population, any other mutator is used as in BasicEvolutionConfig.
+     *  - UpdateGenerator updates the generator of the genotypes during the evolution: tangled connections towards any current vertex
+     *    are proposed, and members are mutated with the member mutation. The range of the number of nodes is the one of the TPG
+     *    representation, and new vertices start with the minimum. BasicEvolutionConfig::generator is therefore ignored, with a
+     *    warning: to use another generator, replace the UpdateGenerator steps of the module after the build.
      *  - CacheMemberOutputs (after Mutation), only for prediction problems, executes each member once per sample.
      *  - CacheVertexOutputs (after CacheMemberOutputs), only for prediction problems, executes once per sample each vertex shared
      *    by several individuals, layer by layer from the lowest vertices.
@@ -80,10 +82,7 @@ namespace Evolution {
         /// Probability that the destination of a new or mutated node is a team rather than an action (see UpdateGeneratorStep).
         double teamDestinationProbability = 0.005;
 
-        /// Mutator of the vertices, NodeTransferMutation(0.1, 0.7, 0.7) if null.
-        std::shared_ptr<Mutation::NodeTransferMutation> nodeTransfer = nullptr;
-
-        /// Mutator of the members, PointMutator(0.2, 0.5, 0.5) if null.
+        /// Mutator of the members, PointMutator(0.2, 0.5, 0.5) named "MemberMutator" if null.
         std::shared_ptr<Mutation::Mutator> memberMutation = nullptr;
 
         /**
@@ -156,10 +155,11 @@ namespace Evolution {
         virtual std::shared_ptr<LogModule> buildLogModule() const override;
 
       protected:
+        /// Generator made by the last build, to tell it apart from a generator set by the user, which is ignored with a warning.
+        std::shared_ptr<GraphBased::GenotypeGenerator> defaultGenerator = nullptr;
+
         /**
          * \brief Inherited from BasicEvolutionConfig, also checks the settings of the TPG evolution and replaces its null components by the defaults.
-         *
-         * The mutation of the evolution is the nodeTransfer, which creates and mutates the vertices.
          *
          * \throw std::runtime_error if the settings are missing or not compatible.
          */

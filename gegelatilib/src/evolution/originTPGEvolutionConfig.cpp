@@ -1,6 +1,7 @@
 #include "evolution/originTPGEvolutionConfig.h"
 #include "util/individualUtils.h"
 
+#include <iostream>
 #include <stdexcept>
 #include <map>
 #include <queue>
@@ -18,14 +19,12 @@
 
 void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
 {
-    if(this->nodeTransfer == nullptr) {
-        this->nodeTransfer = std::make_shared<Mutation::NodeTransferMutation>(0.1, 0.7, 0.7);
+    if(this->mutation == nullptr) {
+        this->mutation = std::make_shared<Mutation::NodeTransferMutation>(0.1, 0.7, 0.7);
     }
     if(this->memberMutation == nullptr) {
-        this->memberMutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5);
+        this->memberMutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5, "MemberMutator");
     }
-    // The vertices are created and mutated by the node transfer.
-    this->mutation = this->nodeTransfer;
 
     const std::shared_ptr<const Representations::TPG> tpg = std::dynamic_pointer_cast<const Representations::TPG>(this->representation);
     if(tpg == nullptr) {
@@ -35,15 +34,19 @@ void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
         throw std::runtime_error("Evolution::OriginTPGEvolutionConfig: the representation of the members must be set");
     }
 
+    if(this->generator != nullptr && this->generator != this->defaultGenerator) {
+        std::cerr << "Warning: Evolution::OriginTPGEvolutionConfig: the generator is ignored, replace the UpdateGenerator steps of the module after the build to change it." << std::endl;
+    }
+
     // The generator of the teams, set before the basic components so that no generator is made from the constraint of the TPG: each node
     // has a new member, created with the member mutator, and an action (as UpdateGeneratorStep, which replaces it before the population is created).
-    if(this->generator == nullptr) {
-        GraphBased::NodeGenerator bidNodes;
-        bidNodes.addGenerator(Dimensions::IndividualValueGenerator(this->memberRepresentation, *this->memberMutation));
-        bidNodes.addGenerator(Dimensions::NumericUniformGenerator<size_t>(0, tpg->getNbActions() - 1));
-        const std::pair<size_t, size_t> range = tpg->getGenotypeConstraint().getRangeAt(0);
-        this->generator = std::make_shared<GraphBased::GenotypeGenerator>(bidNodes, range, std::make_pair(range.first, range.first));
-    }
+    GraphBased::NodeGenerator bidNodes;
+    bidNodes.addGenerator(Dimensions::IndividualValueGenerator(this->memberRepresentation, *this->memberMutation));
+    bidNodes.addGenerator(Dimensions::NumericUniformGenerator<size_t>(0, tpg->getNbActions() - 1));
+    const std::pair<size_t, size_t> range = tpg->getGenotypeConstraint().getRangeAt(0);
+    this->defaultGenerator = std::make_shared<GraphBased::GenotypeGenerator>(bidNodes, range, std::make_pair(range.first, range.first));
+    this->generator = this->defaultGenerator;
+
     BasicEvolutionConfig::updateEmptyComponents();
     if(!Dimensions::DimensionFlow::acceptsRequirements(this->representation->getDimensionFlow().getInputDimensions(),
                                                        this->memberRepresentation->getDimensionFlow().getInputDimensions())) {
@@ -121,13 +124,16 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
 
     // Step 3: change the generation.
 
-    // Mutation of the offspring, with a generator whose destinations can be the current vertices, and nodes transferred from the population.
+    // Mutation of the offspring, with a generator whose destinations can be the current vertices.
     evolutionModule->insertBefore(this->names.mutationStep, std::make_shared<UpdateGeneratorStep>(
         this->names.generator, this->representation->getName(), this->memberRepresentation->getName(),
         this->memberMutation->getName(), archiveName, this->names.population, this->teamDestinationProbability, this->tpgNames.updateGeneratorStep));
-    evolutionModule->replace(this->names.mutationStep, std::make_shared<MutateVerticesStep>(
-        this->names.offspring, this->names.population, this->names.generator,
-        this->nodeTransfer->getName(), this->nbThreads, this->names.mutationStep));
+    // A node transfer needs the population, from which the nodes are transferred.
+    if(std::dynamic_pointer_cast<Mutation::NodeTransferMutation>(this->mutation) != nullptr) {
+        evolutionModule->replace(this->names.mutationStep, std::make_shared<MutateVerticesStep>(
+            this->names.offspring, this->names.population, this->names.generator,
+            this->mutation->getName(), this->nbThreads, this->names.mutationStep));
+    }
 
     // Outputs of the members, then of the shared vertices, are cached before the evaluation (prediction problems only).
     if(std::dynamic_pointer_cast<Evaluation::PredictionProblem>(this->problem) != nullptr) {
