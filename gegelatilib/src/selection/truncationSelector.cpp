@@ -10,7 +10,7 @@ std::vector<uint64_t> Selection::TruncationSelector::select(
 
     // Standard (mu+lambda) replacement
     std::vector<uint64_t> selected;
-    for (size_t idx = 0; idx < individualFitnesses.size() && idx < nbSelected; ++idx) {
+    for (size_t idx = 0; idx < individualFitnesses.size() && idx < nbSelected; idx++) {
         selected.push_back(individualFitnesses[idx].first);
     }
     return selected;

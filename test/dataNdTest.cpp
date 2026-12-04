@@ -37,8 +37,8 @@ TEST(DataNdTest, AddressSpaceAndFit)
     EXPECT_EQ(1u * 2u * 3u, type.getAddressSpace(Data::DataType::type<int>({2, 2, 2})));
     EXPECT_EQ(0u, type.getAddressSpace(Data::DataType::type<int>({3, 1, 1})));
     EXPECT_EQ(0u, type.getAddressSpace(Data::DataType::type<double>({1, 1, 1})));
-    EXPECT_FALSE(type.canFitIn(Data::DataType::type<int>({2}), 3));
-    EXPECT_TRUE(type.canFitIn(Data::DataType::type<int>({2}), 2));
+    EXPECT_FALSE(type.canContain(Data::DataType::type<int>({2}), 3));
+    EXPECT_TRUE(type.canContain(Data::DataType::type<int>({2}), 2));
 }
 
 TEST(DataNdTest, ValidAddressStaysInBounds)
@@ -46,8 +46,8 @@ TEST(DataNdTest, ValidAddressStaysInBounds)
     Data::DataType type = Data::DataType::type<int>({2, 3, 4});
     Data::DataType request = Data::DataType::type<int>({1, 2, 2});
     const size_t space = type.getAddressSpace(request);
-    for (size_t address = 0; address < space; ++address) {
-        EXPECT_TRUE(type.canFitIn(request, type.getValidAddress(request, address)))
+    for (size_t address = 0; address < space; address++) {
+        EXPECT_TRUE(type.canContain(request, type.getValidAddress(request, address)))
             << "address " << address;
     }
 }

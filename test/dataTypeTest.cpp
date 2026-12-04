@@ -19,7 +19,7 @@ TEST(DataTypeTest, DefaultConstructorCreatesInvalidDescriptor)
     EXPECT_EQ(descriptor.totalElements(), 1u) << "Default total elements should be 1.";
     EXPECT_EQ(descriptor.memorySpan(), 1u) << "Default memory span should be 1.";
     EXPECT_TRUE(descriptor.isContiguous()) << "A scalar is contiguous.";
-    EXPECT_TRUE(descriptor.canFitIn(descriptor, 0)) << "Default descriptor should fit inside itself at index 0.";
+    EXPECT_TRUE(descriptor.canContain(descriptor, 0)) << "Default descriptor should fit inside itself at index 0.";
 }
 
 TEST(DataTypeTest, ScalarFactoryCreatesScalarDescriptor)
@@ -33,11 +33,11 @@ TEST(DataTypeTest, ScalarFactoryCreatesScalarDescriptor)
     EXPECT_EQ(descriptor.elementSize, sizeof(double)) << "Scalar size should be sizeof(double).";
     EXPECT_EQ(descriptor.strides[0], 0u) << "A scalar has no strides.";
     EXPECT_EQ(descriptor.totalElements(), 1u) << "Scalar total elements should be 1.";
-    EXPECT_TRUE(descriptor.canFitIn(descriptor, 0)) << "descriptor should always fit inside itself at index 0.";
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<double>(), 0)) << "Scalar should fit inside itself at offset 0.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>(), 1)) << "Scalar should not start at offset 1 inside a scalar.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>({1}), 0)) << "Scalar should not fit an array of the same type.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>({1, 1}), 0)) << "Scalar should not fit an array of the same type.";
+    EXPECT_TRUE(descriptor.canContain(descriptor, 0)) << "descriptor should always fit inside itself at index 0.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<double>(), 0)) << "Scalar should fit inside itself at offset 0.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>(), 1)) << "Scalar should not start at offset 1 inside a scalar.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>({1}), 0)) << "Scalar should not fit an array of the same type.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>({1, 1}), 0)) << "Scalar should not fit an array of the same type.";
 }
 
 TEST(DataTypeTest, Array1dFactoryCreates1DDescriptor)
@@ -53,16 +53,16 @@ TEST(DataTypeTest, Array1dFactoryCreates1DDescriptor)
     EXPECT_EQ(descriptor.totalElements(), 4u) << "1D total elements should be 4.";
     EXPECT_EQ(descriptor.memorySpan(), 4u) << "1D memory span should be 4.";
 
-    EXPECT_TRUE(descriptor.canFitIn(descriptor, 0)) << "descriptor should always fit inside itself at index 0.";
+    EXPECT_TRUE(descriptor.canContain(descriptor, 0)) << "descriptor should always fit inside itself at index 0.";
 
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<int>({4}), 0)) << "An identical 1D descriptor should fit inside itself.";
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<int>({2}), 1)) << "A valid 1D window should fit at the end of the descriptor.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<int>({2}), 3)) << "A 1D window exceeding the end should fail.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<int>({4}), 0)) << "An identical 1D descriptor should fit inside itself.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<int>({2}), 1)) << "A valid 1D window should fit at the end of the descriptor.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<int>({2}), 3)) << "A 1D window exceeding the end should fail.";
 
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<double>(), 2)) << "Scalar should fit inside itself at offset 2.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>(), 5)) << "Scalar should not fit inside itself at offset 5.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<double>(), 2)) << "Scalar should fit inside itself at offset 2.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>(), 5)) << "Scalar should not fit inside itself at offset 5.";
 
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>({1, 1}), 0)) << "Scalar should not fit an array of the same type.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>({1, 1}), 0)) << "Scalar should not fit an array of the same type.";
 }
 
 TEST(DataTypeTest, Array2dFactoryCreates2DDescriptor)
@@ -79,17 +79,17 @@ TEST(DataTypeTest, Array2dFactoryCreates2DDescriptor)
     EXPECT_EQ(descriptor.strides[1], 1u) << "Moving to the next column skips one element.";
     EXPECT_EQ(descriptor.totalElements(), 6u) << "2D total elements should be 6.";
     EXPECT_TRUE(descriptor.isContiguous()) << "A 2D array stored alone is contiguous.";
-    EXPECT_TRUE(descriptor.canFitIn(descriptor, 0)) << "descriptor should always fit inside itself at index 0.";
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<float>({2, 3}), 0)) << "An identical 2D descriptor should fit inside itself.";
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<float>({1, 3}), 3)) << "A valid 2D window should fit when it starts on a row boundary.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<float>({2, 2}), 2)) << "A 2D window that overflows the right edge should fail.";
+    EXPECT_TRUE(descriptor.canContain(descriptor, 0)) << "descriptor should always fit inside itself at index 0.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<float>({2, 3}), 0)) << "An identical 2D descriptor should fit inside itself.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<float>({1, 3}), 3)) << "A valid 2D window should fit when it starts on a row boundary.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<float>({2, 2}), 2)) << "A 2D window that overflows the right edge should fail.";
 
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<double>(), 5)) << "Scalar should fit inside  at offset 5.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>(), 8)) << "Scalar should not fit inside  at offset 8.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<double>(), 5)) << "Scalar should fit inside  at offset 5.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>(), 8)) << "Scalar should not fit inside  at offset 8.";
 
-    EXPECT_TRUE(descriptor.canFitIn(Data::DataType::type<double>({2}), 4)) << "array should fit inside  at offset 4.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>({2}), 7)) << "array should not fit inside at offset 7.";
-    EXPECT_FALSE(descriptor.canFitIn(Data::DataType::type<double>({4}), 2)) << "array should not fit inside  at offset 2.";
+    EXPECT_TRUE(descriptor.canContain(Data::DataType::type<double>({2}), 4)) << "array should fit inside  at offset 4.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>({2}), 7)) << "array should not fit inside at offset 7.";
+    EXPECT_FALSE(descriptor.canContain(Data::DataType::type<double>({4}), 2)) << "array should not fit inside  at offset 2.";
 }
 TEST(DataTypeTest, SubViewKeepsTheStridesOfTheSource)
 {
@@ -183,21 +183,21 @@ TEST(DataTypeTest, CanFitInHandlesScalar1DAnd2DCases)
     Data::DataType wrong;
     wrong.rank = 3;
 
-    EXPECT_TRUE(scalar.canFitIn(Data::DataType::type<int>(), 0)) << "Scalar into scalar should fit.";
-    EXPECT_FALSE(scalar.canFitIn(Data::DataType::type<int>({1}), 0)) << "Scalar should not accept a 1D shape.";
-    EXPECT_FALSE(scalar.canFitIn(Data::DataType::type<int>({1, 1}), 0)) << "Scalar should not accept a 2D shape.";
+    EXPECT_TRUE(scalar.canContain(Data::DataType::type<int>(), 0)) << "Scalar into scalar should fit.";
+    EXPECT_FALSE(scalar.canContain(Data::DataType::type<int>({1}), 0)) << "Scalar should not accept a 1D shape.";
+    EXPECT_FALSE(scalar.canContain(Data::DataType::type<int>({1, 1}), 0)) << "Scalar should not accept a 2D shape.";
 
-    EXPECT_TRUE(oneD.canFitIn(Data::DataType::type<int>(), 0)) << "A 1D view can contain a scalar at its first element.";
-    EXPECT_TRUE(oneD.canFitIn(Data::DataType::type<int>({2}), 1)) << "A valid 1D sub-view should fit.";
-    EXPECT_FALSE(oneD.canFitIn(Data::DataType::type<int>({3}), 3)) << "Out-of-range 1D sub-view should fail.";
-    EXPECT_FALSE(oneD.canFitIn(Data::DataType::type<int>({1, 2}), 1)) << "1D descriptor should reject a 2D requested shape.";
+    EXPECT_TRUE(oneD.canContain(Data::DataType::type<int>(), 0)) << "A 1D view can contain a scalar at its first element.";
+    EXPECT_TRUE(oneD.canContain(Data::DataType::type<int>({2}), 1)) << "A valid 1D sub-view should fit.";
+    EXPECT_FALSE(oneD.canContain(Data::DataType::type<int>({3}), 3)) << "Out-of-range 1D sub-view should fail.";
+    EXPECT_FALSE(oneD.canContain(Data::DataType::type<int>({1, 2}), 1)) << "1D descriptor should reject a 2D requested shape.";
 
-    EXPECT_TRUE(twoD.canFitIn(Data::DataType::type<int>(), 0)) << "A 2D view can contain a scalar at the origin.";
-    EXPECT_TRUE(twoD.canFitIn(Data::DataType::type<int>({2}), 1)) << "A valid 1D window in a 2D descriptor should fit.";
-    EXPECT_TRUE(twoD.canFitIn(Data::DataType::type<int>({1, 2}), 1)) << "A valid 2D window should fit.";
-    EXPECT_FALSE(twoD.canFitIn(Data::DataType::type<int>({2, 3}), 2)) << "An out-of-bounds 2D window should fail.";
+    EXPECT_TRUE(twoD.canContain(Data::DataType::type<int>(), 0)) << "A 2D view can contain a scalar at the origin.";
+    EXPECT_TRUE(twoD.canContain(Data::DataType::type<int>({2}), 1)) << "A valid 1D window in a 2D descriptor should fit.";
+    EXPECT_TRUE(twoD.canContain(Data::DataType::type<int>({1, 2}), 1)) << "A valid 2D window should fit.";
+    EXPECT_FALSE(twoD.canContain(Data::DataType::type<int>({2, 3}), 2)) << "An out-of-bounds 2D window should fail.";
 
-    EXPECT_FALSE(twoD.canFitIn(wrong)) << "Should be false with a rank 3 type";
+    EXPECT_FALSE(twoD.canContain(wrong)) << "Should be false with a rank 3 type";
 }
 
 TEST(DataTypeTest, CanFitInUsesLinearOffsetRelativeToCurrentDescriptor)
@@ -205,10 +205,10 @@ TEST(DataTypeTest, CanFitInUsesLinearOffsetRelativeToCurrentDescriptor)
     const Data::DataType source = Data::DataType::type<int>({3, 4});
     const Data::DataType window = Data::DataType::subView(Data::DataType::type<int>({2, 2}), source);
 
-    EXPECT_TRUE(window.canFitIn(Data::DataType::type<int>({2, 2}), 0)) << "The exact same 2x2 window should fit inside itself.";
-    EXPECT_FALSE(window.canFitIn(Data::DataType::type<int>({2, 2}), 1)) << "A shifted 2x2 window should not fit if it leaves its own descriptor.";
-    EXPECT_TRUE(source.canFitIn(Data::DataType::type<int>({2, 2}), 5)) << "A source descriptor can fit a valid 2D window at offset 5.";
-    EXPECT_FALSE(source.canFitIn(Data::DataType::type<int>({2, 2}), 10)) << "An offset past the valid bounds should fail.";
+    EXPECT_TRUE(window.canContain(Data::DataType::type<int>({2, 2}), 0)) << "The exact same 2x2 window should fit inside itself.";
+    EXPECT_FALSE(window.canContain(Data::DataType::type<int>({2, 2}), 1)) << "A shifted 2x2 window should not fit if it leaves its own descriptor.";
+    EXPECT_TRUE(source.canContain(Data::DataType::type<int>({2, 2}), 5)) << "A source descriptor can fit a valid 2D window at offset 5.";
+    EXPECT_FALSE(source.canContain(Data::DataType::type<int>({2, 2}), 10)) << "An offset past the valid bounds should fail.";
 }
 
 TEST(DataTypeTest, getAddressSpace) 
@@ -318,6 +318,6 @@ TEST(DataTypeTest, ToString)
 
 TEST(DataTypeTest, ShapesThatDoNotFit)
 {
-    EXPECT_FALSE(Data::DataType::type<int>({0}).canFitIn(Data::DataType::type<int>(), 0)) << "Nothing fits in an empty array";
+    EXPECT_FALSE(Data::DataType::type<int>({0}).canContain(Data::DataType::type<int>(), 0)) << "Nothing fits in an empty array";
     EXPECT_EQ(Data::DataType::type<int>({2, 2}).getValidAddress(Data::DataType::type<int>({3, 3}), 5), 5U) << "The address is unchanged";
 }

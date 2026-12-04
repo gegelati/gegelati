@@ -213,7 +213,7 @@ ASSERT_EQ(
 
 std::shared_ptr<const double[]> values = result.getData<double>();
 
-for (size_t i = 0; i < source.size(); ++i) {
+for (size_t i = 0; i < source.size(); i++) {
     EXPECT_NEAR(
         values[i],
         std::tanh(source[i]),
@@ -260,8 +260,8 @@ ASSERT_EQ(
 
 std::shared_ptr<const double[]> values = result.getData<double>();
 
-for (size_t i = 0; i < source.size(); ++i) {
-    for (size_t j = 0; j < source[i].size(); ++j) {
+for (size_t i = 0; i < source.size(); i++) {
+    for (size_t j = 0; j < source[i].size(); j++) {
         const size_t index = i * source[i].size() + j;
 
         EXPECT_NEAR(
@@ -494,7 +494,7 @@ TEST(ActivationFunctionsSigmoidTest, ExecutesCorrectlyForArrays)
     ASSERT_EQ(result1d.getRank(), 1u);
     ASSERT_EQ(result1d.getType().totalElements(), source.size());
     const auto values1d = result1d.getData<double>();
-    for (size_t i = 0; i < source.size(); ++i) {
+    for (size_t i = 0; i < source.size(); i++) {
         EXPECT_NEAR(values1d[i], 1.0 / (1.0 + std::exp(-source[i])), kTolerance);
     }
 

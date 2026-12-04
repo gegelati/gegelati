@@ -80,7 +80,7 @@
 #include <evolution/steps/initPopulationStep.h>
 #include <evolution/steps/lambdaStep.h>
 #include <evolution/steps/logColumnStep.h>
-#include <evolution/steps/logStep.h>
+#include <evolution/steps/logModule.h>
 #include <evolution/steps/mutateStep.h>
 #include <evolution/steps/reproduceStep.h>
 #include <evolution/steps/selectStep.h>

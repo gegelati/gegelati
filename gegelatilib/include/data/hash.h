@@ -64,7 +64,7 @@ namespace Data {
         const size_t _Count) noexcept
     { // accumulate range [_First, _First + _Count) into partial FNV-1a hash
       // _Val
-        for (size_t _Idx = 0; _Idx < _Count; ++_Idx) {
+        for (size_t _Idx = 0; _Idx < _Count; _Idx++) {
             _Val ^= static_cast<size_t>(_First[_Idx]);
             _Val *= _FNV_prime;
         }

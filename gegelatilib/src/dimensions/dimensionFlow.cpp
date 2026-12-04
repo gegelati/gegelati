@@ -58,7 +58,7 @@ std::string Dimensions::DimensionFlow::summary(const std::string& prefix) const 
 
     // Execution Pipeline section
     result << prefix << "Pipeline (" << this->transitions.size() << " layers):\n";
-    for (size_t i = 0; i < this->transitions.size(); ++i) {
+    for (size_t i = 0; i < this->transitions.size(); i++) {
         const auto& transition = this->transitions[i];
         result << prefix << "  Layer " << (i + 1) << ": " << transition.name << "\n";
         for(size_t idx = 0; idx < transition.inputs.size(); idx++) {
@@ -92,7 +92,7 @@ bool Dimensions::DimensionFlow::acceptsRequirements(
     if (provided.size() != required.size()) {
         return false;
     }
-    for (size_t index = 0; index < provided.size(); ++index) {
+    for (size_t index = 0; index < provided.size(); index++) {
         if (!provided[index].isCompatibleWith(required[index])) {
             return false;
         }

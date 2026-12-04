@@ -27,7 +27,7 @@ std::string Metrics::InputMetric::toString(std::string prefix) const
 {
     std::stringstream ss;
     ss << prefix << "InputMetric with " << this->inputs.size() << " extractions:\n";
-    for(std::size_t idx = 0; idx < this->inputs.size(); ++idx) {
+    for(std::size_t idx = 0; idx < this->inputs.size(); idx++) {
         ss << prefix << "  Extraction " << idx << ":\n";
         for(const Data::DataValue& input: this->inputs[idx]) {
             ss << input.toShortString(prefix + "    ") << ",\n";

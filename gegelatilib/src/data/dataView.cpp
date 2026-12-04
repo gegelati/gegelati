@@ -8,7 +8,7 @@ bool Data::DataView::canFit(const DataType& requested, size_t address) const noe
     if (!sameElementType(*requested.elementType, *this->type.elementType)) {
         return false;
     }
-    return this->type.canFitIn(requested, address);
+    return this->type.canContain(requested, address);
 }
 
 Data::DataView Data::DataView::getSubView(const DataType& requested, size_t address) const {
@@ -29,7 +29,7 @@ Data::DataView Data::DataView::getSubView(const DataType& requested, size_t addr
     );
 }
 
-void Data::DataView::canBeAccess(const std::type_info& requestedType) const {
+void Data::DataView::checkAccess(const std::type_info& requestedType) const {
     if (!this->ptr) {
         throw std::runtime_error(
             "DataView access failed: the view has no data pointer.\n" + this->toString()
@@ -80,7 +80,7 @@ Data::DataView::operator bool() const noexcept {
     return this->ptr != nullptr;
 }
 
-size_t Data::DataView::scaleLocation(const Data::DataType& required, const size_t address) const {
+size_t Data::DataView::getFittingAddress(const Data::DataType& required, const size_t address) const {
     size_t scaleAddress = address % this->type.getAddressSpace(required);
     if(this->type.rank >= 2) {
         scaleAddress = this->type.getValidAddress(required, scaleAddress);

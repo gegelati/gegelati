@@ -13,7 +13,7 @@ TEST(DataValueGeneratorTest, SamplesValuesWithinRange)
     Dimensions::NumericUniformGenerator<int> generator(10, 20);
     RNG::RNG rng;
 
-    for (size_t i = 0; i < 100; ++i) {
+    for (size_t i = 0; i < 100; i++) {
         Data::DataValue value = generator.initialize(rng);
 
         ASSERT_EQ(value.getElementType(), typeid(int))
@@ -63,7 +63,7 @@ TEST(DataValueGeneratorTest, SamplesOnlyValuesFromList)
     Dimensions::ListUniformGenerator<std::string> generator(values);
     RNG::RNG rng;
 
-    for (size_t i = 0; i < 100; ++i) {
+    for (size_t i = 0; i < 100; i++) {
         Data::DataValue value = generator.initialize(rng);
 
         ASSERT_EQ(value.getElementType(), typeid(std::string))
@@ -96,7 +96,7 @@ TEST(DataValueGeneratorTest, CanSampleFromSingleValueList)
     Dimensions::ListUniformGenerator<std::shared_ptr<const int>> generator(values);
     RNG::RNG rng;
 
-    for (size_t i = 0; i < 10; ++i) {
+    for (size_t i = 0; i < 10; i++) {
         Data::DataValue value = generator.initialize(rng);
 
         ASSERT_EQ(value.getElementType(), typeid(std::shared_ptr<const int>))
@@ -168,7 +168,7 @@ TEST(DataValueGeneratorTest, AddGeneratorExtendsAvailableGenerators)
     bool generatedFirstValue = false;
     bool generatedSecondValue = false;
 
-    for (size_t i = 0; i < 100; ++i) {
+    for (size_t i = 0; i < 100; i++) {
         const Data::DataValue value = multiGenerator.initialize(rng);
 
         ASSERT_EQ(value.getElementType(), typeid(int))
@@ -200,7 +200,7 @@ TEST(DataValueGeneratorTest, ZeroWeightGeneratorIsNeverSelected)
 
     RNG::RNG rng;
 
-    for (size_t i = 0; i < 100; ++i) {
+    for (size_t i = 0; i < 100; i++) {
         const Data::DataValue value = multiGenerator.initialize(rng);
 
         ASSERT_EQ(value.getElementType(), typeid(int))

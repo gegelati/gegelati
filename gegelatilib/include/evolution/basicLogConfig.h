@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "evolution/steps/logStep.h"
+#include "evolution/steps/logModule.h"
 
 namespace Evolution {
 

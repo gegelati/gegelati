@@ -30,7 +30,7 @@ TEST(DataViewTest, ConstructorAndAccessorsHandleScalar1DAnd2DViews)
     std::shared_ptr<const int[]> oneDPtr = nullptr;
     ASSERT_NO_THROW(oneDPtr = oneDView.getData<int>());
     ASSERT_NE(oneDPtr, nullptr);
-    for (size_t i = 0; i < values.size(); ++i) {
+    for (size_t i = 0; i < values.size(); i++) {
         EXPECT_EQ(oneDPtr[i], values[i]);
     }
 
@@ -402,7 +402,7 @@ TEST(DataViewTest, deepClone)
     const int* clonedData =
         reinterpret_cast<const int*>(storage.get());
 
-    for (size_t i = 0; i < values.size(); ++i) {
+    for (size_t i = 0; i < values.size(); i++) {
         EXPECT_EQ(clonedData[i], values[i]);
     }
 
@@ -416,8 +416,8 @@ TEST(DataViewTest, deepClonePreserves2DSourceLayout)
 {
     int source[4][5];
 
-    for (size_t row = 0; row < 4; ++row) {
-        for (size_t col = 0; col < 5; ++col) {
+    for (size_t row = 0; row < 4; row++) {
+        for (size_t col = 0; col < 5; col++) {
             source[row][col] = static_cast<int>(row * 5 + col);
         }
     }
@@ -476,13 +476,13 @@ TEST(DataViewTest, hashOfAWindow)
     EXPECT_EQ(window.hash(), Data::DataView(copy, Data::DataType::type<int>({2, 2})).hash()) << "The hash does not depend on the layout";
 }
 
-TEST(DataViewTest, scaleLocation)
+TEST(DataViewTest, getFittingAddress)
 {
     // A 2x2 window has four positions in a 3x3 matrix: the elements 0, 1, 3 and 4.
     int matrix[3][3] = {};
     const Data::DataView view(matrix, Data::DataType::type<int>({3, 3}));
-    EXPECT_EQ(view.scaleLocation(Data::DataType::type<int>({2, 2}), 2), 3U);
-    EXPECT_EQ(view.scaleLocation(Data::DataType::type<int>({2, 2}), 7), 4U) << "Too high locations start again from the first position";
+    EXPECT_EQ(view.getFittingAddress(Data::DataType::type<int>({2, 2}), 2), 3U);
+    EXPECT_EQ(view.getFittingAddress(Data::DataType::type<int>({2, 2}), 7), 4U) << "Too high locations start again from the first position";
 }
 
 TEST(DataViewTest, hashOfABigArray)

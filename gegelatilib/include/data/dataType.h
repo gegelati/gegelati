@@ -194,7 +194,7 @@ namespace Data {
          * \param[in] requested The window.
          * \param[in] address Address of the first element of the window, in row-major order of this view.
          */
-        bool canFitIn(const DataType& requested, size_t address = 0) const noexcept;
+        bool canContain(const DataType& requested, size_t address = 0) const noexcept;
 
         /**
          * \brief Number of addresses at which a window of the requested type fits in this view.

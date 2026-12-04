@@ -13,7 +13,7 @@
 #include "metrics/metricMap.h"
 #include "evolution/module.h"
 #include "evolution/basicLogConfig.h"
-#include "evolution/steps/logStep.h"
+#include "evolution/steps/logModule.h"
 #include "fitnessAssignment/assigner.h"
 #include "graphBased/genotypeGenerator.h"
 #include "metrics/metric.h"

@@ -583,7 +583,7 @@ TEST(PointMutatorTest, mutateGenotypeDoesNotMutateWhenProbabilityIsZero)
     ASSERT_EQ(mutatedGenotype->getNodeGroup(0).getSize(),
               genotype.getNodeGroup(0).getSize());
 
-    for (size_t i = 0; i < genotype.getNodeGroup(0).getSize(); ++i) {
+    for (size_t i = 0; i < genotype.getNodeGroup(0).getSize(); i++) {
         ASSERT_EQ(
             mutatedGenotype->getNodeGroup(0).getNode(i).getValue(0),
             genotype.getNodeGroup(0).getNode(i).getValue(0)

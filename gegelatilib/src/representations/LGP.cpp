@@ -55,7 +55,7 @@ void Representations::LGP::setGenotypeConstraint()
 
 std::vector<size_t> Representations::LGP::registerElementsOf(const Data::DataType& type, size_t index) const
 {
-    // Same location as the execution (Data::DataView::scaleLocation), then the elements of the window at this location.
+    // Same location as the execution (Data::DataView::getFittingAddress), then the elements of the window at this location.
     size_t location = index % this->registersType.getAddressSpace(type);
     if(this->registersType.rank >= 2) {
         location = this->registersType.getValidAddress(type, location);
@@ -173,7 +173,7 @@ Data::DataValue Representations::LGP::executeGenotype(
                 dataSource = (inputType==0) ? &registerView : &inputSources.at(inputType - 1);
                 addressSpace = dataSource->getType().getAddressSpace(operandType);
             }
-            // Same as DataView::scaleLocation, reusing the address space already computed.
+            // Same as DataView::getFittingAddress, reusing the address space already computed.
             size_t operandLocation = inputIndex % addressSpace;
             if(dataSource->getType().rank >= 2) {
                 operandLocation = dataSource->getType().getValidAddress(operandType, operandLocation);
@@ -181,7 +181,7 @@ Data::DataValue Representations::LGP::executeGenotype(
             operands.push_back(dataSource->getSubView(operandType, operandLocation));
         }
 
-        size_t outputLocation = registers.scaleLocation(instruction.getOutputType(), outputIndex);
+        size_t outputLocation = registers.getFittingAddress(instruction.getOutputType(), outputIndex);
         instruction.executeInto(operands, registers, outputLocation);
         nbExecuted++;
     }

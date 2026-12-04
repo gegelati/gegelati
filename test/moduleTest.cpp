@@ -15,7 +15,7 @@
 #include "evolution/basicEvolutionConfig.h"
 #include "learn/populationNames.h"
 #include "evolution/steps/exportStep.h"
-#include "evolution/steps/logStep.h"
+#include "evolution/steps/logModule.h"
 #include "evolution/steps/assignFitnessStep.h"
 #include "evolution/steps/evaluateStep.h"
 #include "evolution/steps/initPopulationStep.h"

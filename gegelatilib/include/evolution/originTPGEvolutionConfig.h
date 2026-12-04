@@ -9,7 +9,7 @@
 
 #include "evaluation/dataset.h"
 #include "evolution/basicEvolutionConfig.h"
-#include "evolution/steps/logStep.h"
+#include "evolution/steps/logModule.h"
 #include "mutation/nodeTransferMutation.h"
 #include "representations/TPG.h"
 #include "dimensions/dataValueGenerator.h"

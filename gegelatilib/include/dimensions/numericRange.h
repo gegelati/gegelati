@@ -102,7 +102,7 @@ namespace Dimensions {
             }
 
             auto values = view.getData<T>();
-            for (size_t index = 0; index < view.getType().totalElements(); ++index) {
+            for (size_t index = 0; index < view.getType().totalElements(); index++) {
                 if (!this->contains(values[index])) {
                     return false;
                 }

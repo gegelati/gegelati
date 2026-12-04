@@ -58,7 +58,7 @@
 #include "evolution/originTPGEvolutionConfig.h"
 #include "evolution/steps/exportStep.h"
 #include "evolution/steps/lambdaStep.h"
-#include "evolution/steps/logStep.h"
+#include "evolution/steps/logModule.h"
 
 #include "dimensions/individualValueGenerator.h"
 

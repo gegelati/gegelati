@@ -79,7 +79,7 @@ std::map<uint64_t, std::vector<uint64_t>> FitnessAssignment::NoveltySearchAssign
         }
 
         std::vector<uint64_t> xNeighbors;
-        for(size_t i = 0; i < this->nbNeighbors; ++i) {
+        for(size_t i = 0; i < this->nbNeighbors; i++) {
             xNeighbors.push_back(sortedDistances[i].first);
         }
 

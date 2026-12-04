@@ -102,7 +102,7 @@ size_t Data::DataType::requestedExtent(const Data::DataType& requested, size_t r
     return requested.dimensions[axis - padding];
 }
 
-bool Data::DataType::canFitIn(const DataType& requested, size_t address) const noexcept
+bool Data::DataType::canContain(const DataType& requested, size_t address) const noexcept
 {
     // A scalar can only contain another scalar at address zero.
     if (this->rank == 0) {
@@ -147,7 +147,7 @@ size_t Data::DataType::getAddressSpace(const DataType& requested) const noexcept
     if (this->elementType == nullptr ||
         requested.elementType == nullptr ||
         !sameElementType(*this->elementType, *requested.elementType) ||
-        !this->canFitIn(requested, 0)) {
+        !this->canContain(requested, 0)) {
         return 0;
     }
 

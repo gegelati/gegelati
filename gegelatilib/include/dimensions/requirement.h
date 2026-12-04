@@ -69,14 +69,14 @@ namespace Dimensions {
          */
         bool accepts(const Data::DataView& view) const {
             return view.getElementType() == *this->dataType.elementType && 
-                   view.getType().canFitIn(this->dataType) &&
+                   view.getType().canContain(this->dataType) &&
                    this->constraint->accepts(view);
         }
 
         /** \brief Checks whether this producer requirement satisfies a consumer requirement. */
         bool isCompatibleWith(const Requirement& consumer) const noexcept {
             return *this->dataType.elementType == *consumer.getDataType().elementType &&
-                   this->dataType.canFitIn(consumer.dataType, 0) &&
+                   this->dataType.canContain(consumer.dataType, 0) &&
                    this->constraint->isCompatibleWith(*consumer.constraint);
         }
 

@@ -42,7 +42,7 @@ std::map<uint64_t, double> FitnessAssignment::ClassificationF1Assigner::assignFi
 
         double averageF1Score = 0.0;
 
-        for (size_t classIdx = 0; classIdx < numClasses; ++classIdx) {
+        for (size_t classIdx = 0; classIdx < numClasses; classIdx++) {
             const uint64_t truePositive = confusionMatrix[classIdx][classIdx];
             uint64_t falseNegative = 0;
             for (const uint64_t count : confusionMatrix[classIdx]) {
@@ -51,7 +51,7 @@ std::map<uint64_t, double> FitnessAssignment::ClassificationF1Assigner::assignFi
             falseNegative -= truePositive;
 
             uint64_t falsePositive = 0;
-            for (size_t actualClass = 0; actualClass < numClasses; ++actualClass) {
+            for (size_t actualClass = 0; actualClass < numClasses; actualClass++) {
                 falsePositive += confusionMatrix[actualClass][classIdx];
             }
             falsePositive -= truePositive;

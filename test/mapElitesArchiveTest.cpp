@@ -164,7 +164,7 @@ TEST_F(MapElitesArchiveTest, GetVerticesInArchive)
 
 TEST_F(MapElitesArchiveTest, LinearIndexConsistency)
 {
-    for (uint64_t i = 0; i < archive->size(); ++i) {
+    for (uint64_t i = 0; i < archive->size(); i++) {
         auto coords = archive->computeIndices(i);
         auto back = archive->computeLinearIndex(coords);
         EXPECT_EQ(i, back) << "Linear index consistency failed at index " << i;

@@ -29,7 +29,7 @@
             /**
              * \brief Return the indices of the registers covered by a value placed at an index, as the execution places it.
              *
-             * The index is scaled to the positions where the value fits in the registers (Data::DataView::scaleLocation), and the
+             * The index is scaled to the positions where the value fits in the registers (Data::DataView::getFittingAddress), and the
              * covered registers follow the layout of the registers: for registers of rank 2 or more, a sub-array is not contiguous.
              *
              * \param[in] type the type of the value (an operand or an output of an instruction).

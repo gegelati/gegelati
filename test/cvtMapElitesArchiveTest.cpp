@@ -170,8 +170,8 @@ TEST_F(CvtMapElitesArchiveTest, InitializeCvtReinitializesCentroids)
     ASSERT_EQ(before.size(), after.size())
         << "Centroid count changed after re-initialization.";
     bool anyDifferent = false;
-    for (size_t i = 0; i < before.size(); ++i) {
-        for (size_t d = 0; d < before[i].size(); ++d) {
+    for (size_t i = 0; i < before.size(); i++) {
+        for (size_t d = 0; d < before[i].size(); d++) {
             if (before[i][d] != after[i][d]) {
                 anyDifferent = true;
                 break;

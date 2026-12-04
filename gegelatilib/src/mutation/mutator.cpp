@@ -116,7 +116,7 @@ void Mutation::mutateIndividualsInParallel(
     std::vector<std::thread> threads;
     const size_t nbThreads = std::min(maxNbThreads, individuals.size());
 
-    for (size_t i = 0; i < nbThreads; ++i) {
+    for (size_t i = 0; i < nbThreads; i++) {
         threads.emplace_back(worker);
     }
     for (auto& thread : threads) {

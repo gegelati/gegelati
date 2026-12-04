@@ -156,7 +156,7 @@ namespace Data {
          * \param[in] requestedType Required element type.
          * \throws std::runtime_error If the view is null or has a different element type.
          */
-        void canBeAccess(const std::type_info& requestedType) const;
+        void checkAccess(const std::type_info& requestedType) const;
 
         
         /**
@@ -168,7 +168,7 @@ namespace Data {
          */
         template <typename T>
         const T& getScalar() const {
-            this->canBeAccess(typeid(T));
+            this->checkAccess(typeid(T));
             return *static_cast<const T*>(this->ptr);
         }
 
@@ -204,7 +204,7 @@ namespace Data {
         template <typename T>
         std::shared_ptr<const T[]> getData() const
         {
-            this->canBeAccess(typeid(T));
+            this->checkAccess(typeid(T));
             const T* source = static_cast<const T*>(this->ptr);
 
             if (this->type.isContiguous()) {
@@ -229,7 +229,7 @@ namespace Data {
         template <typename T>
         void copyTo(void* destination) const
         {
-            this->canBeAccess(typeid(T));
+            this->checkAccess(typeid(T));
             const T* source = static_cast<const T*>(this->ptr);
             T* copy = static_cast<T*>(destination);
 
@@ -269,13 +269,13 @@ namespace Data {
         explicit operator bool() const noexcept;
 
         /**
-         * \brief Scale the location of the given address based on the required type
+         * \brief Return an address of this view where the required type fits, chosen by any number.
          * 
-         * \param[in] required DataType requiring the address to be scaled.
-         * \param[in] address Address in the current view.
-         * \return The corresponding valid address in this view.
+         * \param[in] required Type to place in this view. It must fit at one address at least.
+         * \param[in] address Any number: too high values start again from the first address.
+         * \return The address in this view.
          */
-        virtual size_t scaleLocation(const Data::DataType& required, const size_t address) const;
+        virtual size_t getFittingAddress(const Data::DataType& required, const size_t address) const;
 
         /** \brief Returns a diagnostic string containing the pointer and DataType. */
         virtual std::string toString(std::string prefix = "") const;

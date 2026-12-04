@@ -1,5 +1,5 @@
-#ifndef EVOLUTION_LOG_STEP_H
-#define EVOLUTION_LOG_STEP_H
+#ifndef EVOLUTION_LOG_MODULE_H
+#define EVOLUTION_LOG_MODULE_H
 
 #include <iostream>
 #include <memory>
@@ -76,4 +76,4 @@ namespace Evolution {
 
 }; // namespace Evolution
 
-#endif // EVOLUTION_LOG_STEP_H
+#endif // EVOLUTION_LOG_MODULE_H

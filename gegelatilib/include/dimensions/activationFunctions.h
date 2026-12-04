@@ -2,6 +2,7 @@
 #ifndef ACTIVATION_FUNCTIONS_H
 #define ACTIVATION_FUNCTIONS_H
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -101,7 +102,7 @@ namespace Dimensions
                 size_t count = value.getType().totalElements();
                 auto data = value.getData<T>();
                 std::vector<T> values(count);
-                for (size_t idx = 0; idx < count; ++idx) {
+                for (size_t idx = 0; idx < count; idx++) {
                     values[idx] = static_cast<T>(std::tanh(data[idx]));
                 }
 
@@ -152,7 +153,7 @@ namespace Dimensions
                 size_t count = value.getType().totalElements();
                 auto data = value.getData<T>();
                 std::vector<T> values(count);
-                for (size_t idx = 0; idx < count; ++idx) {
+                for (size_t idx = 0; idx < count; idx++) {
                     // Two branches avoid overflowing exp() for large magnitudes.
                     const T x = data[idx];
                     if (x >= static_cast<T>(0.0)) {
@@ -213,7 +214,7 @@ namespace Dimensions
                 size_t index = 0;
                 T max = data[0];
 
-                for (size_t idx = 1; idx < count; ++idx) {
+                for (size_t idx = 1; idx < count; idx++) {
                     if (data[idx] > max) {
                         max = data[idx];
                         index = idx;
@@ -293,7 +294,7 @@ namespace Dimensions
 
                 // Keep the dimensions of the axes that are not reduced.
                 std::vector<size_t> dimensions;
-                for (size_t axis = 0; axis < rank; ++axis) {
+                for (size_t axis = 0; axis < rank; axis++) {
                     if (!reduced[axis]) {
                         dimensions.push_back(inputType.dimensions[axis]);
                     }
@@ -342,85 +343,28 @@ namespace Dimensions
                 const Data::DataValue& value) const override
             {
                 const Data::DataType& inputType = value.getType();
+                const Data::DataType outputType = makeOutputType(inputType, this->axes);
 
-                if (!inputType.elementType ||
-                    *inputType.elementType != typeid(T)) {
-                    throw std::invalid_argument(
-                        "ActivationFunctions::Sum: input element type must match T."
-                    );
-                }
-
-                const size_t rank = inputType.rank;
-                const size_t count = inputType.totalElements();
-
-                // Validate axes and derive the actual output shape.
-                Data::DataType resultType = makeOutputType(inputType, this->axes);
-
-                const auto elements = value.getData<T>(); // Keeps the elements alive while they are read.
-                const T* data = elements.get();
-
-                // Global sum.
-                if (this->axes.empty()) {
-                    T total{};
-
-                    for (size_t i = 0; i < count; ++i) {
-                        total += data[i];
-                    }
-
-                    return Data::DataValue::scalar<T>(total);
-                }
-
-                std::vector<bool> reduced(rank, false);
-
-                for (size_t axis : this->axes) {
-                    reduced[axis] = true;
-                }
-
-                const size_t outputRank = resultType.rank;
-                const size_t outputCount = resultType.totalElements();
-
-                std::vector<T> result(outputCount, T{});
-
-                // Map each input axis to its corresponding output axis.
-                // Reduced axes map to -1.
-                std::vector<size_t> outputAxisForInput(rank, static_cast<size_t>(-1));
-
-                size_t nextOutputAxis = 0;
-
-                for (size_t axis = 0; axis < rank; ++axis) {
-                    if (!reduced[axis]) {
-                        outputAxisForInput[axis] = nextOutputAxis++;
+                // Type with the shape of the input, but giving positions in the output. Moving along a reduced axis does not
+                // move in the output (stride of 0), so all the elements of this axis are added together.
+                Data::DataType positions = inputType;
+                size_t outputAxis = 0;
+                for (size_t axis = 0; axis < inputType.rank; axis++) {
+                    const bool isReduced = this->axes.empty() || std::find(this->axes.begin(), this->axes.end(), axis) != this->axes.end();
+                    if (isReduced) {
+                        positions.strides[axis] = 0;
+                    } else {
+                        positions.strides[axis] = outputType.strides[outputAxis];
+                        outputAxis++;
                     }
                 }
 
-                // Compute row-major output strides.
-                std::vector<size_t> outputStrides(outputRank, 1);
-
-                for (size_t axis = outputRank; axis > 1; --axis) {
-                    outputStrides[axis - 2] = outputStrides[axis - 1] * resultType.dimensions[axis - 1];
+                const std::shared_ptr<const T[]> elements = value.getData<T>();
+                std::vector<T> result(outputType.totalElements(), T{});
+                for (size_t i = 0; i < inputType.totalElements(); i++) {
+                    result[positions.offsetOf(i)] += elements[i];
                 }
-
-                // Accumulate each input element into its output element.
-                for (size_t flat = 0; flat < count; ++flat) {
-                    size_t remainder = flat;
-                    size_t outputIndex = 0;
-
-                    for (size_t axis = rank; axis > 0; --axis) {
-                        const size_t inputAxis = axis - 1;
-                        const size_t dimension = inputType.dimensions[inputAxis];
-
-                        const size_t coordinate = remainder % dimension;
-                        remainder /= dimension;
-
-                        if (!reduced[inputAxis]) {
-                            outputIndex += coordinate * outputStrides[outputAxisForInput[inputAxis]];
-                        }
-                    }
-
-                    result[outputIndex] += data[flat];
-                }
-
-                return Data::DataValue::array(result, resultType);
+                return Data::DataValue::array(result, outputType);
             }
         };
     };

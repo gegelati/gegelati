@@ -65,8 +65,8 @@ TEST(LambdaInstructionsTest, ExecuteArray2D)
     Instructions::LambdaInstruction<double, const double[2][3], const double[2][3]>
         instruction([](const double left[2][3], const double right[2][3]) {
             double result = 0.0;
-            for (size_t row = 0; row < 2; ++row) {
-                for (size_t column = 0; column < 3; ++column) {
+            for (size_t row = 0; row < 2; row++) {
+                for (size_t column = 0; column < 3; column++) {
                     result += left[row][column] * right[row][column];
                 }
             }
