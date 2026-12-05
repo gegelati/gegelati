@@ -13,7 +13,6 @@
 
 #include "evaluation/reinforcementProblem.h"
 #include "evolution/basicEvolutionConfig.h"
-#include "learn/populationNames.h"
 #include "evolution/steps/exportStep.h"
 #include "evolution/steps/logModule.h"
 #include "evolution/steps/assignFitnessStep.h"
@@ -28,6 +27,7 @@
 
 #include "mutation/pointMutator.h"
 #include "representations/LGP.h"
+#include "activationFunctions/argMax.h"
 #include "reproduction/replicator.h"
 #include "selection/randomSelector.h"
 #include "selection/tournamentSelector.h"
@@ -65,7 +65,7 @@ class ModuleTest : public ::testing::Test
 
         le = std::make_shared<StickGameWithOpponent>();
         lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
-        lgpRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
+        lgpRep->addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
         problem = std::make_shared<Evaluation::ReinforcementProblem>(le, 3);
     }
 
@@ -655,7 +655,7 @@ TEST_F(ModuleTest, customDataAreChecked)
 
 TEST_F(ModuleTest, mutationComponentsAreRequired)
 {
-    const Evolution::BasicEvolutionConfig::Names population(namesOf("P"));
+    const Evolution::BasicEvolutionConfig::Names population;
     const auto offspring = population.offspring;
 
     // Components are read by name from the data, like the mutated individuals and the generator.
@@ -706,8 +706,21 @@ namespace {
 TEST_F(ModuleTest, twoPopulations)
 {
     // Steps built from scratch, evolving two populations with the same kind of steps and the same components.
-    const Evolution::BasicEvolutionConfig::Names populationA(namesOf("A"));
-    const Evolution::BasicEvolutionConfig::Names populationB(namesOf("B"));
+    // The data of the two populations need different names.
+    Evolution::BasicEvolutionConfig::Names populationA;
+    populationA.population = "A";
+    populationA.parents = "A.parents";
+    populationA.offspring = "A.offspring";
+    populationA.trainingMetrics = "A.trainingMetrics";
+    populationA.trainingFitness = "A.trainingFitness";
+    populationA.generator = "A.generator";
+    Evolution::BasicEvolutionConfig::Names populationB;
+    populationB.population = "B";
+    populationB.parents = "B.parents";
+    populationB.offspring = "B.offspring";
+    populationB.trainingMetrics = "B.trainingMetrics";
+    populationB.trainingFitness = "B.trainingFitness";
+    populationB.generator = "B.generator";
     std::shared_ptr<Evolution::AssignFitnessStep> assignB;
     const std::function<std::shared_ptr<Evolution::Module>(bool)> makeModule = [&](bool withFitnessOfB) {
         auto evolutionModule = std::make_shared<Evolution::Module>("Evolution");
@@ -753,10 +766,24 @@ TEST_F(ModuleTest, presetsShareARoot)
     // Two basic evolutions in the same module, with different population names. The components they share are stored once.
     auto evolutionModule = std::make_shared<Evolution::Module>("Evolution");
     Evolution::BasicEvolutionConfig first = makeEvolution(10, 10, 2);
-    first.names = namesOf("First");
+    first.names.evolution = "First";
+    first.names.population = "First";
+    first.names.parents = "First.parents";
+    first.names.offspring = "First.offspring";
+    first.names.trainingMetrics = "First.trainingMetrics";
+    first.names.trainingFitness = "First.trainingFitness";
+    first.names.generator = "First.generator";
+    first.names.trainingMetricTemplate = "First.trainingMetricTemplate";
     evolutionModule->addSubModule(first.buildModule());
     Evolution::BasicEvolutionConfig second = makeEvolution(6, 6, 2);
-    second.names = namesOf("Second");
+    second.names.evolution = "Second";
+    second.names.population = "Second";
+    second.names.parents = "Second.parents";
+    second.names.offspring = "Second.offspring";
+    second.names.trainingMetrics = "Second.trainingMetrics";
+    second.names.trainingFitness = "Second.trainingFitness";
+    second.names.generator = "Second.generator";
+    second.names.trainingMetricTemplate = "Second.trainingMetricTemplate";
     evolutionModule->addSubModule(second.buildModule());
 
     // With one level, only the first steps of each evolution are listed.
@@ -807,7 +834,14 @@ TEST_F(ModuleTest, evolutionAddedLater)
     // A second population added after a few generations of the first one takes part in the next evolution.
     auto evolutionModule = std::make_shared<Evolution::Module>("Evolution");
     Evolution::BasicEvolutionConfig first = makeEvolution(10, 10, 2);
-    first.names = namesOf("First");
+    first.names.evolution = "First";
+    first.names.population = "First";
+    first.names.parents = "First.parents";
+    first.names.offspring = "First.offspring";
+    first.names.trainingMetrics = "First.trainingMetrics";
+    first.names.trainingFitness = "First.trainingFitness";
+    first.names.generator = "First.generator";
+    first.names.trainingMetricTemplate = "First.trainingMetricTemplate";
     const std::shared_ptr<Evolution::Module> firstSteps = first.buildModule();
     size_t nbInitializations = 0;
     firstSteps->getInitialization()->addSubModule(std::make_shared<Evolution::LambdaStep>("CountInitializations", [&nbInitializations](Evolution::EvolutionData&) { nbInitializations++; }));
@@ -818,7 +852,14 @@ TEST_F(ModuleTest, evolutionAddedLater)
     EXPECT_FALSE(data.has(secondIndividuals));
 
     Evolution::BasicEvolutionConfig second = makeEvolution(6, 6, 2);
-    second.names = namesOf("Second");
+    second.names.evolution = "Second";
+    second.names.population = "Second";
+    second.names.parents = "Second.parents";
+    second.names.offspring = "Second.offspring";
+    second.names.trainingMetrics = "Second.trainingMetrics";
+    second.names.trainingFitness = "Second.trainingFitness";
+    second.names.generator = "Second.generator";
+    second.names.trainingMetricTemplate = "Second.trainingMetricTemplate";
     evolutionModule->addSubModule(second.buildModule());
     EXPECT_THROW(evolutionModule->runGenerations(2), std::runtime_error) << "The second population is not initialized";
 
@@ -826,7 +867,7 @@ TEST_F(ModuleTest, evolutionAddedLater)
     EXPECT_EQ(nbInitializations, 2U) << "A new evolution initializes the first population again";
     EXPECT_EQ(data.nbGenerationsDone, 2U);
     EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(secondIndividuals)->size(), 6U);
-    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names(namesOf("First")).population)->size(), 10U);
+    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(first.names.population)->size(), 10U);
 
     // The new steps are checked against the data of the module: a step needing data nobody makes is refused before anything runs.
     evolutionModule->addSubModule(std::make_shared<Evolution::LambdaStep>("NeedsCounter", [](Evolution::EvolutionData&) {}, std::set<std::string>{Counter}));
@@ -888,7 +929,7 @@ TEST_F(ModuleTest, moduleOwnsTheProblemAndTheRepresentation)
     std::weak_ptr<Evaluation::ReinforcementProblem> weakProblem = ownedProblem;
 
     auto ownedRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
-    ownedRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(ownedRep->getDimensionFlow().getOutputDimension()));
+    ownedRep->addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(ownedRep->getDimensionFlow().getOutputDimension()));
     std::weak_ptr<Representations::LGP> weakRep = ownedRep;
 
     std::shared_ptr<Evolution::Module> evolutionModule = [&]() {
@@ -922,7 +963,7 @@ TEST_F(ModuleTest, stepsAreMovable)
 
 TEST_F(ModuleTest, reproduceStep)
 {
-    const Evolution::BasicEvolutionConfig::Names population(namesOf("P"));
+    const Evolution::BasicEvolutionConfig::Names population;
     Evolution::EvolutionData data;
     initPopulation(data, population, 0);
     const auto offspring = population.offspring;
@@ -949,7 +990,7 @@ TEST_F(ModuleTest, reproduceStep)
 
 TEST_F(ModuleTest, mutateStep)
 {
-    const Evolution::BasicEvolutionConfig::Names population(namesOf("P"));
+    const Evolution::BasicEvolutionConfig::Names population;
     const auto offspring = population.offspring;
     const std::string strongMutator("StrongMutator");
 
@@ -991,7 +1032,7 @@ TEST_F(ModuleTest, mutateStep)
 
 TEST_F(ModuleTest, evaluateStep)
 {
-    const Evolution::BasicEvolutionConfig::Names population(namesOf("P"));
+    const Evolution::BasicEvolutionConfig::Names population;
     Evolution::EvolutionData data;
     initPopulation(data, population, 5);
     const auto offspring = population.offspring;
@@ -1018,7 +1059,7 @@ TEST_F(ModuleTest, evaluateStep)
 
 TEST_F(ModuleTest, assignFitnessStep)
 {
-    const Evolution::BasicEvolutionConfig::Names population(namesOf("P"));
+    const Evolution::BasicEvolutionConfig::Names population;
     Evolution::EvolutionData data;
     initPopulation(data, population, 0);
     evaluatePopulation(data, population);
@@ -1045,7 +1086,7 @@ TEST_F(ModuleTest, assignFitnessStep)
 
 TEST_F(ModuleTest, exportStep)
 {
-    const Evolution::BasicEvolutionConfig::Names population(namesOf("P"));
+    const Evolution::BasicEvolutionConfig::Names population;
     Evolution::EvolutionData data;
     initPopulation(data, population, 0);
     evaluatePopulation(data, population);
@@ -1147,9 +1188,23 @@ TEST_F(ModuleTest, presetRunEveryOtherGeneration)
     // The generation of the second population runs every second generation of the first one.
     auto evolutionModule = std::make_shared<Evolution::Module>("Evolution");
     Evolution::BasicEvolutionConfig first = makeEvolution(10, 10, 2);
-    first.names = namesOf("First");
+    first.names.evolution = "First";
+    first.names.population = "First";
+    first.names.parents = "First.parents";
+    first.names.offspring = "First.offspring";
+    first.names.trainingMetrics = "First.trainingMetrics";
+    first.names.trainingFitness = "First.trainingFitness";
+    first.names.generator = "First.generator";
+    first.names.trainingMetricTemplate = "First.trainingMetricTemplate";
     Evolution::BasicEvolutionConfig second = makeEvolution(6, 6, 2);
-    second.names = namesOf("Second");
+    second.names.evolution = "Second";
+    second.names.population = "Second";
+    second.names.parents = "Second.parents";
+    second.names.offspring = "Second.offspring";
+    second.names.trainingMetrics = "Second.trainingMetrics";
+    second.names.trainingFitness = "Second.trainingFitness";
+    second.names.generator = "Second.generator";
+    second.names.trainingMetricTemplate = "Second.trainingMetricTemplate";
 
     evolutionModule->addSubModule(first.buildModule());
     const std::shared_ptr<Evolution::Module> slow = second.buildModule();
@@ -1160,8 +1215,8 @@ TEST_F(ModuleTest, presetRunEveryOtherGeneration)
 
     Evolution::EvolutionData& data = evolutionModule->evolve(4, 4);
     EXPECT_EQ(nbRuns, 2U) << "Generations 0 and 2";
-    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names(namesOf("First")).population)->size(), 10U);
-    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(Evolution::BasicEvolutionConfig::Names(namesOf("Second")).population)->size(), 6U);
+    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(first.names.population)->size(), 10U);
+    EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(second.names.population)->size(), 6U);
     EXPECT_NE(evolutionModule->summary().find("Second (every 2 generations)"), std::string::npos) << evolutionModule->summary();
 }
 
@@ -1332,7 +1387,14 @@ TEST_F(ModuleTest, namesAreSettings)
     // Every name is a setting, changed before the build. Data and steps are found under their new names.
     Evolution::BasicEvolutionConfig evolution = makeEvolution(10, 10, 2);
     EXPECT_EQ(Evolution::BasicEvolutionConfig::Names(evolution.names).parents, "Parents") << "The names have defaults";
-    evolution.names = namesOf("Pool");
+    evolution.names.evolution = "Pool";
+    evolution.names.population = "Pool";
+    evolution.names.parents = "Pool.parents";
+    evolution.names.offspring = "Pool.offspring";
+    evolution.names.trainingMetrics = "Pool.trainingMetrics";
+    evolution.names.trainingFitness = "Pool.trainingFitness";
+    evolution.names.generator = "Pool.generator";
+    evolution.names.trainingMetricTemplate = "Pool.trainingMetricTemplate";
     evolution.names.parents = "MatingPool";
     evolution.names.mutationStep = "Variation";
     evolution.names.initialEvaluationStep = "FirstEvaluation";

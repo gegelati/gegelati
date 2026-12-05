@@ -35,24 +35,24 @@
 
 #include <gtest/gtest.h>
 
-#include "data/hash.h"
+#include "util/hash.h"
 
 TEST(DataHashTest, HashInt)
 {
 
-    ASSERT_EQ(Data::Hash<int>()(1337), 10617510125527791323u);
-    ASSERT_EQ(Data::Hash<unsigned int>()(666), 11188042650382073989u);
-    ASSERT_EQ(Data::Hash<uint64_t>()(UINT64_MAX), 10157053723145373757u);
+    ASSERT_EQ(Util::Hash<int>()(1337), 10617510125527791323u);
+    ASSERT_EQ(Util::Hash<unsigned int>()(666), 11188042650382073989u);
+    ASSERT_EQ(Util::Hash<uint64_t>()(UINT64_MAX), 10157053723145373757u);
 }
 
 TEST(DataHashTest, HashDouble)
 {
-    ASSERT_EQ(Data::Hash<double>()(12.00), 12123769577132206109u);
-    ASSERT_EQ(Data::Hash<float>()((float)3.14), 2246715419936742613u);
+    ASSERT_EQ(Util::Hash<double>()(12.00), 12123769577132206109u);
+    ASSERT_EQ(Util::Hash<float>()((float)3.14), 2246715419936742613u);
 }
 
 TEST(DataHashTest, HashNullptr)
 {
     std::nullptr_t t = NULL;
-    ASSERT_EQ(Data::Hash<std::nullptr_t>()(t), 12161962213042174405u);
+    ASSERT_EQ(Util::Hash<std::nullptr_t>()(t), 12161962213042174405u);
 }

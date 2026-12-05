@@ -64,7 +64,7 @@
              * \brief Create the naive generator of a constraint: each value is sampled uniformly in its constraint, each group has the range of the constraint.
              *
              * \param[in] constraint the constraint of the genotypes.
-             * \throw std::runtime_error if a value has a constraint without naive generator (see Dimensions::Constraint::makeGenerator).
+             * \throw std::runtime_error if a value has a constraint without naive generator (see Constraints::Constraint::makeGenerator).
              */
             explicit GenotypeGenerator(const GenotypeConstraint& constraint);
 

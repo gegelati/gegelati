@@ -8,7 +8,7 @@
 #include <map>
 
 #include "data/dataValue.h"
-#include "data/hash.h"
+#include "util/hash.h"
 
 
 /// For include

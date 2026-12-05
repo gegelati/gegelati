@@ -5,7 +5,7 @@
 #include "graphBased/nodeConstraint.h"
 #include "graphBased/genotypeConstraint.h"
 
-#include "dimensions/numericRange.h"
+#include "constraints/numericRange.h"
 
 TEST(NodeConstraintTest, Constructor) 
 {
@@ -22,7 +22,7 @@ TEST(NodeConstraintTest, addValue) {
     ASSERT_EQ(nodeConstraint.size(), 0) << "Size of the constraint should be 0";
     ASSERT_THROW(nodeConstraint.getConstraintAt(0), std::runtime_error) << "Getting a constraint with empty constraint should fail";
 
-    ASSERT_NO_THROW(nodeConstraint.addConstraint(Dimensions::NumericRange<int>::between(0, 0))) << "Should not have fail to add constraint";
+    ASSERT_NO_THROW(nodeConstraint.addConstraint(Constraints::NumericRange<int>::between(0, 0))) << "Should not have fail to add constraint";
     ASSERT_EQ(nodeConstraint.size(), 1) << "Size of the constraint should be 0";
 
     Data::DataValue value = Data::DataValue::scalar<int>(0);
@@ -60,13 +60,13 @@ TEST(GenotypeConstraintTest, addValue) {
     ASSERT_THROW(genotypeConstraint.addNodeConstraint(nodeConstraint0), std::runtime_error) << "Should have failed with empty value.";
 
     
-    nodeConstraint0.addConstraint(Dimensions::NumericRange<int>::between(0, 0));
-    nodeConstraint0.addConstraint(Dimensions::NumericRange<int>::between(42, 42)); 
+    nodeConstraint0.addConstraint(Constraints::NumericRange<int>::between(0, 0));
+    nodeConstraint0.addConstraint(Constraints::NumericRange<int>::between(42, 42)); 
     ASSERT_NO_THROW(genotypeConstraint.addNodeConstraint(nodeConstraint0, 1, 5)) << "Should not have failed.";
     ASSERT_EQ(genotypeConstraint.size(), 1) << "Size of genotypeConstraint mismatch.";
 
     GraphBased::NodeConstraint nodeConstraint1;
-    nodeConstraint1.addConstraint(Dimensions::NumericRange<int>::between(0, 42)); 
+    nodeConstraint1.addConstraint(Constraints::NumericRange<int>::between(0, 42)); 
     ASSERT_NO_THROW(genotypeConstraint.addNodeConstraint(nodeConstraint1, 5)) << "Should not have failed.";
     
 

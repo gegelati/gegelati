@@ -2,8 +2,8 @@
 #define GRAPH_BASED_NODE_CONSTRAINT_H
 
 #include <vector>
-#include "dimensions/constraint.h"
-#include "dimensions/dataValueGenerator.h"
+#include "constraints/constraint.h"
+#include "generators/dataValueGenerator.h"
 
  namespace GraphBased {
 
@@ -16,7 +16,7 @@
 
         protected:
             /// @brief Vector of constraints for the node.
-            std::vector<std::shared_ptr<const Dimensions::Constraint>> constraints;
+            std::vector<std::shared_ptr<const Constraints::Constraint>> constraints;
         public:
 
             NodeConstraint() {};
@@ -31,21 +31,21 @@
              *
              * \param constraint the constraint added.
              */
-            void addConstraint(std::shared_ptr<const Dimensions::Constraint> constraint);
+            void addConstraint(std::shared_ptr<const Constraints::Constraint> constraint);
 
             /**
              * @brief Add the constraint of the next value of the node.
              *
              * \param constraint the constraint added.
              */
-            void addConstraint(const Dimensions::Constraint& constraint);
+            void addConstraint(const Constraints::Constraint& constraint);
 
             /**
              * \brief Get the Constraint at specified index
              * 
              * \param[in] idxValue specified index
              */
-            const Dimensions::Constraint& getConstraintAt(size_t idxValue) const;
+            const Constraints::Constraint& getConstraintAt(size_t idxValue) const;
 
             /**
              * \brief get the number of Constraint

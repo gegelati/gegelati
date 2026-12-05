@@ -43,9 +43,15 @@
 #include <cmath>
 
 #include "representations/TPG.h"
-#include "learn/tpgGenerator.h"
+#include "generators/listUniformGenerator.h"
+#include "generators/multiGenerator.h"
+#include "generators/numericUniformGenerator.h"
+#include "graphBased/genotypeGenerator.h"
+#include "mutation/pointMutator.h"
 #include "representations/LGP.h"
-#include "dimensions/numericRange.h"
+#include "constraints/numericRange.h"
+#include "constraints/individualConstraint.h"
+#include "constraints/multiConstraint.h"
 
 #include "individual.h"
 
@@ -120,71 +126,52 @@ TEST_F(TPGRepresentationTest, getGenotypeConstraint)
     const GraphBased::NodeConstraint& nodeConstraint = constraint.getNodeConstraintAt(0);
     ASSERT_EQ(nodeConstraint.size(), 2) << "Size should be 2";
 
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(0) == Dimensions::NumericRange<double>::unbounded()) << "Should be compatible";
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(1) == Dimensions::NumericRange<size_t>::between(0, nbActions - 1)) << "Should be compatible";
+    // A member returns a bid, a destination is an action or another TPG.
+    const Constraints::NumericRange<size_t> actions = Constraints::NumericRange<size_t>::between(0, nbActions - 1);
+    EXPECT_TRUE(nodeConstraint.getConstraintAt(0) == Constraints::IndividualConstraint({inputType}, Constraints::NumericRange<double>::unbounded()));
+    EXPECT_TRUE(nodeConstraint.getConstraintAt(1) == Constraints::MultiConstraint({actions.cloneSharedPtr(), Constraints::IndividualConstraint({inputType}, actions).cloneSharedPtr()}));
 }
 
 
-TEST_F(TPGRepresentationTest, naiveGenotypeGeneratorHasNoMembers)
+TEST_F(TPGRepresentationTest, noNaiveGenotypeGenerator)
 {
-    // The constraint does not describe the members, so their naive values are numbers: a real generator must be given (see tpgGenerator).
-    RNG::RNG rng;
+    // The members are individuals, which cannot be made from the constraint: a generator must be given (see generatedGenotypesAreValid).
     auto representation = std::make_shared<Representations::TPG>(std::vector<Dimensions::Requirement>{inputType}, 3, 2, 10);
-    const GraphBased::GenotypeGenerator generator{representation->getGenotypeConstraint()};
-    ASSERT_EQ(generator.size(), 1);
-    ASSERT_TRUE(generator.getNodeGeneratorAt(0).getGeneratorAt(0).initialize(rng).getElementType() == typeid(double));
-    ASSERT_TRUE(generator.getNodeGeneratorAt(0).getGeneratorAt(1).initialize(rng).getScalar<size_t>() < 3);
+    EXPECT_THROW(GraphBased::GenotypeGenerator{representation->getGenotypeConstraint()}, std::runtime_error);
 }
 
-TEST_F(TPGRepresentationTest, genotypeGenerator)
+TEST_F(TPGRepresentationTest, generatedGenotypesAreValid)
 {
+    // The constraint of a TPG has no naive generator: the generator of its genotypes is made of a generator of members and one of destinations.
     RNG::RNG rng;
-    rng.getInt32(0, 3); // for random coverage
-
-    size_t nbActions = 3;
+    const size_t nbActions = 3;
     auto representation = std::make_shared<Representations::TPG>(std::vector<Dimensions::Requirement>{inputType}, nbActions, 2, 10);
-    const std::vector<std::shared_ptr<const Individual>> none;
-    std::unique_ptr<GraphBased::GenotypeGenerator> generator = tpgGenerator(*representation, none, none);
+    const std::pair<size_t, size_t> range = representation->getGenotypeConstraint().getRangeAt(0);
+    Mutation::PointMutator mutator(0.5, 0.5, 0.5);
+    const std::vector<std::shared_ptr<Individual>> createdMembers = Mutation::initIndividuals(mutator, memberRepresentation, GraphBased::GenotypeGenerator(memberRepresentation->getGenotypeConstraint()), 3, rng);
+    const std::vector<std::shared_ptr<const Individual>> members(createdMembers.begin(), createdMembers.end());
 
-    ASSERT_EQ(generator->size(), 1) << "Size of constraint should be 1";
-    ASSERT_EQ(generator->getMutationRangeAt(0).first, 2) << "Low range should be 2";
-    ASSERT_EQ(generator->getMutationRangeAt(0).second, 10) << "Low range should be 10";
-    ASSERT_EQ(generator->getInitRangeAt(0).first, 2) << "Low range should be 2";
-    ASSERT_EQ(generator->getInitRangeAt(0).second, 10) << "Low range should be 10";
+    // Vertices bidding with the members for actions.
+    GraphBased::NodeGenerator actionNodes;
+    actionNodes.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(members));
+    actionNodes.addGenerator(Generators::NumericUniformGenerator<size_t>(0, nbActions - 1));
+    const std::vector<std::shared_ptr<Individual>> createdVertices = Mutation::initIndividuals(mutator, representation, GraphBased::GenotypeGenerator(actionNodes, range), 5, rng);
+    const std::vector<std::shared_ptr<const Individual>> vertices(createdVertices.begin(), createdVertices.end());
 
-    const GraphBased::NodeGenerator& nodeGen = generator->getNodeGeneratorAt(0);
-    ASSERT_EQ(nodeGen.size(), 2) << "Size should be 2";
+    // Vertices bidding with the members for actions or for the first vertices.
+    GraphBased::NodeGenerator tangledNodes;
+    tangledNodes.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(members));
+    Generators::MultiGenerator destination;
+    destination.addGenerator(Generators::NumericUniformGenerator<size_t>(0, nbActions - 1));
+    destination.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(vertices));
+    tangledNodes.addGenerator(destination);
+    const std::vector<std::shared_ptr<Individual>> tangled = Mutation::initIndividuals(mutator, representation, GraphBased::GenotypeGenerator(tangledNodes, range), 5, rng);
 
-    ASSERT_THROW(nodeGen.getGeneratorAt(0).initialize(rng), std::runtime_error) << "Should throw since no individual is set";
-    for(size_t idx = 0; idx < 1000; idx++) {
-        ASSERT_TRUE(nodeGen.getGeneratorAt(1).initialize(rng).getScalar<size_t>() < nbActions);
+    for(const std::shared_ptr<const Individual>& vertex: vertices) {
+        EXPECT_TRUE(vertex->isValid());
     }
-
-    
-    std::vector<std::shared_ptr<const Individual>> members = {
-        std::make_shared<Individual>(memberRepresentation),
-        std::make_shared<Individual>(memberRepresentation),
-        std::make_shared<Individual>(memberRepresentation)
-    };
-
-    std::vector<std::shared_ptr<const Individual>> tangled = {
-        std::make_shared<Individual>(representation),
-        std::make_shared<Individual>(representation),
-    };
-
-    std::unique_ptr<GraphBased::GenotypeGenerator> generatorNew = tpgGenerator(*representation, members, tangled);
-    const GraphBased::NodeGenerator& nodeGenNew = generatorNew->getNodeGeneratorAt(0);
-    for(size_t idx = 0; idx < 1000; idx++) {
-        std::shared_ptr<const Individual> member = nodeGenNew.getGeneratorAt(0).initialize(rng).getScalar<std::shared_ptr<const Individual>>();
-        ASSERT_TRUE(member->getIndividualID() < members.size()) << "ID should be 0, 1 or 2";
-
-        Data::DataValue destination = nodeGenNew.getGeneratorAt(1).initialize(rng);
-        if(destination.getElementType() == typeid(size_t)) {
-            ASSERT_TRUE(destination.getScalar<size_t>() < nbActions);
-        } else {
-            std::shared_ptr<const Individual> member = destination.getScalar<std::shared_ptr<const Individual>>();
-            ASSERT_TRUE(member->getIndividualID() - members.size() < tangled.size()) << "ID should be 3 or 4";
-        }
+    for(const std::shared_ptr<const Individual>& vertex: tangled) {
+        EXPECT_TRUE(vertex->isValid());
     }
 }
 

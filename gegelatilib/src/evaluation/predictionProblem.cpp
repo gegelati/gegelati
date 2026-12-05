@@ -60,7 +60,7 @@ std::set<uint64_t> Evaluation::PredictionProblem::computeEvaluationHashes(
   }
 
   // The same seed always draws the same samples.
-  Data::Hash<uint64_t> hasher;
+  Util::Hash<uint64_t> hasher;
   uint64_t seed = hasher(static_cast<int>(mode)) ^ hasher(problemSeed);
   if(mode == Mode::TRAINING) {
     // The training samples change at each generation, the validation and testing samples do not.
@@ -123,7 +123,7 @@ void Evaluation::PredictionProblem::extractMetrics(
   const Individual& individual, Metrics::MetricMap& metrics,
   const std::set<uint64_t>& hashes) const
 {
-  Data::Hash<uint64_t> hasher;
+  Util::Hash<uint64_t> hasher;
 
   // Identifies this set of samples: the metrics of the whole evaluation are stored under this hash.
   uint64_t evaluationHash = 0;

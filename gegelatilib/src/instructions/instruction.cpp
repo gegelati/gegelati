@@ -42,7 +42,7 @@
 #include <valarray>
 
 #include "data/constant.h"
-#include "data/demangle.h"
+#include "util/demangle.h"
 #include "instructions/instruction.h"
 
 using namespace Instructions;

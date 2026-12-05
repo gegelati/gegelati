@@ -2,150 +2,104 @@
 #define DATA_REQUIREMENT_H
 
 #include <memory>
-#include <optional>
-#include <sstream>
-#include <stdexcept>
+#include <ostream>
 #include <string>
-#include <type_traits>
 #include <utility>
+#include <vector>
 
+#include "constraints/constraint.h"
+#include "constraints/unconstrainedData.h"
+#include "data/dataValue.h"
 #include "data/dataView.h"
-#include "dimensions/constraint.h"
 
 namespace Dimensions {
-
 
     /**
      * \brief Describes the shape, element type, and accepted value domain of data.
      *
-     * DataType remains a structural descriptor. Requirement composes it with an
-     * optional type-erased constraint, allowing numeric constraints without imposing
-     * comparison operators on arbitrary DataType values.
+     * DataType remains a structural descriptor. Requirement composes it with a constraint on the values (UnconstrainedData by
+     * default), allowing numeric constraints without imposing comparison operators on arbitrary DataType values.
      */
     class Requirement {
     private:
         /// \brief Structural type required by this requirement.
         Data::DataType dataType;
         /// \brief Value constraint applied after the structural type check.
-        std::shared_ptr<const Constraint> constraint;
+        std::shared_ptr<const Constraints::Constraint> constraint;
 
     public:
-
         /** \brief Constructs an unconstrained requirement with invalid default type metadata. */
-        Requirement(): constraint(std::make_shared<const UnconstrainedData>()) {}
+        Requirement() : constraint(std::make_shared<const Constraints::UnconstrainedData>()) {}
 
         /** \brief Creates a requirement with no value constraint.
          * \param[in] dataType Required shape and element type.
          */
         explicit Requirement(Data::DataType dataType)
-            : dataType(std::move(dataType)),
-                            constraint(std::make_shared<const UnconstrainedData>()) {}
+            : dataType(std::move(dataType)), constraint(std::make_shared<const Constraints::UnconstrainedData>()) {}
 
         /**
          * \brief Creates a requirement with a value constraint.
          * \param[in] dataType Required shape and element type.
-         * \param[in] constraint Constraint that values must satisfy.
+         * \param[in] constraint Constraint that values must satisfy, copied.
          */
-        Requirement(Data::DataType dataType, const Constraint& constraint)
+        Requirement(Data::DataType dataType, const Constraints::Constraint& constraint)
             : dataType(std::move(dataType)), constraint(constraint.cloneSharedPtr()) {}
 
         /**
          * \brief Creates a requirement with a value constraint.
          * \param[in] dataType Required shape and element type.
-         * \param[in] constraint Constraint that values must satisfy as sharedPtr.
+         * \param[in] constraint Constraint that values must satisfy, shared.
          */
-        Requirement(Data::DataType dataType, const std::shared_ptr<const Constraint>& constraint)
+        Requirement(Data::DataType dataType, const std::shared_ptr<const Constraints::Constraint>& constraint)
             : dataType(std::move(dataType)), constraint(constraint) {}
 
         /** \brief Returns the required shape and element type. */
-        const Data::DataType& getDataType() const noexcept {
-            return this->dataType;
-        }
+        const Data::DataType& getDataType() const noexcept;
 
         /**
          * \brief Returns whether a view matches the shape, type, and value constraint.
          * \param[in] view View to validate.
          * \return `true` when the view satisfies this requirement.
          */
-        bool accepts(const Data::DataView& view) const {
-            return view.getElementType() == *this->dataType.elementType && 
-                   view.getType().canContain(this->dataType) &&
-                   this->constraint->accepts(view);
-        }
+        bool accepts(const Data::DataView& view) const;
 
         /** \brief Checks whether this producer requirement satisfies a consumer requirement. */
-        bool isCompatibleWith(const Requirement& consumer) const noexcept {
-            return *this->dataType.elementType == *consumer.getDataType().elementType &&
-                   this->dataType.canContain(consumer.dataType, 0) &&
-                   this->constraint->isCompatibleWith(*consumer.constraint);
-        }
+        bool isCompatibleWith(const Requirement& consumer) const noexcept;
 
         /** \brief Compares both structural type and value constraint.
          * \param[in] other Requirement to compare with.
          * \return `true` when both requirements are equivalent.
          */
-        bool operator==(const Requirement& other) const noexcept {
-            return this->dataType == other.dataType && this->constraint->equals(*other.constraint);
-        }
+        bool operator==(const Requirement& other) const noexcept;
 
         /** \brief Checks whether two requirements differ.
          * \param[in] other Requirement to compare with.
          * \return `true` when the requirements are not equivalent.
          */
-        bool operator!=(const Requirement& other) const noexcept {
-            return !(*this == other);
-        }
+        bool operator!=(const Requirement& other) const noexcept;
 
         /** \brief Returns the value constraint associated with this requirement. */
-        const Constraint& getConstraint() const noexcept {
-            return *this->constraint;
-        }
+        const Constraints::Constraint& getConstraint() const noexcept;
 
         /** \brief Returns a diagnostic string containing the type and constraint. */
-        std::string toString() const {
-            return "Requirement{\n\t" + this->dataType.toString() + ",\n\tRequirement: " + this->constraint->toString() + "\n}";
-        }
+        std::string toString() const;
 
         /** \brief Renders the requirement in a compact model-summary format. */
-        std::string summary() const {
-            return this->dataType.summary() + " in " + this->constraint->toString();
-        }
+        std::string summary() const;
 
         /**
-         * \brief Static method to control if a list of requirement accepts a list of views (1 to 1)
+         * \brief Checks that each requirement accepts the view at the same position (and that there are as many views as requirements).
          */
-        static bool acceptListViews(const std::vector<Requirement>& requirements, const std::vector<Data::DataView>& views) {
-            if(requirements.size() != views.size()) {
-                return false;
-            }
-            for(size_t idx = 0; idx < requirements.size(); idx++) {
-                if(!requirements.at(idx).accepts(views.at(idx))) {
-                    return false;
-                }
-            }
-            return true;
-        }
+        static bool acceptListViews(const std::vector<Requirement>& requirements, const std::vector<Data::DataView>& views);
 
         /**
-         * \brief Static method to control if a list of requirement accepts a list of values (1 to 1)
+         * \brief Checks that each requirement accepts the value at the same position (and that there are as many values as requirements).
          */
-        static bool acceptListValues(const std::vector<Requirement>& requirements, const std::vector<Data::DataValue>& values) {
-            std::vector<Data::DataView> views;
-            for(const Data::DataValue& value: values) {
-                views.push_back(value.view());
-            }
-            return acceptListViews(requirements, views);
-        };
+        static bool acceptListValues(const std::vector<Requirement>& requirements, const std::vector<Data::DataValue>& values);
     };
 
-
-    /**
-     * \brief operator for printing
-     */
-    inline std::ostream& operator<<(std::ostream& os, const Requirement& requirement) {
-        return os << requirement.toString();
-    }
-
+    /// \brief Prints the requirement (see Requirement::toString).
+    std::ostream& operator<<(std::ostream& os, const Requirement& requirement);
 
 } // namespace Dimensions
 

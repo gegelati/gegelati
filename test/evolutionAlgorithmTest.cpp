@@ -53,14 +53,17 @@
 #include "metrics/rewardsMetric.h"
 
 #include "evolution/basicEvolutionConfig.h"
-#include "learn/tpgGenerator.h"
 #include "evaluation/dataset.h"
 #include "evolution/originTPGEvolutionConfig.h"
 #include "evolution/steps/exportStep.h"
 #include "evolution/steps/lambdaStep.h"
 #include "evolution/steps/logModule.h"
 
-#include "dimensions/individualValueGenerator.h"
+#include "activationFunctions/argMax.h"
+#include "generators/individualValueGenerator.h"
+#include "generators/listUniformGenerator.h"
+#include "generators/multiGenerator.h"
+#include "generators/numericUniformGenerator.h"
 
 #include "representations/LGP.h"
 #include "representations/TPG.h"
@@ -124,7 +127,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionLGP) {
 
     // Create representation
     auto lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
-    lgpRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
+    lgpRep->addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
 
 
     // Create Mutator and breeder
@@ -192,7 +195,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionLGP2) {
 
     // Create representation
     auto lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
-    lgpRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
+    lgpRep->addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
     
     // Create evaluationAgent
     auto problem = std::make_shared<Evaluation::ReinforcementProblem>(le, 3);
@@ -225,7 +228,7 @@ TEST_F(EvolutionAlgorithmTest, predictionEvolution) {
     }
 
     auto lgpRep = std::make_shared<Representations::LGP>(inputDimensions, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({2}), 10, 20);
-    lgpRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
+    lgpRep->addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(lgpRep->getDimensionFlow().getOutputDimension()));
 
     Evolution::BasicEvolutionConfig basic;
     basic.representation = lgpRep;
@@ -280,8 +283,13 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
     std::map<uint64_t, double> individualFitnessLGP = assigner.assignFitness(evaluationResultsLGP);
 
     // Initialize TPG population
+    // Each node bids with a member picked in the LGP population, for an action.
     std::vector<std::shared_ptr<const Individual>> members = resolve(index, parentSelection.select(individualFitnessLGP, nbOffspring, rng));
-    std::vector<std::shared_ptr<Individual>> individualsTPG = Mutation::initIndividuals(mutator, tpgRep, *tpgGenerator(*tpgRep, members, {}), sizePopulation, rng);
+    const std::pair<size_t, size_t> tpgRange = tpgRep->getGenotypeConstraint().getRangeAt(0);
+    GraphBased::NodeGenerator initNodes;
+    initNodes.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(members));
+    initNodes.addGenerator(Generators::NumericUniformGenerator<size_t>(0, tpgRep->getNbActions() - 1));
+    std::vector<std::shared_ptr<Individual>> individualsTPG = Mutation::initIndividuals(mutator, tpgRep, GraphBased::GenotypeGenerator(initNodes, tpgRange), sizePopulation, rng);
     std::vector<std::shared_ptr<const Individual>> populationTPG(individualsTPG.begin(), individualsTPG.end());
     addToIndex(index, populationTPG);
     std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>> evaluationResultsTPG = 
@@ -313,7 +321,14 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
         
         std::vector<std::shared_ptr<const Individual>> members = resolve(index, parentSelection.select(individualFitnessLGP, nbOffspring, rng));
         std::vector<std::shared_ptr<const Individual>> tangleds = resolve(index, parentSelection.select(individualFitnessTPG, nbOffspring, rng));
-        Mutation::mutateIndividuals(mutator, offspringTPG, *tpgGenerator(*tpgRep, members, tangleds), rng);
+        // A mutated node bids with a member picked in the LGP population, for an action or, sometimes, a selected TPG.
+        GraphBased::NodeGenerator nodes;
+        nodes.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(members));
+        Generators::MultiGenerator destination;
+        destination.addGenerator(Generators::NumericUniformGenerator<size_t>(0, tpgRep->getNbActions() - 1), 0.999);
+        destination.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(tangleds), 0.001);
+        nodes.addGenerator(destination);
+        Mutation::mutateIndividuals(mutator, offspringTPG, GraphBased::GenotypeGenerator(nodes, tpgRange), rng);
         // TPG Evolution : evaluation
         std::vector<std::shared_ptr<const Individual>> evaluatedIndividualsTPG(populationTPG);
         evaluatedIndividualsTPG.insert(evaluatedIndividualsTPG.end(), offspringTPG.begin(), offspringTPG.end());
@@ -345,8 +360,8 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP2) {
 
     /** CUSTOM GENERATOR **/
     GraphBased::NodeGenerator bidNodes;
-    bidNodes.addGenerator(Dimensions::IndividualValueGenerator(lgpRep, std::make_shared<Mutation::PointMutator>(0.5, 0.1, 0.1)));
-    bidNodes.addGenerator(Dimensions::NumericUniformGenerator<size_t>(0, 3 - 1));
+    bidNodes.addGenerator(Generators::IndividualValueGenerator(lgpRep, std::make_shared<Mutation::PointMutator>(0.5, 0.1, 0.1)));
+    bidNodes.addGenerator(Generators::NumericUniformGenerator<size_t>(0, 3 - 1));
     GraphBased::GenotypeGenerator customGenerator(bidNodes, std::make_pair(2U, 10U), std::make_pair(2U, 2U));
     /** CUSTOM GENERATOR **/
 
@@ -557,7 +572,7 @@ TEST_F(EvolutionAlgorithmTest, originTPGSettingsAreChecked) {
 
     // The representation must be a TPG, and the members are required.
     auto policyRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
-    policyRep->addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(policyRep->getDimensionFlow().getOutputDimension()));
+    policyRep->addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(policyRep->getDimensionFlow().getOutputDimension()));
     Evolution::OriginTPGEvolutionConfig notTPG = tpg;
     notTPG.representation = policyRep;
     EXPECT_THROW(notTPG.buildModule(), std::runtime_error) << "The population is not made of TPG";

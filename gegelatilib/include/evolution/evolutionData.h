@@ -12,7 +12,7 @@
 #include <typeinfo>
 #include <utility>
 
-#include "data/demangle.h"
+#include "util/demangle.h"
 #include "evolution/entry.h"
 #include "rng/rng.h"
 #include "util/stopwatch.h"
@@ -148,8 +148,8 @@ namespace Evolution {
                 throw std::runtime_error("Evolution::EvolutionData::get: no data named " + name);
             }
             if(it->second->type() != std::type_index(typeid(T))) {
-                throw std::runtime_error("Evolution::EvolutionData::get: data " + name + " is not a " + Data::demangle(typeid(T).name()) + " but a "
-                                         + Data::demangle(it->second->type().name()));
+                throw std::runtime_error("Evolution::EvolutionData::get: data " + name + " is not a " + Util::demangle(typeid(T).name()) + " but a "
+                                         + Util::demangle(it->second->type().name()));
             }
             return static_cast<const Entry<T>&>(*it->second).value();
         }

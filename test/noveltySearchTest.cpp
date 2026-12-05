@@ -41,14 +41,14 @@ class FakeVectorMetric2: public Metrics::VectorMetric {
                 for(size_t idx = 0; idx < hash; idx++) {
                     this->values.push_back(idx);
                 }
-                this->ranges.assign(hash, Dimensions::NumericRange<double>::unbounded());
+                this->ranges.assign(hash, Constraints::NumericRange<double>::unbounded());
             }
 };
 
 /// Vector metric with bounded ranges
 class BoundedVectorMetric: public Metrics::VectorMetric {
     public:
-    BoundedVectorMetric(std::vector<double> values, std::vector<Dimensions::NumericRange<double>> ranges): Metrics::VectorMetric(ranges) {this->values = values;};
+    BoundedVectorMetric(std::vector<double> values, std::vector<Constraints::NumericRange<double>> ranges): Metrics::VectorMetric(ranges) {this->values = values;};
     std::unique_ptr<Metric> cloneEmptyPtr() const override {return std::make_unique<BoundedVectorMetric>(this->values, this->ranges);};
     std::string toString(std::string prefix = "") const override {return "";};
 };
@@ -77,7 +77,7 @@ static std::unique_ptr<Metrics::MetricMap> makeMetricMap(std::unique_ptr<Metrics
 
 TEST(DescriptorTest, averageVectorDescriptor)
 {
-    const std::vector<Dimensions::NumericRange<double>> ranges{Dimensions::NumericRange<double>::between(0.0, 1.0), Dimensions::NumericRange<double>::atLeast(2.0)};
+    const std::vector<Constraints::NumericRange<double>> ranges{Constraints::NumericRange<double>::between(0.0, 1.0), Constraints::NumericRange<double>::atLeast(2.0)};
     auto map = makeMetricMap(std::make_unique<BoundedVectorMetric>(std::vector<double>{1.0, 4.0}, ranges), 3);
     Descriptors::AverageVectorDescriptor descriptor;
     const uint64_t metricHash = BoundedVectorMetric({}, {}).hash();

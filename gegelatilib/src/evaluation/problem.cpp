@@ -29,7 +29,7 @@ std::set<uint64_t> Evaluation::Problem::computeEvaluationHashes(
   std::set<uint64_t> hashes;
 
   // Compute baseHash
-  Data::Hash<uint64_t> hasher;
+  Util::Hash<uint64_t> hasher;
   uint64_t baseHash = hasher(static_cast<int>(mode)) ^ hasher(problemSeed);
   if(mode == Mode::TRAINING) { 
       // In training, hash should take into consideration the generation number, else not (we don't want validation to change between generations).

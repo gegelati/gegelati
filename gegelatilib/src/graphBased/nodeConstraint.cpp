@@ -1,17 +1,17 @@
 #include "graphBased/nodeConstraint.h"
             
             
-void GraphBased::NodeConstraint::addConstraint(std::shared_ptr<const Dimensions::Constraint> constraint)
+void GraphBased::NodeConstraint::addConstraint(std::shared_ptr<const Constraints::Constraint> constraint)
 {
     this->constraints.push_back(constraint);
 }
 
-void GraphBased::NodeConstraint::addConstraint(const Dimensions::Constraint& constraint)
+void GraphBased::NodeConstraint::addConstraint(const Constraints::Constraint& constraint)
 {
     this->addConstraint(constraint.cloneSharedPtr());
 }
 
-const Dimensions::Constraint& GraphBased::NodeConstraint::getConstraintAt(size_t idxValue) const
+const Constraints::Constraint& GraphBased::NodeConstraint::getConstraintAt(size_t idxValue) const
 {
     if(idxValue >= this->constraints.size()) {
         throw std::runtime_error("GraphBased::NodeConstraint::getConstraintAt: index out of bounds.");

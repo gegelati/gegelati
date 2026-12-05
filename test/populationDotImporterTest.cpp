@@ -7,6 +7,9 @@
 #include "evolution/evolutionData.h"
 #include "evolution/originTPGEvolutionConfig.h"
 #include "fitnessAssignment/defaultAssigner.h"
+#include "generators/listUniformGenerator.h"
+#include "generators/multiGenerator.h"
+#include "generators/numericUniformGenerator.h"
 #include "metrics/rewardsMetric.h"
 #include "file/populationDotExporter.h"
 #include "file/populationDotImporter.h"
@@ -14,7 +17,6 @@
 #include "instructions/set.h"
 #include "learn/fakeRepresentation.h"
 #include "learn/stickGameWithOpponent.h"
-#include "learn/tpgGenerator.h"
 #include "mutation/pointMutator.h"
 #include "representations/LGP.h"
 #include "representations/TPG.h"
@@ -46,9 +48,23 @@ class PopulationDotImporterTest : public ::testing::Test
         Mutation::PointMutator mutator(0.5, 0.5, 0.5);
         const std::vector<std::shared_ptr<Individual>> members = Mutation::initIndividuals(mutator, lgpRep, GraphBased::GenotypeGenerator(lgpRep->getGenotypeConstraint()), 6, rng);
         const std::vector<std::shared_ptr<const Individual>> constMembers(members.begin(), members.end());
-        const std::vector<std::shared_ptr<Individual>> vertices = Mutation::initIndividuals(mutator, tpgRep, *tpgGenerator(*tpgRep, constMembers, {}), 3, rng);
+        const std::pair<size_t, size_t> range = tpgRep->getGenotypeConstraint().getRangeAt(0);
+
+        // Vertices bidding with the members for actions.
+        GraphBased::NodeGenerator actionNodes;
+        actionNodes.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(constMembers));
+        actionNodes.addGenerator(Generators::NumericUniformGenerator<size_t>(0, tpgRep->getNbActions() - 1));
+        const std::vector<std::shared_ptr<Individual>> vertices = Mutation::initIndividuals(mutator, tpgRep, GraphBased::GenotypeGenerator(actionNodes, range), 3, rng);
         const std::vector<std::shared_ptr<const Individual>> constVertices(vertices.begin(), vertices.end());
-        const std::vector<std::shared_ptr<Individual>> tangled = Mutation::initIndividuals(mutator, tpgRep, *tpgGenerator(*tpgRep, constMembers, constVertices), 3, rng);
+
+        // Vertices bidding with the members for actions or, sometimes, for the first vertices.
+        GraphBased::NodeGenerator tangledNodes;
+        tangledNodes.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(constMembers));
+        Generators::MultiGenerator destination;
+        destination.addGenerator(Generators::NumericUniformGenerator<size_t>(0, tpgRep->getNbActions() - 1), 0.999);
+        destination.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(constVertices), 0.001);
+        tangledNodes.addGenerator(destination);
+        const std::vector<std::shared_ptr<Individual>> tangled = Mutation::initIndividuals(mutator, tpgRep, GraphBased::GenotypeGenerator(tangledNodes, range), 3, rng);
         roots.assign(vertices.begin(), vertices.end());
         roots.insert(roots.end(), tangled.begin(), tangled.end());
     }

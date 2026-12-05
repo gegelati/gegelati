@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "dimensions/numericRange.h"
+#include "constraints/numericRange.h"
 #include "metrics/metricMap.h"
 #include "util/named.h"
 
@@ -24,8 +24,8 @@ namespace Descriptors {
         /**
          * \brief Smallest range containing two ranges: a bound is missing if it is missing in one of them.
          */
-        static Dimensions::NumericRange<double> hull(const Dimensions::NumericRange<double>& a, const Dimensions::NumericRange<double>& b) {
-            Dimensions::NumericRange<double> result;
+        static Constraints::NumericRange<double> hull(const Constraints::NumericRange<double>& a, const Constraints::NumericRange<double>& b) {
+            Constraints::NumericRange<double> result;
             if(a.minimum && b.minimum) {
                 result.minimum = std::min(*a.minimum, *b.minimum);
             }
@@ -59,7 +59,7 @@ namespace Descriptors {
          * \param[in] metrics the metrics of an individual.
          * \param[in] metricHash the hash of the metric the descriptor is computed from.
          */
-        virtual std::vector<Dimensions::NumericRange<double>> ranges(Metrics::MetricMap& metrics, uint64_t metricHash) const = 0;
+        virtual std::vector<Constraints::NumericRange<double>> ranges(Metrics::MetricMap& metrics, uint64_t metricHash) const = 0;
 
         /**
          * \brief Return the number of descriptor values.

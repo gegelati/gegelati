@@ -11,20 +11,20 @@
 #include <type_traits>
 #include <utility>
 
-#include "dimensions/constraint.h"
-#include "rng/rng.h"
-namespace Dimensions {
+#include "constraints/constraint.h"
+#include "constraints/unconstrainedData.h"
+#include "generators/numericUniformGenerator.h"
+#include "util/demangle.h"
+
+namespace Constraints {
 
     /**
-     * \brief intermediate class for cast detection with any type T
-     */
-    struct NumericRangeBase : Constraint {};
-
-    /**
-     * \brief Constraint structure for numeric types storing ranges of accepted numbers
+     * \brief Constraint on numbers of type T: every element must be between an optional minimum and an optional maximum.
+     *
+     * As a producer, it is compatible with a NumericRange of the same type containing it, and with UnconstrainedData.
      */
     template <typename T>
-    struct NumericRange final : NumericRangeBase {
+    struct NumericRange final : Constraint {
         /// \brief Numeric type constrained by this range.
         static_assert(std::is_arithmetic_v<T>, "NumericRange requires an arithmetic type.");
 
@@ -143,14 +143,14 @@ namespace Dimensions {
          * Inherited from Constraint, samples uniformly in the range. A missing bound takes the value of the other bound, or 0 if both are
          * missing, so the generator of an unbounded range gives 0. A warning is written once per type.
          */
-        std::unique_ptr<DataValueGenerator> makeGenerator() const override {
+        std::unique_ptr<Generators::DataValueGenerator> makeGenerator() const override {
             static std::atomic<bool> warned{false};
             if ((!this->minimum || !this->maximum) && !warned.exchange(true)) {
-                std::cerr << "Warning: Dimensions::NumericRange::makeGenerator: " << this->toString()
+                std::cerr << "Warning: Constraints::NumericRange::makeGenerator: " << this->toString()
                           << " has a missing bound, the generator uses the other bound or 0. Give a generator to get other values." << std::endl;
             }
             const T low = this->minimum.value_or(this->maximum.value_or(T{}));
-            return std::make_unique<NumericUniformGenerator<T>>(low, this->maximum.value_or(low));
+            return std::make_unique<Generators::NumericUniformGenerator<T>>(low, this->maximum.value_or(low));
         }
 
         /// \brief Returns the inclusive bounds as a diagnostic string.
@@ -174,6 +174,6 @@ namespace Dimensions {
         }
     };
 
-} // namespace Data
+} // namespace Constraints
 
 #endif // NUMERIC_RANGE_H

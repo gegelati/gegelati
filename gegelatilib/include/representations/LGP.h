@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "constraints/numericRange.h"
 #include "representations/representation.h"
 #include "instructions/set.h"
 
@@ -104,7 +105,7 @@
              */
             LGP(const std::vector<Dimensions::Requirement>& inputDimensions, const Data::DataType& registersType, const Instructions::Set& iSet, const Data::DataType& outputRegistersType, size_t nbLinesMin, size_t nbLinesMax = 0, std::string representationName = "LGP", std::string representationColor = "#922DB4")
                 : Representation(
-                    inputDimensions, Dimensions::Requirement(outputRegistersType, Dimensions::NumericRange<double>::unbounded()), 
+                    inputDimensions, Dimensions::Requirement(outputRegistersType, Constraints::NumericRange<double>::unbounded()), 
                     representationName, representationColor), outputRegistersType{outputRegistersType},
                     registersType{registersType}, nbLinesMin{nbLinesMin}, nbLinesMax{nbLinesMax} {
                 if(outputRegistersType.totalElements() > this->registersType.totalElements()) {

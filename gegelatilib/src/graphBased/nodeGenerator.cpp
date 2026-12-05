@@ -1,16 +1,16 @@
 #include "graphBased/nodeGenerator.h"
             
             
-void GraphBased::NodeGenerator::addGenerator(std::unique_ptr<Dimensions::DataValueGenerator> generator)
+void GraphBased::NodeGenerator::addGenerator(std::unique_ptr<Generators::DataValueGenerator> generator)
 {
     this->generators.push_back(std::move(generator));
 }
-void GraphBased::NodeGenerator::addGenerator(const Dimensions::DataValueGenerator& generator)
+void GraphBased::NodeGenerator::addGenerator(const Generators::DataValueGenerator& generator)
 {
     this->addGenerator(std::move(generator.cloneUniquePtr()));
 }
 
-const Dimensions::DataValueGenerator& GraphBased::NodeGenerator::getGeneratorAt(size_t idxValue) const
+const Generators::DataValueGenerator& GraphBased::NodeGenerator::getGeneratorAt(size_t idxValue) const
 {
     if(idxValue >= this->generators.size()) {
         throw std::runtime_error("GraphBased::NodeGenerator::getGeneratorAt: index out of bounds.");

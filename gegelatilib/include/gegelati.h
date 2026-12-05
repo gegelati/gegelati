@@ -41,18 +41,32 @@
 #include <data/dataType.h>
 #include <data/dataValue.h>
 #include <data/dataView.h>
-#include <data/demangle.h>
-#include <data/hash.h>
 
 // Dimensions
-#include <dimensions/activationFunctions.h>
-#include <dimensions/constraint.h>
-#include <dimensions/dataValueGenerator.h>
 #include <dimensions/dimensionFlow.h>
-#include <dimensions/individualArchiveValueGenerator.h>
-#include <dimensions/individualValueGenerator.h>
-#include <dimensions/numericRange.h>
 #include <dimensions/requirement.h>
+
+// Constraints
+#include <constraints/constraint.h>
+#include <constraints/individualConstraint.h>
+#include <constraints/multiConstraint.h>
+#include <constraints/numericRange.h>
+#include <constraints/unconstrainedData.h>
+
+// Generators
+#include <generators/dataValueGenerator.h>
+#include <generators/individualValueArchiveGenerator.h>
+#include <generators/individualValueGenerator.h>
+#include <generators/listUniformGenerator.h>
+#include <generators/multiGenerator.h>
+#include <generators/numericUniformGenerator.h>
+
+// Activation functions
+#include <activationFunctions/activationFunction.h>
+#include <activationFunctions/argMax.h>
+#include <activationFunctions/sigmoid.h>
+#include <activationFunctions/sum.h>
+#include <activationFunctions/tanh.h>
 
 // Evaluation
 #include <evaluation/dataset.h>
@@ -151,7 +165,9 @@
 
 // Utilities
 #include <util/counterReset.h>
+#include <util/demangle.h>
 #include <util/genericComparator.h>
+#include <util/hash.h>
 #include <util/individualUtils.h>
 #include <util/stopwatch.h>
 #include <util/timestamp.h>

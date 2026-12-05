@@ -56,7 +56,7 @@ std::string Evolution::EvolutionData::summary() const
         } else if(entry->generation() == initGeneration) {
             age = "stored at initialization";
         }
-        std::string type = Data::demangle(entry->type().name());
+        std::string type = Util::demangle(entry->type().name());
         if(type.size() > maxTypeSize) {
             type = type.substr(0, maxTypeSize - 3) + "...";
         }

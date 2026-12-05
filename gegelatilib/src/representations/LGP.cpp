@@ -37,15 +37,15 @@ void Representations::LGP::setGenotypeConstraint()
     GraphBased::NodeConstraint instructionNodes;
 
     // Value Requirements for register
-    instructionNodes.addConstraint(Dimensions::NumericRange<size_t>::between(0, this->registersType.totalElements() - 1));
+    instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->registersType.totalElements() - 1));
     
     // Value requirements for instruction
-    instructionNodes.addConstraint(Dimensions::NumericRange<size_t>::between(0, this->iSet.getNbInstructions() - 1));
+    instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->iSet.getNbInstructions() - 1));
 
     // Value requirements for input type and index
     for(size_t idx = 0; idx < this->iSet.getMaxNbOperands(); idx++) {
-        instructionNodes.addConstraint(Dimensions::NumericRange<size_t>::between(0, this->dimensionFlow.getInputDimensions().size() + 1 - 1));
-        instructionNodes.addConstraint(Dimensions::NumericRange<size_t>::between(0, this->largestAddressSpace - 1));
+        instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->dimensionFlow.getInputDimensions().size() + 1 - 1));
+        instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->largestAddressSpace - 1));
     }
 
     this->genotypeConstraint = std::make_unique<GraphBased::GenotypeConstraint>(instructionNodes, this->nbLinesMin, this->nbLinesMax);

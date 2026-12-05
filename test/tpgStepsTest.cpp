@@ -3,12 +3,15 @@
 #include <algorithm>
 
 #include "evolution/basicEvolutionConfig.h"
-#include "learn/populationNames.h"
 #include "evolution/module.h"
 #include "evolution/originTPGEvolutionConfig.h"
 #include "evolution/steps/tpgSteps.h"
+#include "instructions/lambdaInstruction.h"
+#include "instructions/set.h"
 #include "metrics/inputMetric.h"
 #include "mutation/pointMutator.h"
+#include "representations/LGP.h"
+#include "representations/TPG.h"
 
 #include "learn/fakeRepresentation.h"
 #include "util/counterReset.h"
@@ -58,7 +61,7 @@ class TPGStepsTest : public ::testing::Test
     std::shared_ptr<Representations::FakeRepresentation> memberRep = std::make_shared<Representations::FakeRepresentation>();
     std::shared_ptr<const Individual> member;
     // Keys of the population of roots.
-    const Evolution::BasicEvolutionConfig::Names roots{namesOf("Roots")};
+    const Evolution::BasicEvolutionConfig::Names roots;
 
     // Keys of data of the steps.
     const std::string archiveKey{"archive"};
@@ -252,7 +255,7 @@ TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
 TEST_F(TPGStepsTest, mutateVerticesStep)
 {
     auto transfer = std::make_shared<Mutation::NodeTransferMutation>(0.1, 0.7, 0.7);
-    const Evolution::BasicEvolutionConfig::Names vertices(namesOf("Vertices"));
+    const Evolution::BasicEvolutionConfig::Names vertices;
     const auto offspring = vertices.offspring;
     const std::string generatorKey("VertexGenerator");
 
@@ -285,12 +288,59 @@ TEST_F(TPGStepsTest, protectAggregatedIgnoresSelfReferences)
     vertex->setGenotype(std::make_unique<GraphBased::Genotype>());
 }
 
-TEST_F(TPGStepsTest, updateGeneratorRequiresATPG)
+TEST_F(TPGStepsTest, updateGeneratorStep)
 {
+    // Representations of the vertices (a TPG) and of the members (an LGP, whose members can be created by the member mutator).
+    const std::vector<Dimensions::Requirement> inputs{Dimensions::Requirement(Data::DataType::type<double>({4}))};
+    Instructions::Set set;
+    set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>([](double a, double b) -> double { return a + b; }));
+    const std::shared_ptr<const Representations::Representation> members = std::make_shared<Representations::LGP>(inputs, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({1}), 1, 10);
+    const size_t nbActions = 3;
+    const std::shared_ptr<const Representations::TPG> tpg = std::make_shared<Representations::TPG>(inputs, nbActions, 2, 10);
+    const std::shared_ptr<Mutation::Mutator> mutator = std::make_shared<Mutation::PointMutator>(0.5, 0.5, 0.5);
     Evolution::EvolutionData data;
-    data.set(rep->getName(), std::shared_ptr<const Representations::Representation>(rep));
-    Evolution::UpdateGeneratorStep update("Generator", rep->getName(), rep->getName(), "MemberMutator");
-    EXPECT_THROW(update.apply(data), std::runtime_error);
+    data.set(tpg->getName(), std::shared_ptr<const Representations::Representation>(tpg));
+    data.set(members->getName(), members);
+    data.set(mutator->getName(), mutator);
+    RNG::RNG rng;
+
+    // The representation of the vertices must be a TPG.
+    EXPECT_THROW(Evolution::UpdateGeneratorStep("Generator", members->getName(), members->getName(), mutator->getName()).apply(data), std::runtime_error);
+
+    // Without vertices, each node has a new member and an action, and new vertices start with the minimum number of nodes.
+    Evolution::UpdateGeneratorStep("Generator", tpg->getName(), members->getName(), mutator->getName()).apply(data);
+    const std::shared_ptr<GraphBased::GenotypeGenerator> generator = data.get<GraphBased::GenotypeGenerator>("Generator");
+    ASSERT_EQ(generator->size(), 1U);
+    EXPECT_EQ(generator->getInitRangeAt(0), (std::pair<size_t, size_t>(2, 2)));
+    EXPECT_EQ(generator->getMutationRangeAt(0), (std::pair<size_t, size_t>(2, 10)));
+    const GraphBased::NodeGenerator& nodes = generator->getNodeGeneratorAt(0);
+    ASSERT_EQ(nodes.size(), 2U);
+    for(size_t idx = 0; idx < 100; idx++) {
+        const std::shared_ptr<const Individual> member = nodes.getGeneratorAt(0).initialize(rng).getScalar<std::shared_ptr<const Individual>>();
+        ASSERT_EQ(&member->getRepresentation(), members.get());
+        ASSERT_LT(nodes.getGeneratorAt(1).initialize(rng).getScalar<size_t>(), nbActions);
+    }
+
+    // With vertices, the destination is an action or one of the vertices.
+    const std::vector<std::shared_ptr<Individual>> vertices = Mutation::initIndividuals(*mutator, tpg, *generator, 2, rng);
+    data.set("Vertices", std::make_shared<std::vector<std::shared_ptr<Individual>>>(vertices));
+    Evolution::UpdateGeneratorStep("Generator", tpg->getName(), members->getName(), mutator->getName(), "", "Vertices", 0.5).apply(data);
+    const Generators::DataValueGenerator& destinations = data.get<GraphBased::GenotypeGenerator>("Generator")->getNodeGeneratorAt(0).getGeneratorAt(1);
+    bool actionSampled = false;
+    bool vertexSampled = false;
+    for(size_t idx = 0; idx < 100; idx++) {
+        const Data::DataValue destination = destinations.initialize(rng);
+        if(destination.getElementType() == typeid(size_t)) {
+            ASSERT_LT(destination.getScalar<size_t>(), nbActions);
+            actionSampled = true;
+        } else {
+            const std::shared_ptr<const Individual> vertex = destination.getScalar<std::shared_ptr<const Individual>>();
+            ASSERT_TRUE(vertex == vertices[0] || vertex == vertices[1]);
+            vertexSampled = true;
+        }
+    }
+    EXPECT_TRUE(actionSampled);
+    EXPECT_TRUE(vertexSampled);
 }
 
 TEST_F(TPGStepsTest, transferWithoutPotentialNodes)

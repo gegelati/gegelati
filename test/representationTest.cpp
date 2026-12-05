@@ -42,7 +42,11 @@
 #include <numeric>
 
 #include "representations/representation.h"
-#include "dimensions/numericRange.h"
+#include "activationFunctions/argMax.h"
+#include "activationFunctions/tanh.h"
+#include "constraints/numericRange.h"
+#include "constraints/individualConstraint.h"
+#include "constraints/multiConstraint.h"
 
 #include "individual.h"
 #include "learn/fakeRepresentation.h"
@@ -96,10 +100,10 @@ TEST_F(RepresentationTest, setDimensions)
 {
 
     std::vector<Dimensions::Requirement> inputSources {
-        Dimensions::Requirement(Data::DataType::type<double>({4}), Dimensions::NumericRange<double>::atLeast(1)),
+        Dimensions::Requirement(Data::DataType::type<double>({4}), Constraints::NumericRange<double>::atLeast(1)),
         Dimensions::Requirement(Data::DataType::type<double>({8})),
     };
-    Dimensions::Requirement outputSource = Dimensions::Requirement(Data::DataType::type<double>(),Dimensions::NumericRange<double>::between(-1, 1));
+    Dimensions::Requirement outputSource = Dimensions::Requirement(Data::DataType::type<double>(),Constraints::NumericRange<double>::between(-1, 1));
 
     Representations::FakeRepresentation representation(inputSources, outputSource);
 
@@ -118,15 +122,15 @@ TEST_F(RepresentationTest, addOutputFunction)
 {
     Representations::FakeRepresentation representation({inputType}, outputType);
 
-    ASSERT_NO_THROW(representation.addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(representation.getDimensionFlow().getOutputDimension()))) << "Should not fail to add function";
-    ASSERT_THROW(representation.addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::Tanh<double>>(inputType)), std::runtime_error) << "Should not fail to add function";
+    ASSERT_NO_THROW(representation.addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(representation.getDimensionFlow().getOutputDimension()))) << "Should not fail to add function";
+    ASSERT_THROW(representation.addOutputFunction(std::make_unique<ActivationFunctions::Tanh<double>>(inputType)), std::runtime_error) << "Should not fail to add function";
 
 }
 
 TEST_F(RepresentationTest, isValid)
 {
-    Dimensions::Requirement customOutput = Dimensions::Requirement(Data::DataType::type<size_t>(), Dimensions::NumericRange<size_t>::between(1, 1));
-    Dimensions::Requirement customInput = Dimensions::Requirement(Data::DataType::type<double>({4}), Dimensions::NumericRange<double>::between(-10, 10));
+    Dimensions::Requirement customOutput = Dimensions::Requirement(Data::DataType::type<size_t>(), Constraints::NumericRange<size_t>::between(1, 1));
+    Dimensions::Requirement customInput = Dimensions::Requirement(Data::DataType::type<double>({4}), Constraints::NumericRange<double>::between(-10, 10));
     auto representation = std::make_shared<Representations::FakeRepresentation>(std::vector<Dimensions::Requirement>{customInput}, customOutput);
     std::unique_ptr<GraphBased::GenotypeConstraint>& genotypeConstraint = representation->getGenotypeConstraintMut();
     GraphBased::Genotype genotype;
@@ -138,7 +142,7 @@ TEST_F(RepresentationTest, isValid)
     ASSERT_TRUE(representation->isValid(genotype)) << "Should be valid with empty genotypeConstraint";
 
     GraphBased::NodeConstraint constraint0;
-    constraint0.addConstraint(Dimensions::UnconstrainedData());
+    constraint0.addConstraint(Constraints::UnconstrainedData());
     genotypeConstraint->addNodeConstraint(constraint0, 2);
     ASSERT_FALSE(representation->isValid(genotype)) << "Should not be valid";
 
@@ -160,8 +164,10 @@ TEST_F(RepresentationTest, isValid)
     group.addNode(std::make_unique<GraphBased::GPNode>(std::vector<double>{2.6}));
     ASSERT_TRUE(representation->isValid(genotype)) << "Should be valid again";
 
+    // A number, or an individual using the inputs of the representation and returning a number.
     GraphBased::NodeConstraint constraint1;
-    constraint1.addConstraint(Dimensions::NumericRange<size_t>::between(1, 1));
+    const Constraints::NumericRange<size_t> one = Constraints::NumericRange<size_t>::between(1, 1);
+    constraint1.addConstraint(Constraints::MultiConstraint({one.cloneSharedPtr(), Constraints::IndividualConstraint({customInput}, one).cloneSharedPtr()}));
     genotypeConstraint->addNodeConstraint(constraint1, 1, 5);
     ASSERT_FALSE(representation->isValid(genotype)) << "Should be not valid anymore";
 
@@ -195,7 +201,7 @@ TEST_F(RepresentationTest, isValid)
 
     {
         // Wrong output type of individual
-        Dimensions::Requirement customOutput1 = Dimensions::Requirement(Data::DataType::type<size_t>(),Dimensions::NumericRange<size_t>::between(0, 2));
+        Dimensions::Requirement customOutput1 = Dimensions::Requirement(Data::DataType::type<size_t>(),Constraints::NumericRange<size_t>::between(0, 2));
         auto representation2 = std::make_shared<Representations::FakeRepresentation>(std::vector<Dimensions::Requirement>{customInput}, customOutput1);
         std::shared_ptr<Individual> individual2 = std::make_shared<Individual>(representation2);
         individual2->setGenotype(boringGenotype->cloneUniquePtr());
@@ -208,7 +214,7 @@ TEST_F(RepresentationTest, isValid)
 
     {
         // Too big but good output type of individual
-        Dimensions::Requirement customOutput1 = Dimensions::Requirement(Data::DataType::type<size_t>({3}), Dimensions::NumericRange<size_t>::between(1, 1));
+        Dimensions::Requirement customOutput1 = Dimensions::Requirement(Data::DataType::type<size_t>({3}), Constraints::NumericRange<size_t>::between(1, 1));
         auto representation2 = std::make_shared<Representations::FakeRepresentation>(std::vector<Dimensions::Requirement>{customInput}, customOutput1);
         std::shared_ptr<Individual> individual2 = std::make_shared<Individual>(representation2);
         individual2->setGenotype(boringGenotype->cloneUniquePtr());
@@ -231,7 +237,7 @@ TEST_F(RepresentationTest, isValid)
 
     
     // Good intput type of individuals, even if smaller
-    Dimensions::Requirement customInput2 = Dimensions::Requirement(Data::DataType::type<double>({3}), Dimensions::NumericRange<double>::between(-20, 20));
+    Dimensions::Requirement customInput2 = Dimensions::Requirement(Data::DataType::type<double>({3}), Constraints::NumericRange<double>::between(-20, 20));
     auto representation4 = std::make_shared<Representations::FakeRepresentation>(std::vector<Dimensions::Requirement>{customInput2}, customOutput);
     std::shared_ptr<Individual> individual4 = std::make_shared<Individual>(representation4);
     individual4->setGenotype(boringGenotype->cloneUniquePtr());
@@ -243,7 +249,7 @@ TEST_F(RepresentationTest, isValid)
     group2.removeNode(1);
 
     // wrong range should not work
-    Dimensions::Requirement customInput3 = Dimensions::Requirement(Data::DataType::type<double>({4}), Dimensions::NumericRange<double>::between(-5, 5));
+    Dimensions::Requirement customInput3 = Dimensions::Requirement(Data::DataType::type<double>({4}), Constraints::NumericRange<double>::between(-5, 5));
     auto representation5 = std::make_shared<Representations::FakeRepresentation>(std::vector<Dimensions::Requirement>{customInput3}, customOutput);
     std::shared_ptr<Individual> individual5 = std::make_shared<Individual>(representation5);
     individual5->setGenotype(boringGenotype->cloneUniquePtr());
@@ -280,7 +286,7 @@ TEST_F(RepresentationTest, execute)
     Data::DataValue input3 = Data::DataValue::zeros<double>({10, 2});
     ASSERT_THROW(representation.execute(genotype, {input3.view()}), std::runtime_error) << "Should have throw";
     
-    representation.addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::Tanh<double>>(representation.getDimensionFlow().getOutputDimension()));
+    representation.addOutputFunction(std::make_unique<ActivationFunctions::Tanh<double>>(representation.getDimensionFlow().getOutputDimension()));
     ASSERT_NO_THROW(representation.execute(genotype, {input1.view()})) << "Should not have throw";
     ASSERT_EQ(representation.execute(genotype, {input1.view()}).getScalar<double>(), std::tanh(1.0)) << "Value is not equal";
 }

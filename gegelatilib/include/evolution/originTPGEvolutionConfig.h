@@ -12,7 +12,7 @@
 #include "evolution/steps/logModule.h"
 #include "mutation/nodeTransferMutation.h"
 #include "representations/TPG.h"
-#include "dimensions/dataValueGenerator.h"
+#include "generators/dataValueGenerator.h"
 #include "graphBased/genotypeGenerator.h"
 #include "individual.h"
 #include "mutation/mutator.h"

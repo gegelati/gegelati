@@ -35,7 +35,7 @@ namespace Descriptors {
         virtual std::vector<double> compute(Metrics::MetricMap& metrics, uint64_t metricHash) const override;
 
         /// The range of a value is the smallest range containing its range in every feature.
-        virtual std::vector<Dimensions::NumericRange<double>> ranges(Metrics::MetricMap& metrics, uint64_t metricHash) const override;
+        virtual std::vector<Constraints::NumericRange<double>> ranges(Metrics::MetricMap& metrics, uint64_t metricHash) const override;
     };
 
 }; // namespace Descriptors

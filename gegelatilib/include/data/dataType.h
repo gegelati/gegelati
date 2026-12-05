@@ -25,7 +25,7 @@
 #include <typeinfo>
 #include <utility>
 #include <vector>
-#include "data/demangle.h"
+#include "util/demangle.h"
 
 
 #ifndef GEGELATI_MAX_RANK

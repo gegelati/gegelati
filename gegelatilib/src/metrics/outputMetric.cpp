@@ -14,7 +14,7 @@ void Metrics::OutputMetric::extractAfterExecution(
     this->outputs.push_back(output.clone());
     if(output.getType().totalElements() == 1 && *output.getType().elementType == typeid(double)) {
         this->values.push_back(output.getScalar<double>());
-        this->ranges.push_back(Dimensions::NumericRange<double>::unbounded());
+        this->ranges.push_back(Constraints::NumericRange<double>::unbounded());
     }
 }
 

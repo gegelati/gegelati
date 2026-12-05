@@ -38,7 +38,7 @@
 
 #include <string>
 
-namespace Data {
+namespace Util {
     /**
      * \brief Return the type name in a human readable format.
      *
@@ -46,9 +46,9 @@ namespace Data {
      * \return demangle type of name in a std::string.
      */
     std::string demangle(const char* name);
-} // namespace Data
+} // namespace Util
 
 /// Macro for getting type name in human readable format.
-#define DEMANGLE_TYPEID_NAME(name) Data::demangle(name).c_str()
+#define DEMANGLE_TYPEID_NAME(name) Util::demangle(name).c_str()
 
 #endif // DEMANGLE_H

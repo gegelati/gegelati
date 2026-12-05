@@ -15,7 +15,7 @@
 
 #include "data/dataValue.h"
 #include "dimensions/dimensionFlow.h"
-#include "dimensions/activationFunctions.h"
+#include "activationFunctions/activationFunction.h"
 #include "util/named.h"
 
  namespace Representations {
@@ -32,7 +32,7 @@
         std::string representationColor = "";
 
         /// @brief Vector of output functions
-        std::vector<std::unique_ptr<Dimensions::ActivationFunctions::Function>> outputFunctions;
+        std::vector<std::unique_ptr<ActivationFunctions::ActivationFunction>> outputFunctions;
 
         /// @brief Dimension flow
         Dimensions::DimensionFlow dimensionFlow;
@@ -93,7 +93,7 @@
         std::string getRepresentationColor() const { return this->representationColor; }
 
         /** \brief Adds a typed post-processing function to the representation output. */
-        virtual void addOutputFunction(std::unique_ptr<Dimensions::ActivationFunctions::Function> function);
+        virtual void addOutputFunction(std::unique_ptr<ActivationFunctions::ActivationFunction> function);
 
         /**
          * \brief Return the current dimension flow

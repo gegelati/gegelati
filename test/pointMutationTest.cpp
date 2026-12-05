@@ -15,11 +15,11 @@
 #include "graphBased/nodeGenerator.h"
 #include "graphBased/genotypeGenerator.h"
 
-#include "dimensions/dataValueGenerator.h"
+#include "generators/numericUniformGenerator.h"
 #include "learn/fakeRepresentation.h"
 
 namespace {
-    class IncrementingGenerator : public Dimensions::DataValueGenerator {
+    class IncrementingGenerator : public Generators::DataValueGenerator {
     public:
         Data::DataValue initialize(RNG::RNG&) const override {
             return Data::DataValue::scalar<int>(0);
@@ -29,7 +29,7 @@ namespace {
             return Data::DataValue::scalar<int>(currentValue.getScalar<int>() + 1);
         }
 
-        std::unique_ptr<Dimensions::DataValueGenerator> cloneUniquePtr() const override {
+        std::unique_ptr<Generators::DataValueGenerator> cloneUniquePtr() const override {
             return std::make_unique<IncrementingGenerator>();
         }
     };
@@ -56,11 +56,11 @@ TEST(MutatorTest, createRandomNode)
 
 
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(1, 1)
+        Generators::NumericUniformGenerator<int>(1, 1)
     );
 
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(42, 42)
+        Generators::NumericUniformGenerator<int>(42, 42)
     );
 
     std::unique_ptr<GraphBased::GPNode> node;
@@ -90,12 +90,12 @@ TEST(MutatorTest, initRandomGenotype)
     RNG::RNG rng;
 
     GraphBased::NodeGenerator nodeGenerator0;
-    nodeGenerator0.addGenerator(Dimensions::NumericUniformGenerator<int>(1, 1));
-    nodeGenerator0.addGenerator(Dimensions::NumericUniformGenerator<int>(42, 42));
+    nodeGenerator0.addGenerator(Generators::NumericUniformGenerator<int>(1, 1));
+    nodeGenerator0.addGenerator(Generators::NumericUniformGenerator<int>(42, 42));
     GraphBased::NodeGenerator nodeGenerator1;
-    nodeGenerator1.addGenerator(Dimensions::NumericUniformGenerator<double>(0.0, 1.0));
-    nodeGenerator1.addGenerator(Dimensions::NumericUniformGenerator<int>(-10, 0));
-    nodeGenerator1.addGenerator(Dimensions::NumericUniformGenerator<size_t>(2, 2));
+    nodeGenerator1.addGenerator(Generators::NumericUniformGenerator<double>(0.0, 1.0));
+    nodeGenerator1.addGenerator(Generators::NumericUniformGenerator<int>(-10, 0));
+    nodeGenerator1.addGenerator(Generators::NumericUniformGenerator<size_t>(2, 2));
     std::unique_ptr<GraphBased::GenotypeGenerator> genotypeGenerator =
         std::make_unique<GraphBased::GenotypeGenerator>();
     genotypeGenerator->addFixRangeNodeGenerator(nodeGenerator0, 3);
@@ -173,11 +173,11 @@ TEST(PointMutatorTest, mutateNode)
     RNG::RNG rng;
 
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(1, 1)
+        Generators::NumericUniformGenerator<int>(1, 1)
     );
 
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(42, 42)
+        Generators::NumericUniformGenerator<int>(42, 42)
     );
 
     // Create a GPNode containing two values.
@@ -209,7 +209,7 @@ TEST(PointMutatorTest, mutateNode)
     GraphBased::NodeGenerator wrongNodeGenerator;
 
     wrongNodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(1, 1)
+        Generators::NumericUniformGenerator<int>(1, 1)
     );
 
     ASSERT_THROW(
@@ -285,7 +285,7 @@ TEST(PointMutatorTest, mutateGenotypeSwapsNodes)
     RNG::RNG rng;
 
     GraphBased::NodeGenerator nodeGenerator;
-    nodeGenerator.addGenerator(Dimensions::NumericUniformGenerator<int>(0, 10));
+    nodeGenerator.addGenerator(Generators::NumericUniformGenerator<int>(0, 10));
     GraphBased::GenotypeGenerator genotypeGenerator;
     genotypeGenerator.addNodeGenerator(nodeGenerator, {1, 3});
 
@@ -350,10 +350,10 @@ TEST(PointMutatorTest, mutateGenotype)
      */
     GraphBased::NodeGenerator nodeGenerator;
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(1, 1)
+        Generators::NumericUniformGenerator<int>(1, 1)
     );
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(42, 42)
+        Generators::NumericUniformGenerator<int>(42, 42)
     );
 
     /*
@@ -595,7 +595,7 @@ TEST(PointMutatorTest, mutateNodeWithEmptyNode)
     );
 
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(1, 1)
+        Generators::NumericUniformGenerator<int>(1, 1)
     );
 
     ASSERT_THROW(
@@ -616,11 +616,11 @@ TEST(PointMutatorTest, mutateGenotypeDoesNotMutateWhenProbabilityIsZero)
 
     GraphBased::NodeGenerator nodeGenerator;
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(1, 1)
+        Generators::NumericUniformGenerator<int>(1, 1)
     );
 
     nodeGenerator.addGenerator(
-        Dimensions::NumericUniformGenerator<int>(42, 42)
+        Generators::NumericUniformGenerator<int>(42, 42)
     );
 
     GraphBased::GenotypeGenerator genotypeGenerator;

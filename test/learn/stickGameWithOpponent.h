@@ -39,9 +39,9 @@
 
 #include <random>
 
-#include "data/hash.h"
+#include "util/hash.h"
 #include "evaluation/reinforcementEnvironment.h"
-#include "dimensions/numericRange.h"
+#include "constraints/numericRange.h"
 #include "rng/rng.h"
 
 /**
@@ -70,7 +70,7 @@ class StickGameWithOpponent : public Evaluation::ReinforcementEnvironment
     StickGameWithOpponent()
         : Evaluation::ReinforcementEnvironment(
             {Dimensions::Requirement(Data::DataType::type<int>({3})), Dimensions::Requirement(Data::DataType::type<double>())}, 
-             Dimensions::Requirement(Data::DataType::type<size_t>(), Dimensions::NumericRange<size_t>::atMost(2))), win{false}
+             Dimensions::Requirement(Data::DataType::type<size_t>(), Constraints::NumericRange<size_t>::atMost(2))), win{false}
     {
         this->dataSources.push_back(Data::DataValue::array1d<int[3]>({1, 2, 3}));
         this->dataSources.push_back(Data::DataValue::scalar(remainingSticks));

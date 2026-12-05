@@ -21,7 +21,7 @@ namespace Metrics {
         /**
          * \brief Default constructor
          */
-        ScalarMetric(const Dimensions::NumericRange<double>& range = Dimensions::NumericRange<double>::unbounded()) : VectorMetric(1, range) {};
+        ScalarMetric(const Constraints::NumericRange<double>& range = Constraints::NumericRange<double>::unbounded()) : VectorMetric(1, range) {};
 
         /**
          * \brief Return the score of the metric.
@@ -31,7 +31,7 @@ namespace Metrics {
         /**
          * \brief Return the range of the value
          */
-        virtual const Dimensions::NumericRange<double>& getRange() const; 
+        virtual const Constraints::NumericRange<double>& getRange() const; 
     };
 
 

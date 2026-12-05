@@ -1,215 +1,95 @@
 #include <gtest/gtest.h>
 
-#include <cstdint>
-#include <limits>
 #include <sstream>
+#include <string>
 #include <vector>
 
-#include "dimensions/requirement.h"
+#include "constraints/numericRange.h"
 #include "data/dataValue.h"
-#include "dimensions/numericRange.h"
-#include "dimensions/dimensionFlow.h"
+#include "dimensions/requirement.h"
 
-TEST(DataRequirementTest, UnconstrainedRequirementChecksShapeAndType)
+TEST(DataRequirementTest, acceptsTheShapeTypeAndConstraint)
 {
-    const auto requirement = Dimensions::Requirement(Data::DataType::type<int>({3}));
-    const auto matching = Data::DataValue::array1d(std::vector<int>{1, 2, 3});
-    const auto wrongSize = Data::DataValue::array1d(std::vector<int>{1, 2});
-    const auto wrongType = Data::DataValue::array1d(std::vector<double>{1.0, 2.0, 3.0});
+    // Without constraint, only the shape and the type are checked.
+    const Dimensions::Requirement unconstrained(Data::DataType::type<int>({3}));
+    EXPECT_EQ(unconstrained.getDataType(), Data::DataType::type<int>({3}));
+    EXPECT_TRUE(unconstrained.getConstraint() == Constraints::UnconstrainedData());
+    EXPECT_TRUE(unconstrained.accepts(Data::DataValue::array1d(std::vector<int>{1, 2, 3}).view()));
+    EXPECT_FALSE(unconstrained.accepts(Data::DataValue::array1d(std::vector<int>{1, 2}).view()));
+    EXPECT_FALSE(unconstrained.accepts(Data::DataValue::array1d(std::vector<double>{1.0, 2.0, 3.0}).view()));
 
-    EXPECT_TRUE(requirement.accepts(matching.view()));
-    EXPECT_FALSE(requirement.accepts(wrongSize.view()));
-    EXPECT_FALSE(requirement.accepts(wrongType.view()));
-    EXPECT_EQ(requirement.getDataType(), matching.getType());
+    // With a constraint, every element is checked too.
+    const Dimensions::Requirement range(Data::DataType::type<double>({3}), Constraints::NumericRange<double>::between(-0.4, 0.4));
+    EXPECT_TRUE(range.accepts(Data::DataValue::array1d(std::vector<double>{-0.4, 0.0, 0.4}).view()));
+    EXPECT_FALSE(range.accepts(Data::DataValue::array1d(std::vector<double>{-0.4, 0.5, 0.4}).view()));
+
+    // A constraint of another type than the data refuses everything.
+    const Dimensions::Requirement mismatched(Data::DataType::type<int>(), Constraints::NumericRange<double>::between(0.0, 1.0));
+    EXPECT_FALSE(mismatched.accepts(Data::DataValue::scalar(1).view()));
 }
 
-TEST(DataRequirementTest, UnconstrainedFactoriesSupportEveryShape)
+TEST(DataRequirementTest, constructorsCopyOrShareTheConstraint)
 {
-    const auto scalar = Dimensions::Requirement(Data::DataType::type<int>());
-    const auto array1d = Dimensions::Requirement(Data::DataType::type<double>({3}));
-    const auto array2d = Dimensions::Requirement(Data::DataType::type<float>({2, 4}));
+    const Constraints::NumericRange<int> constraint = Constraints::NumericRange<int>::between(0, 5);
+    const Dimensions::Requirement copied(Data::DataType::type<int>(), constraint);
+    EXPECT_NE(&copied.getConstraint(), &constraint);
+    EXPECT_TRUE(copied.getConstraint() == constraint);
 
-    EXPECT_EQ(scalar.getDataType(), Data::DataType::type<int>());
-    EXPECT_EQ(array1d.getDataType(), Data::DataType::type<double>({3}));
-    EXPECT_EQ(array2d.getDataType(), Data::DataType::type<float>({2, 4}));
+    const std::shared_ptr<const Constraints::Constraint> shared = constraint.cloneSharedPtr();
+    const Dimensions::Requirement sharing(Data::DataType::type<int>(), shared);
+    EXPECT_EQ(&sharing.getConstraint(), shared.get());
+
+    const Dimensions::Requirement empty;
+    EXPECT_TRUE(empty.getConstraint() == Constraints::UnconstrainedData());
 }
 
-TEST(DataRequirementTest, EqualityComparesDataTypeAndConstraint)
+TEST(DataRequirementTest, isCompatibleWith)
 {
-    const auto unconstrained = Dimensions::Requirement(Data::DataType::type<int>({3}));
-    const auto sameUnconstrained = Dimensions::Requirement(Data::DataType::type<int>({3}));
-    const auto differentShape = Dimensions::Requirement(Data::DataType::type<int>({4}));
-    const auto range = Dimensions::Requirement(Data::DataType::type<int>(),
-        Dimensions::NumericRange<int>::between(0, 5));
-    const auto sameRange = Dimensions::Requirement(Data::DataType::type<int>(),
-        Dimensions::NumericRange<int>::between(0, 5));
-    const auto differentRange = Dimensions::Requirement(Data::DataType::type<int>(),
-        Dimensions::NumericRange<int>::between(0, 6));
-    const auto otherConstraint = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(0.0, 5.0));
+    const Dimensions::Requirement producer(Data::DataType::type<double>(), Constraints::NumericRange<double>::between(-0.5, 0.5));
+    EXPECT_TRUE(producer.isCompatibleWith(Dimensions::Requirement(Data::DataType::type<double>(), Constraints::NumericRange<double>::between(-1.0, 1.0))));
+    EXPECT_FALSE(producer.isCompatibleWith(Dimensions::Requirement(Data::DataType::type<double>(), Constraints::NumericRange<double>::between(-0.25, 0.25))));
+    EXPECT_TRUE(producer.isCompatibleWith(Dimensions::Requirement(Data::DataType::type<double>())));
+    EXPECT_FALSE(producer.isCompatibleWith(Dimensions::Requirement(Data::DataType::type<float>()))) << "The types must be the same";
+    EXPECT_FALSE(producer.isCompatibleWith(Dimensions::Requirement(Data::DataType::type<double>({2})))) << "The shapes must be the same";
 
-    EXPECT_TRUE(unconstrained == sameUnconstrained);
-    EXPECT_FALSE(unconstrained != sameUnconstrained);
-    EXPECT_FALSE(unconstrained == differentShape);
-    EXPECT_TRUE(range == sameRange);
-    EXPECT_FALSE(range != sameRange);
-    EXPECT_FALSE(range == differentRange);
-    EXPECT_FALSE(range == otherConstraint);
-    EXPECT_FALSE(range == Dimensions::Requirement(Data::DataType::type<int>()));
+    EXPECT_FALSE(Dimensions::Requirement(Data::DataType::type<double>()).isCompatibleWith(producer))
+        << "An unconstrained value can leave the range of the consumer";
 }
 
-TEST(DataRequirementTest, NumericRangePreservesTheExactBoundType)
+TEST(DataRequirementTest, equality)
 {
-    const uint64_t maximum = std::numeric_limits<uint64_t>::max();
-    const auto requirement = Dimensions::Requirement(Data::DataType::type<uint64_t>(),
-        Dimensions::NumericRange<uint64_t>::between(maximum - 1, maximum));
-
-    const auto matching = Data::DataValue::scalar(maximum);
-    const auto below = Data::DataValue::scalar(maximum - 2);
-
-    EXPECT_TRUE(requirement.accepts(matching.view()));
-    EXPECT_FALSE(requirement.accepts(below.view()));
-
-    const auto* range = dynamic_cast<const Dimensions::NumericRange<uint64_t>*>(&requirement.getConstraint());
-    ASSERT_NE(range, nullptr);
-    EXPECT_EQ(*range->minimum, maximum - 1);
-    EXPECT_EQ(*range->maximum, maximum);
+    const Dimensions::Requirement range(Data::DataType::type<int>(), Constraints::NumericRange<int>::between(0, 5));
+    EXPECT_TRUE(range == Dimensions::Requirement(Data::DataType::type<int>(), Constraints::NumericRange<int>::between(0, 5)));
+    EXPECT_FALSE(range != Dimensions::Requirement(Data::DataType::type<int>(), Constraints::NumericRange<int>::between(0, 5)));
+    EXPECT_TRUE(range != Dimensions::Requirement(Data::DataType::type<int>(), Constraints::NumericRange<int>::between(0, 6)));
+    EXPECT_TRUE(range != Dimensions::Requirement(Data::DataType::type<int>()));
+    EXPECT_TRUE(range != Dimensions::Requirement(Data::DataType::type<int>({1}), Constraints::NumericRange<int>::between(0, 5)));
 }
 
-TEST(DataRequirementTest, ConstructorClonesConstraint)
+TEST(DataRequirementTest, toStringAndSummary)
 {
-    const auto sourceConstraint = Dimensions::NumericRange<int>::between(0, 5);
-    const Dimensions::Requirement requirement(
-        Data::DataType::type<int>(), sourceConstraint);
+    const Dimensions::Requirement unconstrained(Data::DataType::type<int>({3}));
+    const Dimensions::Requirement numeric(Data::DataType::type<double>(), Constraints::NumericRange<double>::between(-0.4, 0.4));
 
-    EXPECT_NE(&requirement.getConstraint(), &sourceConstraint);
-    EXPECT_TRUE(requirement.accepts(Data::DataValue::scalar(3).view()));
-    EXPECT_FALSE(requirement.accepts(Data::DataValue::scalar(6).view()));
+    EXPECT_EQ(unconstrained.toString(), "Requirement{\n\tDataType{rank=1, dimensions=[3], strides=[1], elementType=int, elementSize=4},\n\tRequirement: unconstrained\n}");
+    EXPECT_EQ(numeric.toString(), "Requirement{\n\tDataType{rank=0, dimensions=[], strides=[], elementType=double, elementSize=8},\n\tRequirement: Numeric Range: [-0.4, 0.4] of type: double\n}");
+    EXPECT_EQ(numeric.summary(), Data::DataType::type<double>().summary() + " in Numeric Range: [-0.4, 0.4] of type: double");
+
+    std::ostringstream printed;
+    printed << numeric;
+    EXPECT_EQ(printed.str(), numeric.toString());
 }
 
-TEST(DataRequirementTest, NumericRangeAppliesToEveryScalarArrayElement)
+TEST(DataRequirementTest, acceptListValuesAndViews)
 {
-    const auto requirement = Dimensions::Requirement(Data::DataType::type<double>({3}), Dimensions::NumericRange<double>::between(-0.4, 0.4));
+    const std::vector<Dimensions::Requirement> requirements{Dimensions::Requirement(Data::DataType::type<int>()),
+                                                            Dimensions::Requirement(Data::DataType::type<double>({2}))};
+    std::vector<Data::DataValue> values;
+    values.push_back(Data::DataValue::scalar<int>(1));
+    values.push_back(Data::DataValue::array1d(std::vector<double>{1.0, 2.0}));
+    EXPECT_TRUE(Dimensions::Requirement::acceptListValues(requirements, values));
+    EXPECT_TRUE(Dimensions::Requirement::acceptListViews(requirements, {values[0].view(), values[1].view()}));
 
-    EXPECT_TRUE(requirement.accepts(
-        Data::DataValue::array1d(std::vector<double>{-0.4, 0.0, 0.4}).view()));
-    EXPECT_FALSE(requirement.accepts(
-        Data::DataValue::array1d(std::vector<double>{-0.4, 0.5, 0.4}).view()));
-}
-
-TEST(DataRequirementTest, NumericRangeAppliesToEveryTwoDimensionalElement)
-{
-    const auto requirement = Dimensions::Requirement(Data::DataType::type<int>({2, 2}), Dimensions::NumericRange<int>::between(0, 5));
-
-    EXPECT_TRUE(requirement.accepts(
-        Data::DataValue::array2d(std::vector<std::vector<int>>{{0, 5}, {1, 4}}).view()));
-    EXPECT_FALSE(requirement.accepts(
-        Data::DataValue::array2d(std::vector<std::vector<int>>{{0, 6}, {1, 4}}).view()));
-}
-
-TEST(DataRequirementTest, NumericRangeCanRejectFullMatrixButAcceptValidSubView)
-{
-    const Dimensions::Requirement fullMatrixRequirement(
-        Data::DataType::type<int>({4, 4}),
-        Dimensions::NumericRange<int>::between(0, 9));
-    const Dimensions::Requirement subMatrixRequirement(
-        Data::DataType::type<int>({3, 3}),
-        Dimensions::NumericRange<int>::between(0, 9));
-    const auto matrix = Data::DataValue::array2d(
-        std::vector<std::vector<int>>{
-            {10, 10, 10, 10},
-            {10, 1, 2, 3},
-            {10, 4, 5, 6},
-            {10, 7, 8, 9}});
-
-    EXPECT_FALSE(fullMatrixRequirement.accepts(matrix.view()));
-
-    const Data::DataView subView = matrix.view().getSubView(
-        Data::DataType::type<int>({3, 3}), 5);
-    EXPECT_TRUE(subMatrixRequirement.accepts(subView));
-}
-
-TEST(DataRequirementTest, SupportsOneSidedAndUnboundedRanges)
-{
-    const auto atLeast = Dimensions::Requirement(Data::DataType::type<int>(),
-        Dimensions::NumericRange<int>::atLeast(0));
-    const auto unbounded = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::unbounded());
-
-    EXPECT_TRUE(atLeast.accepts(Data::DataValue::scalar(0).view()));
-    EXPECT_FALSE(atLeast.accepts(Data::DataValue::scalar(-1).view()));
-    EXPECT_TRUE(unbounded.accepts(Data::DataValue::scalar(-1000.0).view()));
-    EXPECT_TRUE(unbounded.accepts(Data::DataValue::scalar(1000.0).view()));
-}
-
-TEST(DataRequirementTest, CompatibilityUsesRangeContainment)
-{
-    const auto producer = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(-0.5, 0.5));
-    const auto consumer = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(-1.0, 1.0));
-    const auto narrowerConsumer = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(-0.25, 0.25));
-    const auto unconstrained = Dimensions::Requirement(Data::DataType::type<double>(),Dimensions::UnconstrainedData());
-
-    EXPECT_TRUE(producer.isCompatibleWith(consumer));
-    EXPECT_FALSE(producer.isCompatibleWith(narrowerConsumer));
-    EXPECT_TRUE(producer.isCompatibleWith(unconstrained));
-    EXPECT_FALSE(unconstrained.isCompatibleWith(consumer));
-}
-
-TEST(DataRequirementTest, DimensionFlowChecksFinalProducerOutput)
-{
-    const auto input = Dimensions::Requirement(Data::DataType::type<double>({4}));
-    const auto producerOutput = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(-1.0, 1.0));
-    const auto consumerOutput = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(-2.0, 2.0));
-    const auto incompatibleOutput = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(-0.5, 0.5));
-
-    Dimensions::DimensionFlow producer({input});
-    producer.addLayer("producer", {input}, producerOutput);
-    Dimensions::DimensionFlow consumer({input});
-    consumer.addLayer("consumer", {input}, consumerOutput);
-    Dimensions::DimensionFlow incompatible({input});
-    incompatible.addLayer("incompatible", {input}, incompatibleOutput);
-
-    EXPECT_TRUE(producer.isCompatibleWith(consumer.getOutputDimension()));
-    EXPECT_FALSE(producer.isCompatibleWith(incompatible.getOutputDimension()));
-}
-
-TEST(DataRequirementTest, ToStringDescribesTypeAndConstraint)
-{
-    const Dimensions::Requirement unconstrained(
-        Data::DataType::type<int>({3}));
-    const auto numeric = Dimensions::Requirement(Data::DataType::type<double>(),
-        Dimensions::NumericRange<double>::between(-0.4, 0.4));
-
-    std::string strUnconstrained = "Requirement{\n\tDataType{rank=1, dimensions=[3], strides=[1], elementType=int, elementSize=4},\n\tRequirement: unconstrained\n}";
-    std::string strNumeric = "Requirement{\n\tDataType{rank=0, dimensions=[], strides=[], elementType=double, elementSize=8},\n\tRequirement: Numeric Range: [-0.4, 0.4] of type: double\n}";
-    
-    EXPECT_EQ(unconstrained.toString(), strUnconstrained);
-    EXPECT_EQ(numeric.toString(), strNumeric);
-
-    std::ostringstream output;
-    output << numeric;
-    EXPECT_EQ(output.str(), numeric.toString());
-}
-
-TEST(DataRequirementTest, HandlesInvalidBoundsAndMismatchedConstraintTypes)
-{
-    const Dimensions::Requirement mismatchedRequirement(
-        Data::DataType::type<int>(),
-        Dimensions::NumericRange<double>::between(0.0, 1.0));
-
-    EXPECT_FALSE(mismatchedRequirement.accepts(Data::DataValue::scalar(1).view()));
-    EXPECT_THROW(
-        Dimensions::NumericRange<int>::between(2, 1),
-        std::invalid_argument);
-
-    const Dimensions::Requirement requirement(
-        Data::DataType::type<int>(),
-        Dimensions::NumericRange<int>::between(0, 5));
-    EXPECT_FALSE(requirement.accepts(Data::DataValue::scalar(1.0).view()));
+    EXPECT_FALSE(Dimensions::Requirement::acceptListViews(requirements, {values[1].view(), values[0].view()})) << "Each value is checked by the requirement at its position";
+    EXPECT_FALSE(Dimensions::Requirement::acceptListViews(requirements, {values[0].view()})) << "There must be one value per requirement";
 }

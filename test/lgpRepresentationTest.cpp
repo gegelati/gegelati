@@ -43,6 +43,8 @@
 #include <cmath>
 
 #include "representations/LGP.h"
+#include "activationFunctions/argMax.h"
+#include "activationFunctions/tanh.h"
 #include "graphBased/genotypeGenerator.h"
 
 #include "instructions/lambdaInstruction.h"
@@ -101,12 +103,12 @@ TEST_F(LGPRepresentationTest, getGenotypeConstraint)
     const GraphBased::NodeConstraint& nodeConstraint = constraint.getNodeConstraintAt(0);
     ASSERT_EQ(nodeConstraint.size(), 6) << "Size should be 6";
 
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(0) == Dimensions::NumericRange<size_t>(0, nbRegisters - 1)) << "Should be compatible";
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(1) == Dimensions::NumericRange<size_t>(0, set.getNbInstructions() - 1)) << "Should be compatible";
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(2) == Dimensions::NumericRange<size_t>(0, 1)) << "Should be compatible";
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(3) == Dimensions::NumericRange<size_t>(0, nbRegisters - 1)) << "Should be compatible";
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(4) == Dimensions::NumericRange<size_t>(0, 1)) << "Should be compatible";
-    ASSERT_TRUE(nodeConstraint.getConstraintAt(5) == Dimensions::NumericRange<size_t>(0, nbRegisters - 1)) << "Should be compatible";
+    ASSERT_TRUE(nodeConstraint.getConstraintAt(0) == Constraints::NumericRange<size_t>(0, nbRegisters - 1)) << "Should be compatible";
+    ASSERT_TRUE(nodeConstraint.getConstraintAt(1) == Constraints::NumericRange<size_t>(0, set.getNbInstructions() - 1)) << "Should be compatible";
+    ASSERT_TRUE(nodeConstraint.getConstraintAt(2) == Constraints::NumericRange<size_t>(0, 1)) << "Should be compatible";
+    ASSERT_TRUE(nodeConstraint.getConstraintAt(3) == Constraints::NumericRange<size_t>(0, nbRegisters - 1)) << "Should be compatible";
+    ASSERT_TRUE(nodeConstraint.getConstraintAt(4) == Constraints::NumericRange<size_t>(0, 1)) << "Should be compatible";
+    ASSERT_TRUE(nodeConstraint.getConstraintAt(5) == Constraints::NumericRange<size_t>(0, nbRegisters - 1)) << "Should be compatible";
 }
 
 TEST_F(LGPRepresentationTest, naiveGenotypeGenerator)
@@ -252,7 +254,7 @@ TEST_F(LGPRepresentationTest, compatibilityCheck)
 
     genotype.addNodeGroup(std::move(group));
     
-    Dimensions::Requirement inputType = Dimensions::Requirement(Data::DataType::type<double>({4}), Dimensions::NumericRange<double>::between(-3.0, 3.0));
+    Dimensions::Requirement inputType = Dimensions::Requirement(Data::DataType::type<double>({4}), Constraints::NumericRange<double>::between(-3.0, 3.0));
     Data::DataValue inputSource = Data::DataValue::array1d<double[4]>({1.0, 1.5, 2.0, -1.0});
 
     Representations::LGP representation({inputType}, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({5}), 5, 10);
@@ -263,13 +265,13 @@ TEST_F(LGPRepresentationTest, compatibilityCheck)
     EXPECT_NE(text.find("Overall: VALID"), std::string::npos);
 
     
-    Dimensions::Requirement inputTypeEnv = Dimensions::Requirement(Data::DataType::type<double>({4}), Dimensions::NumericRange<double>::between(-1.0, 1.0));
-    Dimensions::Requirement outputTypeEnv = Dimensions::Requirement(Data::DataType::type<double>(),Dimensions::NumericRange<double>::between(-1.0, 1.0));
+    Dimensions::Requirement inputTypeEnv = Dimensions::Requirement(Data::DataType::type<double>({4}), Constraints::NumericRange<double>::between(-1.0, 1.0));
+    Dimensions::Requirement outputTypeEnv = Dimensions::Requirement(Data::DataType::type<double>(),Constraints::NumericRange<double>::between(-1.0, 1.0));
     ASSERT_TRUE(inputTypeEnv.isCompatibleWith(representation.getDimensionFlow().getInputDimensions().at(0))) << "Representation should be compatible with environment output";
     ASSERT_FALSE(representation.getDimensionFlow().isCompatibleWith(outputTypeEnv)) << "Representation should not be compatible with environment output";
     ASSERT_TRUE(representation.execute(genotype, {inputSource.view()}) == Data::DataValue::array1d<double[5]>({1.5, 3.0, 1.0, 0.0, 0.0})) << "Values should be equal";
 
-    representation.addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::Tanh<double>>(representation.getDimensionFlow().getOutputDimension()));
+    representation.addOutputFunction(std::make_unique<ActivationFunctions::Tanh<double>>(representation.getDimensionFlow().getOutputDimension()));
     text = representation.summary();
     EXPECT_NE(text.find("Layer 2: TanH"), std::string::npos);
     EXPECT_NE(text.find("Overall: VALID"), std::string::npos);
@@ -278,7 +280,7 @@ TEST_F(LGPRepresentationTest, compatibilityCheck)
     ASSERT_TRUE(representation.getDimensionFlow().isCompatibleWith(outputTypeEnv)) << "Representation should now be compatible with environment output";
     ASSERT_TRUE(representation.execute(genotype, {inputSource.view()}) == Data::DataValue::array1d<double[5]>({std::tanh(1.5), std::tanh(3.0), std::tanh(1.0), 0.0, 0.0})) << "Values should be equal";
 
-    representation.addOutputFunction(std::make_unique<Dimensions::ActivationFunctions::ArgMax<double>>(representation.getDimensionFlow().getOutputDimension()));
+    representation.addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(representation.getDimensionFlow().getOutputDimension()));
     text = representation.summary();
     EXPECT_NE(text.find("Layer 3: ArgMax"), std::string::npos);
     EXPECT_NE(text.find("Overall: VALID"), std::string::npos);
@@ -294,7 +296,7 @@ TEST_F(LGPRepresentationTest, compatibilityCheck)
 
 TEST_F(LGPRepresentationTest, CheckWrongInstructionIgnored) 
 {
-    Dimensions::Requirement inputType = Dimensions::Requirement(Data::DataType::type<double>({4}), Dimensions::NumericRange<double>::between(-3.0, 3.0));
+    Dimensions::Requirement inputType = Dimensions::Requirement(Data::DataType::type<double>({4}), Constraints::NumericRange<double>::between(-3.0, 3.0));
     Data::DataValue inputSource0 = Data::DataValue::zeros<double>({16, 16});
     Data::DataValue inputSource1 = Data::DataValue::zeros<float>({16, 16});
     Data::DataValue inputSource2 = Data::DataValue::zeros<int>({16, 16});

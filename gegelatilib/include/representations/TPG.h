@@ -8,7 +8,7 @@
 
 #include "representations/representation.h"
 #include "individual.h"
-#include "dimensions/numericRange.h"
+#include "constraints/numericRange.h"
 
  namespace Representations {
 
@@ -72,7 +72,7 @@
              */
             TPG(std::vector<Dimensions::Requirement> inputDimensions, size_t nbActions, size_t nbMembersMin, size_t nbMembersMax=0, std::string representationName = "TPG", std::string representationColor = "#2db436")
                 : Representation(
-                    inputDimensions, Dimensions::Requirement(Data::DataType::type<size_t>(), Dimensions::NumericRange<size_t>::between(0, nbActions - 1)), representationName, representationColor), 
+                    inputDimensions, Dimensions::Requirement(Data::DataType::type<size_t>(), Constraints::NumericRange<size_t>::between(0, nbActions - 1)), representationName, representationColor), 
                     nbActions{nbActions}, nbMembersMin{nbMembersMin}, nbMembersMax{nbMembersMax} {
                         if(nbMembersMax == 0) {
                             this->nbMembersMax = nbMembersMin;

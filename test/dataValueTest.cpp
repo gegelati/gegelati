@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "data/dataValue.h"
-#include "dimensions/numericRange.h"
+#include "constraints/numericRange.h"
 
 TEST(DataValueTest, factoryConstructionCreatesScalarAndArrayValues)
 {

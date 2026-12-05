@@ -2,8 +2,8 @@
 #define GRAPH_BASED_NODE_GENERATOR_H
 
 #include <vector>
-#include "dimensions/constraint.h"
-#include "dimensions/dataValueGenerator.h"
+#include "constraints/constraint.h"
+#include "generators/dataValueGenerator.h"
 
  namespace GraphBased {
 
@@ -16,7 +16,7 @@
 
         protected:
             /// @brief Vector of generators for the node.
-            std::vector<std::unique_ptr<Dimensions::DataValueGenerator>> generators;
+            std::vector<std::unique_ptr<Generators::DataValueGenerator>> generators;
         public:
 
             NodeGenerator() {};
@@ -31,20 +31,20 @@
              *
              * \param generator the generator added.
              */
-            void addGenerator(std::unique_ptr<Dimensions::DataValueGenerator> generator);
+            void addGenerator(std::unique_ptr<Generators::DataValueGenerator> generator);
             /**
              * @brief Add the generator of the next value of the node.
              *
              * \param generator the generator added.
              */
-            void addGenerator(const Dimensions::DataValueGenerator& generator);
+            void addGenerator(const Generators::DataValueGenerator& generator);
 
             /**
              * \brief Get the DataValueGenerator at specified index
              * 
              * \param[in] idxValue specified index
              */
-            const Dimensions::DataValueGenerator& getGeneratorAt(size_t idxValue) const;
+            const Generators::DataValueGenerator& getGeneratorAt(size_t idxValue) const;
 
             /**
              * \brief get the number of Generator

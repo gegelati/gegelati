@@ -6,7 +6,8 @@
 #include <map>
 #include <queue>
 
-#include "dimensions/individualValueGenerator.h"
+#include "generators/individualValueGenerator.h"
+#include "generators/numericUniformGenerator.h"
 #include "evolution/steps/assignFitnessStep.h"
 #include "evolution/steps/evaluateStep.h"
 #include "evolution/steps/initPopulationStep.h"
@@ -40,8 +41,8 @@ void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
     // The generator of the teams, set before the basic components so that no generator is made from the constraint of the TPG: each node
     // has a new member, created with the member mutator, and an action (as UpdateGeneratorStep, which replaces it before the population is created).
     GraphBased::NodeGenerator bidNodes;
-    bidNodes.addGenerator(Dimensions::IndividualValueGenerator(this->memberRepresentation, this->memberMutation));
-    bidNodes.addGenerator(Dimensions::NumericUniformGenerator<size_t>(0, tpg->getNbActions() - 1));
+    bidNodes.addGenerator(Generators::IndividualValueGenerator(this->memberRepresentation, this->memberMutation));
+    bidNodes.addGenerator(Generators::NumericUniformGenerator<size_t>(0, tpg->getNbActions() - 1));
     const std::pair<size_t, size_t> range = tpg->getGenotypeConstraint().getRangeAt(0);
     this->defaultGenerator = std::make_shared<GraphBased::GenotypeGenerator>(bidNodes, range, std::make_pair(range.first, range.first));
     this->generator = this->defaultGenerator;

@@ -6,13 +6,13 @@
 std::unique_ptr<Representations::Representation> Representations::Representation::cloneUniquePtr() const
 {
     std::unique_ptr<Representations::Representation> clone = this->cloneOnlyRepresentation();
-    for(const std::unique_ptr<Dimensions::ActivationFunctions::Function>& function: this->outputFunctions) {
+    for(const std::unique_ptr<ActivationFunctions::ActivationFunction>& function: this->outputFunctions) {
         clone->addOutputFunction(function->cloneUniquePtr());
     }
     return std::move(clone);
 }
 
-void Representations::Representation::addOutputFunction(std::unique_ptr<Dimensions::ActivationFunctions::Function> function)
+void Representations::Representation::addOutputFunction(std::unique_ptr<ActivationFunctions::ActivationFunction> function)
 {
     this->dimensionFlow.addLayer(function->name(), function->inputDimensions(), function->outputDimension());
     if(!this->dimensionFlow.isValid()) {
@@ -55,32 +55,9 @@ bool Representations::Representation::isValid(const GraphBased::Genotype& genoty
                 return false;
             }
 
-            // Check validity of each value.
+            // Check validity of each value (an individual is checked by an IndividualConstraint).
             for(size_t idxValue = 0; idxValue < node.getSize(); idxValue++) {
-                const Data::DataValue& value = node.getValue(idxValue);
-                const Dimensions::Constraint& constraint = nodeConstraint.getConstraintAt(idxValue);
-
-                // Value is not directly accepted, check if it is an individual, and if yes, if it is accepted.
-                // For now it is forced shared_ptr of const individual... 
-                if(value.getElementType() == typeid(std::shared_ptr<const Individual>)) {
-                    // Get individual
-                    const std::shared_ptr<const Individual>& individualValue = value.getScalar<std::shared_ptr<const Individual>>();
-                    if(!individualValue->isValid()) {
-                        return false;
-                    }
-
-                    // Individual must support the current representation inputs
-                    const std::vector<Dimensions::Requirement>& inputDims = individualValue->getRepresentation().getDimensionFlow().getInputDimensions();
-                    if(!Dimensions::DimensionFlow::acceptsRequirements(this->dimensionFlow.getInputDimensions(), inputDims)) {
-                        return false;
-                    }
-
-                    // Individual must output a scalar with the required constraint.
-                    const Dimensions::Requirement & outputDim = individualValue->getRepresentation().getDimensionFlow().getOutputDimension();
-                    if(!outputDim.getConstraint().isCompatibleWith(constraint)) {
-                        return false;
-                    }
-                } else if(!constraint.accepts(value)) {
+                if(!nodeConstraint.getConstraintAt(idxValue).accepts(node.getValue(idxValue))) {
                     return false;
                 }
             }

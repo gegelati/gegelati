@@ -33,7 +33,7 @@ namespace Representations {
             
             virtual void setGenotypeConstraint() override {
                 GraphBased::NodeConstraint nc;
-                nc.addConstraint(Dimensions::UnconstrainedData().cloneSharedPtr());
+                nc.addConstraint(Constraints::UnconstrainedData().cloneSharedPtr());
                 this->genotypeConstraint = std::make_unique<GraphBased::GenotypeConstraint>(nc, 1, 1);
             }
     

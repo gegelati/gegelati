@@ -3,6 +3,9 @@
 #include <sstream>
 #include <limits>
 
+#include "constraints/individualConstraint.h"
+#include "constraints/multiConstraint.h"
+
 std::unique_ptr<Representations::Representation> Representations::TPG::cloneOnlyRepresentation() const
 {
     auto clone = std::make_unique<Representations::TPG>(
@@ -20,13 +23,15 @@ const size_t& Representations::TPG::getNbActions() const
 
 void Representations::TPG::setGenotypeConstraint()
 {
-   GraphBased::NodeConstraint bidNodes;
+    GraphBased::NodeConstraint bidNodes;
+    const std::vector<Dimensions::Requirement>& inputs = this->dimensionFlow.getInputDimensions();
+    const Constraints::NumericRange<size_t> actions = Constraints::NumericRange<size_t>::between(0, this->nbActions - 1);
 
-    // Value Requirements for members
-    bidNodes.addConstraint(Dimensions::NumericRange<double>::unbounded());
+    // Member: an individual using the inputs of the TPG, and returning its bid.
+    bidNodes.addConstraint(Constraints::IndividualConstraint(inputs, Constraints::NumericRange<double>::unbounded()));
 
-    // Action constraint
-    bidNodes.addConstraint(Dimensions::NumericRange<size_t>::between(0, this->nbActions - 1));
+    // Destination: an action, or another TPG individual returning an action.
+    bidNodes.addConstraint(Constraints::MultiConstraint({actions.cloneSharedPtr(), Constraints::IndividualConstraint(inputs, actions).cloneSharedPtr()}));
 
     this->genotypeConstraint = std::make_unique<GraphBased::GenotypeConstraint>(bidNodes, this->nbMembersMin, this->nbMembersMax);
 }

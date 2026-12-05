@@ -7,9 +7,11 @@
 #include "util/individualUtils.h"
 #include <unordered_map>
 
-#include "dimensions/dataValueGenerator.h"
-#include "dimensions/individualArchiveValueGenerator.h"
-#include "dimensions/individualValueGenerator.h"
+#include "generators/listUniformGenerator.h"
+#include "generators/multiGenerator.h"
+#include "generators/numericUniformGenerator.h"
+#include "generators/individualValueArchiveGenerator.h"
+#include "generators/individualValueGenerator.h"
 #include "graphBased/genotypeGenerator.h"
 #include "graphBased/nodeGenerator.h"
 #include "metrics/inputMetric.h"
@@ -76,9 +78,9 @@ void Evolution::UpdateGeneratorStep::apply(EvolutionData& data)
     // The member of a node is created with the member mutator, and must answer differently from existing ones on the archive if there is one.
     GraphBased::NodeGenerator bidNodes;
     if(!this->archive.empty()) {
-        bidNodes.addGenerator(Dimensions::IndividualValueArchiveGenerator(data.get<Evaluation::DataSet>(this->archive), members, mutator));
+        bidNodes.addGenerator(Generators::IndividualValueArchiveGenerator(data.get<Evaluation::DataSet>(this->archive), members, mutator));
     } else {
-        bidNodes.addGenerator(Dimensions::IndividualValueGenerator(members, mutator));
+        bidNodes.addGenerator(Generators::IndividualValueGenerator(members, mutator));
     }
 
     // The destination is an action or, sometimes, one of the current vertices.
@@ -87,13 +89,13 @@ void Evolution::UpdateGeneratorStep::apply(EvolutionData& data)
         const std::vector<std::shared_ptr<Individual>>& roots = *data.get<std::vector<std::shared_ptr<Individual>>>(this->vertices);
         currentVertices = getAllVertices(std::vector<std::shared_ptr<const Individual>>(roots.begin(), roots.end()));
     }
-    Dimensions::NumericUniformGenerator<size_t> actionGenerator(0, tpg->getNbActions() - 1);
+    Generators::NumericUniformGenerator<size_t> actionGenerator(0, tpg->getNbActions() - 1);
     if(currentVertices.empty()) {
         bidNodes.addGenerator(actionGenerator);
     } else {
-        Dimensions::MultiGenerator destination;
+        Generators::MultiGenerator destination;
         destination.addGenerator(actionGenerator, 1 - this->teamDestinationProbability);
-        destination.addGenerator(Dimensions::ListUniformGenerator<std::shared_ptr<const Individual>>(currentVertices), this->teamDestinationProbability);
+        destination.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>(currentVertices), this->teamDestinationProbability);
         bidNodes.addGenerator(destination);
     }
 

@@ -28,7 +28,7 @@ std::vector<double> Descriptors::AverageVectorDescriptor::compute(Metrics::Metri
     return average;
 }
 
-std::vector<Dimensions::NumericRange<double>> Descriptors::AverageVectorDescriptor::ranges(Metrics::MetricMap& metrics, uint64_t metricHash) const
+std::vector<Constraints::NumericRange<double>> Descriptors::AverageVectorDescriptor::ranges(Metrics::MetricMap& metrics, uint64_t metricHash) const
 {
     const auto vectorMetrics = metrics.getMetricValues<Metrics::VectorMetric>(metricHash);
     if(vectorMetrics.empty()) {
@@ -36,7 +36,7 @@ std::vector<Dimensions::NumericRange<double>> Descriptors::AverageVectorDescript
     }
 
     auto it = vectorMetrics.begin();
-    std::vector<Dimensions::NumericRange<double>> result = it->second->getRanges();
+    std::vector<Constraints::NumericRange<double>> result = it->second->getRanges();
     it++;
     for(; it != vectorMetrics.end(); it++) {
         const auto& currentRanges = it->second->getRanges();

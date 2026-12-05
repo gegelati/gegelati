@@ -43,7 +43,7 @@
 #include <cstddef>
 #include <type_traits>
 
-namespace Data {
+namespace Util {
 
 #ifndef DOXYGEN_SHOULD_SKIP_THIS
 
@@ -162,6 +162,6 @@ namespace Data {
         }
     };
 #endif // DOXYGEN_SHOULD_SKIP_THIS
-} // namespace Data
+} // namespace Util
 
 #endif

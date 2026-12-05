@@ -5,7 +5,7 @@
 #include "graphBased/nodeGenerator.h"
 #include "graphBased/genotypeGenerator.h"
 
-#include "dimensions/dataValueGenerator.h"
+#include "generators/numericUniformGenerator.h"
 
 TEST(NodeGeneratorTest, Constructor) 
 {
@@ -22,7 +22,7 @@ TEST(NodeGeneratorTest, addValue) {
     ASSERT_EQ(nodeGenerator.size(), 0) << "Size of the generator should be 0";
     ASSERT_THROW(nodeGenerator.getGeneratorAt(0), std::runtime_error) << "Getting a generator with empty generator should fail";
 
-    ASSERT_NO_THROW(nodeGenerator.addGenerator(Dimensions::NumericUniformGenerator<int>(1, 1))) << "Should not have fail to add generator";
+    ASSERT_NO_THROW(nodeGenerator.addGenerator(Generators::NumericUniformGenerator<int>(1, 1))) << "Should not have fail to add generator";
     ASSERT_EQ(nodeGenerator.size(), 1) << "Size of the generator should be 0";
 
     RNG::RNG rng;
@@ -58,13 +58,13 @@ TEST(GenotypeGeneratorTest, addValue) {
     ASSERT_THROW(genotypeGenerator.addFixRangeNodeGenerator(nodeGenerator0, 1), std::runtime_error) << "Should have failed with empty value.";
 
     
-    nodeGenerator0.addGenerator(Dimensions::NumericUniformGenerator<int>(1, 1));
-    nodeGenerator0.addGenerator(Dimensions::NumericUniformGenerator<int>(42, 42)); 
+    nodeGenerator0.addGenerator(Generators::NumericUniformGenerator<int>(1, 1));
+    nodeGenerator0.addGenerator(Generators::NumericUniformGenerator<int>(42, 42)); 
     ASSERT_NO_THROW(genotypeGenerator.addNodeGenerator(nodeGenerator0, {1, 5}, {6, 10})) << "Should not have failed.";
     ASSERT_EQ(genotypeGenerator.size(), 1) << "Size of genotypeGenerator mismatch.";
 
     GraphBased::NodeGenerator nodeGenerator1;
-    nodeGenerator1.addGenerator(Dimensions::NumericUniformGenerator<int>(1, 42)); 
+    nodeGenerator1.addGenerator(Generators::NumericUniformGenerator<int>(1, 42)); 
     ASSERT_NO_THROW(genotypeGenerator.addFixRangeNodeGenerator(nodeGenerator1, 5)) << "Should not have failed.";
     
 
@@ -89,7 +89,7 @@ TEST(GenotypeGeneratorTest, addValue) {
 TEST(GenotypeGeneratorTest, clone)
 {
     GraphBased::NodeGenerator nodeGenerator;
-    nodeGenerator.addGenerator(Dimensions::NumericUniformGenerator<int>(42, 42));
+    nodeGenerator.addGenerator(Generators::NumericUniformGenerator<int>(42, 42));
     GraphBased::GenotypeGenerator genotypeGenerator;
     genotypeGenerator.addNodeGenerator(nodeGenerator, {1, 5}, {6, 10});
 

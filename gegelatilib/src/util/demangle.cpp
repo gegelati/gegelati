@@ -37,12 +37,12 @@
 #include <cstdlib>
 #include <stdexcept>
 
-#include "data/demangle.h"
+#include "util/demangle.h"
 
 #ifdef __GNUC__
 #include <cxxabi.h>
 
-std::string Data::demangle(const char* name)
+std::string Util::demangle(const char* name)
 {
     int status = -4;
     char* demangleValue = abi::__cxa_demangle(name, nullptr, nullptr, &status);
@@ -57,7 +57,7 @@ std::string Data::demangle(const char* name)
     return result;
 }
 #else
-std::string Data::demangle(const char* name)
+std::string Util::demangle(const char* name)
 {
     // The names given by MSVC are already readable.
     return name;
