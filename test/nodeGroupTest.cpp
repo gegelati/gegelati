@@ -87,6 +87,30 @@ TEST(NodeGroupTest, changeNodes)
 
 }
 
+TEST(NodeGroupTest, swapNodes)
+{
+    GraphBased::NodeGroup nodeGroup;
+    nodeGroup.addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{0}));
+    nodeGroup.addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{1}));
+    nodeGroup.addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{2}));
+    const GraphBased::GPNode* first = &nodeGroup.getNode(0);
+    const GraphBased::GPNode* last = &nodeGroup.getNode(2);
+
+    nodeGroup.swapNodes(0, 2);
+    EXPECT_EQ(&nodeGroup.getNode(0), last) << "The nodes themselves are moved, not copied";
+    EXPECT_EQ(&nodeGroup.getNode(2), first);
+    EXPECT_EQ(nodeGroup.getNode(0).getValue(0).getScalar<int>(), 2);
+    EXPECT_EQ(nodeGroup.getNode(1).getValue(0).getScalar<int>(), 1) << "The other nodes do not move";
+    EXPECT_EQ(nodeGroup.getNode(2).getValue(0).getScalar<int>(), 0);
+
+    nodeGroup.swapNodes(1, 1);
+    EXPECT_EQ(nodeGroup.getNode(1).getValue(0).getScalar<int>(), 1) << "Swapping a node with itself changes nothing";
+
+    EXPECT_THROW(nodeGroup.swapNodes(0, 3), std::runtime_error);
+    EXPECT_THROW(nodeGroup.swapNodes(3, 0), std::runtime_error);
+    EXPECT_EQ(nodeGroup.getNode(0).getValue(0).getScalar<int>(), 2) << "A failed swap changes nothing";
+}
+
 
 TEST(NodeGroupTest, equalityAndClone){
 

@@ -22,7 +22,7 @@ void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
         this->mutation = std::make_shared<Mutation::NodeTransferMutation>(0.1, 0.7, 0.7);
     }
     if(this->memberMutation == nullptr) {
-        this->memberMutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5, "MemberMutator");
+        this->memberMutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5, 0.5, "MemberMutator");
     }
 
     const std::shared_ptr<const Representations::TPG> tpg = std::dynamic_pointer_cast<const Representations::TPG>(this->representation);

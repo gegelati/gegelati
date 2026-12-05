@@ -132,7 +132,7 @@ TEST_F(TPGAlgoTest, customEvolutionLGP2) {
     config.problem = problem;
     std::shared_ptr<Evolution::Module> evolutionModule = config.buildModule();
 
-    std::shared_ptr<Mutation::Mutator> mutator = std::make_shared<Mutation::PointMutator>(0.5, 0.5, 0.5, "SecondPointMutator");
+    std::shared_ptr<Mutation::Mutator> mutator = std::make_shared<Mutation::PointMutator>(0.5, 0.5, 0.5, 0.5, "SecondPointMutator");
     evolutionModule->getData().set(mutator->getName(), mutator);
     auto newMutateStep = std::make_shared<Evolution::MutateStep>(config.names.offspring, mutator->getName(), config.names.generator, 10, "Mutation2");
     evolutionModule->insertAfter("Mutation", newMutateStep);

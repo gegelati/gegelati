@@ -32,6 +32,24 @@ void Mutation::PointMutator::removeNode(
     mutatedGroup.removeNode(rng.uniformSample<size_t>(0, mutatedGroup.getSize() - 1));
 }
 
+void Mutation::PointMutator::swapNodes(
+    GraphBased::NodeGroup &mutatedGroup, size_t idxNodeGroup, RNG::RNG& rng) const
+{
+    // Don't swap with less than two lines
+    if(mutatedGroup.getSize() < 2) {
+        return;
+    }
+
+    // Sample two random different indices.
+    size_t idx0 = rng.uniformSample<size_t>(0, mutatedGroup.getSize() - 1);
+    size_t idx1 = rng.uniformSample<size_t>(0, mutatedGroup.getSize() - 2);
+    if(idx0 == idx1) {
+        idx1++;
+    }
+
+    // Swap
+    mutatedGroup.swapNodes(idx0, idx1);
+}
 
 std::unique_ptr<GraphBased::Genotype> Mutation::PointMutator::mutateGenotype(const GraphBased::Genotype& genotype, const GraphBased::GenotypeGenerator& genotypeGenerator, RNG::RNG& rng) const
 {
@@ -55,6 +73,11 @@ std::unique_ptr<GraphBased::Genotype> Mutation::PointMutator::mutateGenotype(con
             this->addNode(mutatedGroup, idxNodeGroup, nodeGenerator, rng);
         }
 
+        /// Swap two nodes
+        if(mutatedGroup.getSize() > 1 && rng.getDouble(0, 1) < this->pSwapNodes) {
+            this->swapNodes(mutatedGroup, idxNodeGroup, rng);
+        }
+
         /// Mutate nodes
         for(size_t idxNode = 0; idxNode < mutatedGroup.getSize(); idxNode++) {
             if(rng.getDouble(0, 1) < this->pMutateNode) {
@@ -68,6 +91,6 @@ std::unique_ptr<GraphBased::Genotype> Mutation::PointMutator::mutateGenotype(con
 std::string Mutation::PointMutator::getDetails() const
 {
     std::ostringstream text;
-    text << this->getName() << "(mutate " << this->pMutateNode << ", add " << this->pAddNode << ", remove " << this->pRemoveNode << ")";
+    text << this->getName() << "(mutate " << this->pMutateNode << ", add " << this->pAddNode << ", remove " << this->pRemoveNode << ", swap " << this->pSwapNodes << ")";
     return text.str();
 }

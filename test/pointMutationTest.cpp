@@ -158,7 +158,7 @@ TEST(PointMutatorTest, Constructor)
 
 
     ASSERT_NO_THROW(
-        pointMutator = new Mutation::PointMutator(0.5, 0.2, 0.1)
+        pointMutator = new Mutation::PointMutator(0.5, 0.2, 0.1, 0.3)
     ) << "Creation of PointMutator with all probabilities failed";
 
     ASSERT_NO_THROW(
@@ -243,6 +243,77 @@ TEST(PointMutatorTest, UsesCurrentValueForMutationAndInitializationForAddedNodes
 
     ASSERT_EQ(result->getNodeGroup(0).getSize(), 1);
     EXPECT_EQ(result->getNodeGroup(0).getNode(0).getValue(0).getScalar<int>(), 0);
+}
+
+
+TEST(PointMutatorTest, swapNodes)
+{
+    Mutation::PointMutator mutator(0.0, 0.0, 0.0, 1.0);
+    RNG::RNG rng;
+    GraphBased::NodeGroup group;
+
+    group.addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{0}));
+    ASSERT_NO_THROW(mutator.swapNodes(group, 0, rng)) << "A single node is not swapped";
+    EXPECT_EQ(group.getNode(0).getValue(0).getScalar<int>(), 0);
+
+    group.addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{1}));
+    group.addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{2}));
+    for(size_t idxTry = 0; idxTry < 20; idxTry++) {
+        std::vector<int> before;
+        for(size_t idxNode = 0; idxNode < group.getSize(); idxNode++) {
+            before.push_back(group.getNode(idxNode).getValue(0).getScalar<int>());
+        }
+        mutator.swapNodes(group, 0, rng);
+
+        // Exactly two nodes have moved, and they took the place of each other.
+        std::vector<size_t> moved;
+        for(size_t idxNode = 0; idxNode < group.getSize(); idxNode++) {
+            if(group.getNode(idxNode).getValue(0).getScalar<int>() != before[idxNode]) {
+                moved.push_back(idxNode);
+            }
+        }
+        ASSERT_EQ(moved.size(), 2U);
+        EXPECT_EQ(group.getNode(moved[0]).getValue(0).getScalar<int>(), before[moved[1]]);
+        EXPECT_EQ(group.getNode(moved[1]).getValue(0).getScalar<int>(), before[moved[0]]);
+    }
+}
+
+TEST(PointMutatorTest, mutateGenotypeSwapsNodes)
+{
+    // Only the swap is enabled.
+    Mutation::PointMutator mutator(0.0, 0.0, 0.0, 1.0);
+    RNG::RNG rng;
+
+    GraphBased::NodeGenerator nodeGenerator;
+    nodeGenerator.addGenerator(Dimensions::NumericUniformGenerator<int>(0, 10));
+    GraphBased::GenotypeGenerator genotypeGenerator;
+    genotypeGenerator.addNodeGenerator(nodeGenerator, {1, 3});
+
+    GraphBased::Genotype genotype;
+    std::unique_ptr<GraphBased::NodeGroup> group = std::make_unique<GraphBased::NodeGroup>();
+    group->addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{0}));
+    group->addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{1}));
+    group->addNode(std::make_unique<GraphBased::GPNode>(std::vector<int>{2}));
+    genotype.addNodeGroup(std::move(group));
+
+    std::unique_ptr<GraphBased::Genotype> mutated = mutator.mutateGenotype(genotype, genotypeGenerator, rng);
+
+    // The same values, in another order: two of the three nodes have moved.
+    const GraphBased::NodeGroup& mutatedGroup = mutated->getNodeGroup(0);
+    ASSERT_EQ(mutatedGroup.getSize(), 3U);
+    std::vector<int> values;
+    size_t nbMoved = 0;
+    for(size_t idxNode = 0; idxNode < mutatedGroup.getSize(); idxNode++) {
+        values.push_back(mutatedGroup.getNode(idxNode).getValue(0).getScalar<int>());
+        if(values.back() != static_cast<int>(idxNode)) {
+            nbMoved++;
+        }
+    }
+    EXPECT_EQ(nbMoved, 2U);
+    std::sort(values.begin(), values.end());
+    EXPECT_EQ(values, (std::vector<int>{0, 1, 2}));
+
+    EXPECT_EQ(genotype.getNodeGroup(0).getNode(0).getValue(0).getScalar<int>(), 0) << "The original genotype is not modified";
 }
 
 

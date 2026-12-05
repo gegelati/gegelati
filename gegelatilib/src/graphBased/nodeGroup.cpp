@@ -63,6 +63,18 @@ size_t GraphBased::NodeGroup::getSize() const
     return this->nodes.size();
 }
 
+void GraphBased::NodeGroup::swapNodes(size_t index0, size_t index1)
+{
+    if(index0 >= this->nodes.size() || index1 >= this->nodes.size()) {
+        throw std::runtime_error("GraphBased::NodeGroup::swapNodes: index out of range.");
+    }
+    // Indices are the same, do nothing.
+    if(index0 == index1) {
+        return;
+    }
+    std::swap(this->nodes[index0], this->nodes[index1]);
+}
+
 std::vector<std::reference_wrapper<const GraphBased::GPNode>> GraphBased::NodeGroup::getNodes() const
 {
     std::vector<std::reference_wrapper<const GPNode>> result;

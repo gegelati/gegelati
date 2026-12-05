@@ -77,6 +77,14 @@
             virtual size_t getSize() const;
 
             /**
+             * \brief Swap the location of two nodes within the group
+             * 
+             * \param[in] index0 index of the first node swapped.
+             * \param[in] index1 index of the second node swapped.
+             */
+            virtual void swapNodes(size_t index0, size_t index1);
+
+            /**
              * \brief Get the nodes of the NodeGroup.
              */
             virtual std::vector<std::reference_wrapper<const GraphBased::GPNode>> getNodes() const;

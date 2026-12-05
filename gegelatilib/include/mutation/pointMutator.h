@@ -27,6 +27,9 @@
         /// @brief Probability of removing a node to the group if the generator allows it.
         double pRemoveNode;
 
+        /// @brief Probability of swapping two nodes of the same group.
+        double pSwapNodes;
+
     public:
 
         /// Default polymorphic destructor
@@ -42,10 +45,11 @@
          * \param[in] pMutateNode Probability of mutating a node.
          * \param[in] pAddNode Probability of adding a node to the group if the generator allows it.
          * \param[in] pRemoveNode Probability of removing a node to the group if the generator allows it.
+         * \param[in] pSwapNodes Probability of swapping two nodes of the same group.
          * \param[in] name name of the mutator, used to print and identify it (see Util::Named).
          */
-        PointMutator(double pMutateNode, double pAddNode = 0.0, double pRemoveNode = 0.0, std::string name = "PointMutator")
-            : Mutator(std::move(name)), pMutateNode{pMutateNode}, pAddNode{pAddNode}, pRemoveNode{pRemoveNode} {};
+        PointMutator(double pMutateNode, double pAddNode = 0.0, double pRemoveNode = 0.0, double pSwapNodes = 0.0, std::string name = "PointMutator")
+            : Mutator(std::move(name)), pMutateNode{pMutateNode}, pAddNode{pAddNode}, pRemoveNode{pRemoveNode}, pSwapNodes{pSwapNodes} {};
 
         /// Inherited from Named, adds the probabilities of the mutations.
         virtual std::string getDetails() const override;
@@ -70,6 +74,12 @@
          * \brief Remove a node from the current genotype group of nodes
          */
         virtual void removeNode(
+            GraphBased::NodeGroup &mutatedGroup, size_t idxNodeGroup, RNG::RNG& rng) const;
+
+        /**
+         * \brief swap two nodes location from the current genotype group of nodes
+         */
+        virtual void swapNodes(
             GraphBased::NodeGroup &mutatedGroup, size_t idxNodeGroup, RNG::RNG& rng) const;
 
         /**

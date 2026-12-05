@@ -76,7 +76,7 @@ void Evolution::BasicEvolutionConfig::updateEmptyComponents()
     }
 
     if(this->mutation == nullptr) {
-        this->mutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5);
+        this->mutation = std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5, 0.5);
     }
 
     if(this->generator == nullptr) {

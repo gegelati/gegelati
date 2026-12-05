@@ -21,10 +21,11 @@ namespace Mutation {
              * \param[in] pMutateNode Probability of mutating a node.
              * \param[in] pAddNode Probability of adding a node to the group if the generator allows it.
              * \param[in] pRemoveNode Probability of removing a node to the group if the generator allows it.
+             * \param[in] pSwapNodes Probability of swapping two nodes of the same group.
              * \param[in] name name of the mutator, used to print and identify it (see Util::Named).
              */
-            NodeTransferMutation(double pMutateNode, double pAddNode = 0.1, double pRemoveNode = 0.0, std::string name = "NodeTransferMutation")
-            : PointMutator(pMutateNode, pAddNode, pRemoveNode, std::move(name)) {};
+            NodeTransferMutation(double pMutateNode, double pAddNode = 0.1, double pRemoveNode = 0.0, double pSwapNodes = 0.0, std::string name = "NodeTransferMutation")
+            : PointMutator(pMutateNode, pAddNode, pRemoveNode, pSwapNodes, std::move(name)) {};
 
             /**
              * \brief Set the individuals whose nodes are transferred by the next mutations.

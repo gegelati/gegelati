@@ -242,7 +242,7 @@ TEST_F(ModuleTest, insertSecondMutation)
 
     // A second mutation after the first one, with its own mutator in the data, then a custom step counting the generations.
     size_t nbCalls = 0;
-    evolutionModule->getData().set("StrongMutator", std::shared_ptr<Mutation::Mutator>(std::make_shared<Mutation::PointMutator>(0.5, 0.5, 0.5, "StrongMutator")));
+    evolutionModule->getData().set("StrongMutator", std::shared_ptr<Mutation::Mutator>(std::make_shared<Mutation::PointMutator>(0.5, 0.5, 0.5, 0.5, "StrongMutator")));
     auto secondMutation = std::make_shared<Evolution::MutateStep>(population.offspring, "StrongMutator", population.generator, 1, "SecondMutation");
     (*evolutionModule)
         .insertAfter("Mutation", secondMutation)
@@ -1216,8 +1216,8 @@ TEST_F(ModuleTest, componentsCanBeNamed)
     EXPECT_EQ(Selection::TournamentSelector(8, true, "Big").getName(), "Big");
     EXPECT_EQ(Selection::TournamentSelector(8, false).getName(), "TournamentSelector");
     EXPECT_EQ(Selection::TruncationSelector("Best").getName(), "Best");
-    EXPECT_EQ(Mutation::PointMutator(0.2, 0.5, 0.5, "Gentle").getName(), "Gentle");
-    EXPECT_EQ(Mutation::NodeTransferMutation(0.1, 0.7, 0.7, "Transfer").getName(), "Transfer");
+    EXPECT_EQ(Mutation::PointMutator(0.2, 0.5, 0.5, 0.5, "Gentle").getName(), "Gentle");
+    EXPECT_EQ(Mutation::NodeTransferMutation(0.1, 0.7, 0.7, 0.0, "Transfer").getName(), "Transfer");
     EXPECT_EQ(Reproduction::Replicator("Copy").getName(), "Copy");
     EXPECT_EQ(FitnessAssignment::DefaultAssigner(0, "Reward").getName(), "Reward");
     EXPECT_EQ(FitnessAssignment::ClassificationF1Assigner("F1").getName(), "F1");
@@ -1236,8 +1236,8 @@ TEST_F(ModuleTest, componentsCanBeNamed)
     EXPECT_EQ(Selection::TournamentSelector(8, false).getDetails(), "TournamentSelector(size 8, without replacement)");
     EXPECT_EQ(Selection::RandomSelector(false, "Rnd").getDetails(), "Rnd(without replacement)");
     EXPECT_EQ(Selection::TruncationSelector("Best").getDetails(), "Best") << "No parameter, so the details are the name";
-    EXPECT_EQ(Mutation::PointMutator(0.2, 0.5, 0.5, "Gentle").getDetails(), "Gentle(mutate 0.2, add 0.5, remove 0.5)");
-    EXPECT_EQ(Mutation::NodeTransferMutation(0.1, 0.7, 0.7).getDetails(), "NodeTransferMutation(mutate 0.1, add 0.7, remove 0.7)");
+    EXPECT_EQ(Mutation::PointMutator(0.2, 0.5, 0.5, 0.5, "Gentle").getDetails(), "Gentle(mutate 0.2, add 0.5, remove 0.5, swap 0.5)");
+    EXPECT_EQ(Mutation::NodeTransferMutation(0.1, 0.7, 0.7).getDetails(), "NodeTransferMutation(mutate 0.1, add 0.7, remove 0.7, swap 0)");
     EXPECT_EQ(Reproduction::Replicator("Copy").getDetails(), "Copy");
     EXPECT_EQ(FitnessAssignment::NoveltySearchAssigner(15, descriptor, 0, "Novelty").getDetails(), "Novelty(15 neighbors, AverageOutputs)");
     std::ostringstream streamed;

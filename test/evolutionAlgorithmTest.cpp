@@ -397,7 +397,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP2) {
         // Print best individual
         std::cout<<"ID: "<<individualFitnessTPG.begin()->first << " and score: " << individualFitnessTPG.begin()->second<<std::endl;
     }
-    ASSERT_EQ(Individual::getIndividualIDCounter(), 3585) << "boug boug ";
+    ASSERT_EQ(Individual::getIndividualIDCounter(), 3639) << "boug boug ";
     
     ASSERT_EQ(8946111367163773343U, rng.uniformSample<uint64_t>(0, UINT64_MAX)) << "bouh bouh bouh th determinism";
 }
