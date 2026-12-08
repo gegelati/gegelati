@@ -92,6 +92,7 @@
 #include <evolution/steps/assignFitnessStep.h>
 #include <evolution/steps/evaluateStep.h>
 #include <evolution/steps/exportStep.h>
+#include <evolution/steps/importStep.h>
 #include <evolution/steps/initPopulationStep.h>
 #include <evolution/steps/lambdaStep.h>
 #include <evolution/steps/logColumnStep.h>
