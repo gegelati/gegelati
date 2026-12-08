@@ -21,6 +21,7 @@
 #include "representations/LGP.h"
 #include "representations/TPG.h"
 #include "util/counterReset.h"
+#include "util/individualUtils.h"
 
 class PopulationDotImporterTest : public ::testing::Test
 {
@@ -311,6 +312,45 @@ TEST_F(PopulationDotImporterTest, roundTripOfEveryScalarType)
     const std::vector<std::shared_ptr<Individual>> imported = File::PopulationDotImporter::read(file, {fakeRep});
     ASSERT_EQ(imported.size(), 1U);
     expectSameIndividual(*individual, *imported.at(0));
+}
+
+TEST_F(PopulationDotImporterTest, membersOfIntronNodes)
+{
+    // A root referencing one member in an active node, and another one in an intron node.
+    auto fakeRep = std::make_shared<Representations::FakeRepresentation>();
+    std::vector<std::shared_ptr<const Individual>> members;
+    for(int idx = 0; idx < 2; idx++) {
+        std::unique_ptr<GraphBased::GPNode> memberNode = std::make_unique<GraphBased::GPNode>();
+        memberNode->addValue(Data::DataValue::scalar<int>(idx));
+        members.push_back(std::make_shared<const Individual>(fakeRep, GraphBased::Genotype::singleNodeGenotype(std::move(memberNode))));
+    }
+    std::unique_ptr<GraphBased::NodeGroup> group = std::make_unique<GraphBased::NodeGroup>();
+    for(int idx = 0; idx < 2; idx++) {
+        std::unique_ptr<GraphBased::GPNode> node = std::make_unique<GraphBased::GPNode>();
+        node->addValue(Data::DataValue::scalar<std::shared_ptr<const Individual>>(members.at(idx)));
+        node->setIsIntron(idx == 1);
+        group->addNode(std::move(node));
+    }
+    std::unique_ptr<GraphBased::Genotype> genotype = std::make_unique<GraphBased::Genotype>();
+    genotype->addNodeGroup(std::move(group));
+    auto root = std::make_shared<const Individual>(fakeRep, std::move(genotype));
+
+    const std::string activeName = fakeRep->getName() + "_" + std::to_string(members.at(0)->getIndividualID());
+    const std::string intronName = fakeRep->getName() + "_" + std::to_string(members.at(1)->getIndividualID());
+
+    const std::string withoutIntrons = File::PopulationDotExporter::toString({root});
+    EXPECT_NE(withoutIntrons.find(activeName + " ["), std::string::npos) << "The member of an active node is written";
+    EXPECT_NE(withoutIntrons.find("-> " + activeName), std::string::npos) << "The edge toward the member of an active node is written";
+    EXPECT_EQ(withoutIntrons.find(intronName), std::string::npos) << "Without the introns, the member of an intron node is not written";
+
+    const std::string withIntrons = File::PopulationDotExporter::toString({root}, true);
+    EXPECT_NE(withIntrons.find(intronName + " ["), std::string::npos) << "With the introns, the member of an intron node is written";
+    EXPECT_NE(withIntrons.find("-> " + intronName), std::string::npos) << "With the introns, the edge toward it is written";
+
+    EXPECT_EQ(Util::getMemberIndividuals(*root).size(), 2U);
+    ASSERT_EQ(Util::getMemberIndividuals(*root, false).size(), 1U);
+    EXPECT_EQ(Util::getMemberIndividuals(*root, false).at(0), members.at(0));
+    EXPECT_EQ(Util::getAllMemberIndividuals({root}, false).size(), 1U);
 }
 
 TEST_F(PopulationDotImporterTest, individualsThatCannotBeExported)

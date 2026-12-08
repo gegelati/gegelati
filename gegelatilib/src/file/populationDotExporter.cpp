@@ -67,7 +67,8 @@ void File::PopulationDotExporter::printIndividual(std::ostream& out, const Indiv
     out << "\t\t" << name << " [fillcolor=\"" << individual.getRepresentation().getRepresentationColor() << "\", shape=box margin=0.03 width=0 height=0"
         << ", label=\"" << name << "\", genotype=\"" << genotypeText(individual.getGenotype(), withIntrons) << "\"];\n";
 
-    const std::vector<std::shared_ptr<const Individual>> members = Util::getMemberIndividuals(individual);
+    // Without the introns, the members of the intron nodes are not written, like the intron nodes themselves.
+    const std::vector<std::shared_ptr<const Individual>> members = Util::getMemberIndividuals(individual, withIntrons);
     for (const std::shared_ptr<const Individual>& member : members) {
         out << "\t\t" << name << " -> " << member->getRepresentation().getName() << "_" << member->getIndividualID() << "\n";
     }
@@ -83,7 +84,7 @@ void File::PopulationDotExporter::print(std::ostream& out, const std::vector<std
     out << "\tnode[shape=circle style = filled label = \"\"]\n";
 
     // All the individuals, the population and their members, are written in the order of their IDs.
-    std::vector<std::shared_ptr<const Individual>> allIndividuals = Util::getAllMemberIndividuals(individuals);
+    std::vector<std::shared_ptr<const Individual>> allIndividuals = Util::getAllMemberIndividuals(individuals, withIntrons);
     allIndividuals.insert(allIndividuals.end(), individuals.begin(), individuals.end());
     const std::map<uint64_t, std::shared_ptr<const Individual>> orderedIndividuals = Util::makeOrderedIndex(allIndividuals);
     for (const std::pair<const uint64_t, std::shared_ptr<const Individual>>& individual : orderedIndividuals) {

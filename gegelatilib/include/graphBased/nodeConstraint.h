@@ -4,6 +4,7 @@
 #include <vector>
 #include "constraints/constraint.h"
 #include "generators/dataValueGenerator.h"
+#include "graphBased/nodeGenerator.h"
 
  namespace GraphBased {
 
@@ -51,6 +52,13 @@
              * \brief get the number of Constraint
              */
             size_t size() const;
+
+            /**
+             * \brief Create the naive generator of the node: each value is sampled uniformly in its constraint.
+             *
+             * \throw std::runtime_error if a value has a constraint without naive generator (see Constraints::Constraint::makeGenerator).
+             */
+            std::unique_ptr<NodeGenerator> makeGenerator() const;
 
             /**
              * \brief Clone method sharing the constraints.

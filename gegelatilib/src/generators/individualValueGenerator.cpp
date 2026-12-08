@@ -11,6 +11,9 @@ Data::DataValue Generators::IndividualValueGenerator::initialize(RNG::RNG& rng) 
 
 Data::DataValue Generators::IndividualValueGenerator::mutate(const Data::DataValue& currentValue, RNG::RNG& rng) const
 {
+    if(typeid(std::shared_ptr<const Individual>) != currentValue.getElementType()) {
+        return this->initialize(rng);
+    }
     std::shared_ptr<const Individual> currentIndividual = currentValue.getScalar<std::shared_ptr<const Individual>>();
     std::shared_ptr<const Individual> mutatedIndividual = std::make_shared<Individual>(
         this->representation, this->mutator->mutateGenotype(currentIndividual->getGenotype(), *this->generator, rng));

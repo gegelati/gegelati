@@ -24,6 +24,15 @@ size_t GraphBased::NodeConstraint::size() const
     return this->constraints.size();
 }
 
+std::unique_ptr<GraphBased::NodeGenerator> GraphBased::NodeConstraint::makeGenerator() const
+{
+    std::unique_ptr<NodeGenerator> generator = std::make_unique<NodeGenerator>();
+    for(const std::shared_ptr<const Constraints::Constraint>& constraint: this->constraints) {
+        generator->addGenerator(constraint->makeGenerator());
+    }
+    return generator;
+}
+
 std::unique_ptr<GraphBased::NodeConstraint> GraphBased::NodeConstraint::cloneUniquePtr() const
 {
     std::unique_ptr<NodeConstraint> clone = std::make_unique<NodeConstraint>();

@@ -39,12 +39,12 @@ std::map<uint64_t, std::shared_ptr<const Individual>> Util::makeOrderedIndex(con
     return index;
 }
 
-std::vector<std::shared_ptr<const Individual>> Util::getMemberIndividuals(const Individual& individual)
+std::vector<std::shared_ptr<const Individual>> Util::getMemberIndividuals(const Individual& individual, bool withIntrons)
 {
     std::map<uint64_t, std::shared_ptr<const Individual>> members;
     const GraphBased::Genotype& genotype = individual.getGenotype();
     for(size_t idxGroup = 0; idxGroup < genotype.getSize(); idxGroup++) {
-        addMemberIndividuals(genotype.getNodeGroup(idxGroup), members);
+        addMemberIndividuals(genotype.getNodeGroup(idxGroup), members, withIntrons);
     }
 
     std::vector<std::shared_ptr<const Individual>> result;
@@ -66,9 +66,12 @@ std::vector<std::shared_ptr<const Individual>> Util::getMemberIndividuals(const 
     return result;
 }
 
-void Util::addMemberIndividuals(const GraphBased::NodeGroup& group, std::map<uint64_t, std::shared_ptr<const Individual>>& members)
+void Util::addMemberIndividuals(const GraphBased::NodeGroup& group, std::map<uint64_t, std::shared_ptr<const Individual>>& members, bool withIntrons)
 {
     for(size_t idxNode = 0; idxNode < group.getSize(); idxNode++) {
+        if(!withIntrons && group.getNode(idxNode).getIsIntron()) {
+            continue;
+        }
         addMemberIndividuals(group.getNode(idxNode), members);
     }
 }
@@ -84,7 +87,7 @@ void Util::addMemberIndividuals(const GraphBased::GPNode& node, std::map<uint64_
     }
 }
 
-std::vector<std::shared_ptr<const Individual>> Util::getAllMemberIndividuals(const std::vector<std::shared_ptr<const Individual>>& individuals)
+std::vector<std::shared_ptr<const Individual>> Util::getAllMemberIndividuals(const std::vector<std::shared_ptr<const Individual>>& individuals, bool withIntrons)
 {
     // The individuals to search, then each member found the first time, until no new member is found.
     std::map<uint64_t, std::shared_ptr<const Individual>> members;
@@ -93,7 +96,7 @@ std::vector<std::shared_ptr<const Individual>> Util::getAllMemberIndividuals(con
         toSearch.push(individual);
     }
     while(!toSearch.empty()) {
-        const std::vector<std::shared_ptr<const Individual>> currentMembers = getMemberIndividuals(*toSearch.front());
+        const std::vector<std::shared_ptr<const Individual>> currentMembers = getMemberIndividuals(*toSearch.front(), withIntrons);
         toSearch.pop();
         for(const std::shared_ptr<const Individual>& member: currentMembers) {
             if(members.emplace(member->getIndividualID(), member).second) {

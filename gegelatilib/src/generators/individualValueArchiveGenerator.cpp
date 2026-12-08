@@ -6,6 +6,9 @@
 
 Data::DataValue Generators::IndividualValueArchiveGenerator::mutate(const Data::DataValue& currentValue, RNG::RNG& rng) const
 {
+    if(typeid(std::shared_ptr<const Individual>) != currentValue.getElementType()) {
+        return this->initialize(rng);
+    }
     std::shared_ptr<const Individual> currentIndividual = currentValue.getScalar<std::shared_ptr<const Individual>>();
 
     size_t nbAnswers = (this->archive->size() > 0) ? this->archive->getOutputAt(0).getDimensions()[0] : 0;

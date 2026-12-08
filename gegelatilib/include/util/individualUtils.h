@@ -40,9 +40,10 @@ namespace Util {
      * \brief Return the individuals referenced by the values of the genotype of an individual (e.g. the members and the destinations of a TPG vertex).
      *
      * \param[in] individual the individual.
+     * \param[in] withIntrons whether the individuals referenced by the intron nodes are returned.
      * \return the referenced individuals, ordered by ID and without duplicates.
      */
-    std::vector<std::shared_ptr<const Individual>> getMemberIndividuals(const Individual& individual);
+    std::vector<std::shared_ptr<const Individual>> getMemberIndividuals(const Individual& individual, bool withIntrons = true);
 
     /**
      * \brief Return the individuals of a representation referenced by the values of the genotype of an individual.
@@ -58,17 +59,19 @@ namespace Util {
      * the teams of a population, and the members of these members).
      *
      * \param[in] individuals the individuals whose members are searched.
+     * \param[in] withIntrons whether the individuals referenced by the intron nodes are searched.
      * \return the referenced individuals, ordered by ID and without duplicates. An individual of the list is returned only if another one references it.
      */
-    std::vector<std::shared_ptr<const Individual>> getAllMemberIndividuals(const std::vector<std::shared_ptr<const Individual>>& individuals);
+    std::vector<std::shared_ptr<const Individual>> getAllMemberIndividuals(const std::vector<std::shared_ptr<const Individual>>& individuals, bool withIntrons = true);
 
     /**
      * \brief Add the individuals referenced by the values of the nodes of a node group.
      *
      * \param[in] group the node group.
      * \param[in,out] members the referenced individuals, by ID.
+     * \param[in] withIntrons whether the individuals referenced by the intron nodes are added.
      */
-    void addMemberIndividuals(const GraphBased::NodeGroup& group, std::map<uint64_t, std::shared_ptr<const Individual>>& members);
+    void addMemberIndividuals(const GraphBased::NodeGroup& group, std::map<uint64_t, std::shared_ptr<const Individual>>& members, bool withIntrons = true);
 
     /**
      * \brief Add the individuals referenced by the values of a node.

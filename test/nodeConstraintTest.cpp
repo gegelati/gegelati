@@ -6,6 +6,8 @@
 #include "graphBased/genotypeConstraint.h"
 
 #include "constraints/numericRange.h"
+#include "constraints/unconstrainedData.h"
+#include "graphBased/genotypeGenerator.h"
 
 TEST(NodeConstraintTest, Constructor) 
 {
@@ -33,6 +35,27 @@ TEST(NodeConstraintTest, addValue) {
     std::unique_ptr<GraphBased::NodeConstraint> clone = nodeConstraint.cloneUniquePtr();
     ASSERT_TRUE(clone->getConstraintAt(0).accepts(value)) << "Numeric range should accept the value";
     ASSERT_FALSE(clone->getConstraintAt(0).accepts(falseValue)) << "Numeric range should not accept the value";
+}
+
+TEST(NodeConstraintTest, makeGenerator) {
+    GraphBased::NodeConstraint nodeConstraint;
+    nodeConstraint.addConstraint(Constraints::NumericRange<int>::between(42, 42));
+    nodeConstraint.addConstraint(Constraints::NumericRange<size_t>::between(3, 5));
+
+    const std::unique_ptr<GraphBased::NodeGenerator> generator = nodeConstraint.makeGenerator();
+    ASSERT_EQ(generator->size(), 2) << "One generator per value of the node";
+
+    RNG::RNG rng;
+    EXPECT_EQ(generator->getGeneratorAt(0).initialize(rng), Data::DataValue::scalar<int>(42));
+    for(size_t idx = 0; idx < 20; idx++) {
+        EXPECT_TRUE(nodeConstraint.getConstraintAt(1).accepts(generator->getGeneratorAt(1).initialize(rng)))
+            << "A generated value must be accepted by its constraint";
+    }
+
+    EXPECT_EQ(GraphBased::NodeConstraint().makeGenerator()->size(), 0) << "An empty constraint gives an empty generator";
+
+    nodeConstraint.addConstraint(Constraints::UnconstrainedData());
+    EXPECT_THROW(nodeConstraint.makeGenerator(), std::runtime_error) << "A value without naive generator must fail";
 }
 
 
@@ -91,4 +114,35 @@ TEST(GenotypeConstraintTest, addValue) {
     ASSERT_TRUE(clone->getNodeConstraintAt(0).getConstraintAt(0).accepts(value)) << "Value should be accepted";
     ASSERT_FALSE(clone->getNodeConstraintAt(0).getConstraintAt(1).accepts(value)) << "Value should be accepted";
     ASSERT_TRUE(clone->getNodeConstraintAt(1).getConstraintAt(0).accepts(value)) << "Value should be accepted";
+}
+
+TEST(GenotypeConstraintTest, makeGenotypeGenerator) {
+    GraphBased::GenotypeConstraint genotypeConstraint;
+    GraphBased::NodeConstraint nodeConstraint0;
+    nodeConstraint0.addConstraint(Constraints::NumericRange<int>::between(0, 0));
+    nodeConstraint0.addConstraint(Constraints::NumericRange<int>::between(42, 42));
+    genotypeConstraint.addNodeConstraint(nodeConstraint0, 1, 5);
+    GraphBased::NodeConstraint nodeConstraint1;
+    nodeConstraint1.addConstraint(Constraints::NumericRange<int>::between(7, 7));
+    genotypeConstraint.addNodeConstraint(nodeConstraint1, 0, 3);
+
+    const GraphBased::GenotypeGenerator generator(genotypeConstraint);
+    ASSERT_EQ(generator.size(), 2) << "One node generator per node constraint";
+
+    RNG::RNG rng;
+    ASSERT_EQ(generator.getNodeGeneratorAt(0).size(), 2);
+    EXPECT_EQ(generator.getNodeGeneratorAt(0).getGeneratorAt(0).initialize(rng), Data::DataValue::scalar<int>(0));
+    EXPECT_EQ(generator.getNodeGeneratorAt(0).getGeneratorAt(1).initialize(rng), Data::DataValue::scalar<int>(42));
+    ASSERT_EQ(generator.getNodeGeneratorAt(1).size(), 1);
+    EXPECT_EQ(generator.getNodeGeneratorAt(1).getGeneratorAt(0).initialize(rng), Data::DataValue::scalar<int>(7));
+
+    EXPECT_EQ(generator.getMutationRangeAt(0), (std::pair<size_t, size_t>(1, 5))) << "The ranges come from the constraint";
+    EXPECT_EQ(generator.getInitRangeAt(0), (std::pair<size_t, size_t>(1, 5)));
+    EXPECT_EQ(generator.getMutationRangeAt(1), (std::pair<size_t, size_t>(0, 3)));
+    EXPECT_EQ(generator.getInitRangeAt(1), (std::pair<size_t, size_t>(0, 3)));
+
+    GraphBased::NodeConstraint nodeConstraint2;
+    nodeConstraint2.addConstraint(Constraints::UnconstrainedData());
+    genotypeConstraint.addNodeConstraint(nodeConstraint2, 1);
+    EXPECT_THROW(GraphBased::GenotypeGenerator{genotypeConstraint}, std::runtime_error) << "A value without naive generator must fail";
 }

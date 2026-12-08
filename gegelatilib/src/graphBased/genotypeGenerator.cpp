@@ -3,12 +3,7 @@
 GraphBased::GenotypeGenerator::GenotypeGenerator(const GenotypeConstraint& constraint)
 {
     for(size_t idxGroup = 0; idxGroup < constraint.size(); idxGroup++) {
-        const NodeConstraint& nodeConstraint = constraint.getNodeConstraintAt(idxGroup);
-        auto nodeGenerator = std::make_unique<NodeGenerator>();
-        for(size_t idxValue = 0; idxValue < nodeConstraint.size(); idxValue++) {
-            nodeGenerator->addGenerator(nodeConstraint.getConstraintAt(idxValue).makeGenerator());
-        }
-        this->addNodeGenerator(std::move(nodeGenerator), constraint.getRangeAt(idxGroup));
+        this->addNodeGenerator(constraint.getNodeConstraintAt(idxGroup).makeGenerator(), constraint.getRangeAt(idxGroup));
     }
 }
 

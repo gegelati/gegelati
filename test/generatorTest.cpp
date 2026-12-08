@@ -200,3 +200,66 @@ TEST(IndividualValueArchiveGeneratorTest, mutatesWhenNoDifferentAnswerIsPossible
     const Generators::IndividualValueArchiveGenerator emptyGenerator(emptyArchive, representation, mutator);
     EXPECT_TRUE(emptyGenerator.mutate(current, rng).getScalar<std::shared_ptr<const Individual>>()->isValid());
 }
+
+TEST(IndividualValueGeneratorTest, mutateAnotherTypeInitializes)
+{
+    RNG::RNG rng;
+    const std::shared_ptr<const NodeValueRepresentation> representation = std::make_shared<NodeValueRepresentation>();
+    const Generators::IndividualValueGenerator generator(representation, std::make_shared<Mutation::PointMutator>(1.0));
+
+    // The current value is not an individual (e.g. an index chosen by another generator of a MultiGenerator): a new individual is created.
+    const Data::DataValue mutated = generator.mutate(Data::DataValue::scalar<size_t>(3), rng);
+    ASSERT_TRUE(mutated.getElementType() == typeid(std::shared_ptr<const Individual>));
+    const std::shared_ptr<const Individual> individual = mutated.getScalar<std::shared_ptr<const Individual>>();
+    ASSERT_NE(individual, nullptr);
+    EXPECT_EQ(&individual->getRepresentation(), representation.get());
+    EXPECT_TRUE(individual->isValid());
+}
+
+TEST(IndividualValueArchiveGeneratorTest, mutateAnotherTypeInitializes)
+{
+    RNG::RNG rng;
+    const std::shared_ptr<const NodeValueRepresentation> representation = std::make_shared<NodeValueRepresentation>();
+    auto archive = std::make_shared<Evaluation::DataSet>(representation->getDimensionFlow().getInputDimensions(),
+                                                         Dimensions::Requirement(Data::DataType::type<double>({1})));
+    const Generators::IndividualValueArchiveGenerator generator(archive, representation, std::make_shared<Mutation::PointMutator>(1.0));
+
+    const Data::DataValue mutated = generator.mutate(Data::DataValue::scalar<size_t>(3), rng);
+    ASSERT_TRUE(mutated.getElementType() == typeid(std::shared_ptr<const Individual>));
+    const std::shared_ptr<const Individual> individual = mutated.getScalar<std::shared_ptr<const Individual>>();
+    ASSERT_NE(individual, nullptr);
+    EXPECT_EQ(&individual->getRepresentation(), representation.get());
+    EXPECT_TRUE(individual->isValid());
+}
+
+TEST(MultiGeneratorTest, mutatesBetweenIndicesAndIndividuals)
+{
+    RNG::RNG rng;
+    const std::shared_ptr<const NodeValueRepresentation> representation = std::make_shared<NodeValueRepresentation>();
+    const Generators::NumericUniformGenerator<size_t> indices(0, 9);
+    const Generators::IndividualValueGenerator individuals(representation, std::make_shared<Mutation::PointMutator>(1.0));
+    const Generators::MultiGenerator generator({indices, individuals}, {1.0, 1.0});
+
+    // Whatever the type of the current value, any generator can be sampled: each value type must be accepted by each generator.
+    Data::DataValue value = Data::DataValue::scalar<size_t>(0);
+    bool indexToIndividual = false;
+    bool individualToIndex = false;
+    bool individualToIndividual = false;
+    for(size_t idx = 0; idx < 200; idx++) {
+        const bool wasIndex = value.getElementType() == typeid(size_t);
+        ASSERT_NO_THROW(value = generator.mutate(value, rng));
+        const bool isIndex = value.getElementType() == typeid(size_t);
+        if(isIndex) {
+            ASSERT_LE(value.getScalar<size_t>(), 9u);
+        } else {
+            ASSERT_TRUE(value.getElementType() == typeid(std::shared_ptr<const Individual>));
+            ASSERT_TRUE(value.getScalar<std::shared_ptr<const Individual>>()->isValid());
+        }
+        indexToIndividual = indexToIndividual || (wasIndex && !isIndex);
+        individualToIndex = individualToIndex || (!wasIndex && isIndex);
+        individualToIndividual = individualToIndividual || (!wasIndex && !isIndex);
+    }
+    EXPECT_TRUE(indexToIndividual);
+    EXPECT_TRUE(individualToIndex);
+    EXPECT_TRUE(individualToIndividual);
+}
