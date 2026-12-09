@@ -59,7 +59,9 @@ namespace Evolution {
      *    the population the vertices referenced by others.
      *  - If the archive size is positive, CreateArchive (first step of the initialization) creates an archive on which mutated
      *    members must answer differently from existing ones, and UpdateArchive (after the protection) maintains it from the inputs
-     *    measured by the training evaluations. A fixed archive only samples them during the initialization.
+     *    measured by the training evaluations. A fixed archive only samples them during the initialization: only the initial
+     *    evaluation measures the inputs, with its own metric template (TPGNames::archiveMetricTemplate), as they are only
+     *    needed there.
      */
     struct OriginTPGEvolutionConfig : public BasicEvolutionConfig {
         /// Representation of the members, its output must be a double, required.
@@ -70,6 +72,12 @@ namespace Evolution {
 
         /// Indicates if the inputs of the archive are fixed after the initialization (e.g. for classification).
         bool isArchiveFixed = false;
+
+        /// Probability to record the inputs of a step for the archive, in ]0, 1] (see Metrics::SampledInputMetric).
+        double archiveInputProbability = 0.05;
+
+        /// Maximum number of inputs recorded for the archive per evaluation, the most recent ones, zero for no maximum.
+        size_t archiveMaxInputs = 50;
 
         /// Indicates if the vertices referenced by others are removed from the population.
         bool protectAggregated = true;
@@ -88,6 +96,9 @@ namespace Evolution {
         struct TPGNames {
             /// Data: the archive of inputs and of the answers of the members.
             std::string archive = "memberArchive";
+
+            /// Component: the metrics measured by the initial evaluation with a fixed archive, the training ones and the inputs.
+            std::string archiveMetricTemplate = "archiveMetricTemplate";
 
             /// Data: the vertices removed from the roots by the protection.
             std::string protectedVertices = "protectedVertices";

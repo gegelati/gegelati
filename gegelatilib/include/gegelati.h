@@ -130,6 +130,7 @@
 
 // Metrics
 #include <metrics/inputMetric.h>
+#include <metrics/sampledInputMetric.h>
 #include <metrics/metric.h>
 #include <metrics/metricMap.h>
 #include <metrics/outputMetric.h>

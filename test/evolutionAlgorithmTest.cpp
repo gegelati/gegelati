@@ -50,6 +50,7 @@
 #include "evaluation/predictionProblem.h"
 #include "evaluation/reinforcementProblem.h"
 #include "evaluation/evaluate.h"
+#include "metrics/inputMetric.h"
 #include "metrics/rewardsMetric.h"
 
 #include "evolution/basicEvolutionConfig.h"
@@ -668,4 +669,52 @@ TEST_F(EvolutionAlgorithmTest, originTPGFixedArchive) {
     evolutionModule->runGenerations(3);
     EXPECT_EQ(archive->size(), size);
     EXPECT_EQ(archive->getInputsAt(0).at(0), firstInput);
+}
+
+TEST_F(EvolutionAlgorithmTest, originTPGFixedArchiveInputsMeasuredOnce) {
+    auto lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
+    auto tpgRep = std::make_shared<Representations::TPG>(le->getInputDimensions(), 3, 2, 10);
+    auto problem = std::make_shared<Evaluation::ReinforcementProblem>(le, 3);
+    using MetricMaps = std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>;
+    const std::string metricsName = Evolution::BasicEvolutionConfig::Names().trainingMetrics;
+
+    // A fixed archive: the inputs are measured by the initial evaluation only, the training metrics do not keep them.
+    Evolution::OriginTPGEvolutionConfig tpg = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
+    tpg.isArchiveFixed = true;
+    auto evolutionModule = tpg.buildModule();
+    EXPECT_FALSE(tpg.trainingMetricTemplate->hasMetricHash(Metrics::InputMetric::staticHash()));
+    Evolution::EvolutionData& data = evolutionModule->evolve(0, 4);
+    EXPECT_FALSE(data.get<MetricMaps>(metricsName)->begin()->second->getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash()).empty());
+    evolutionModule->runGenerations(1);
+    for(const auto& [id, metrics]: *data.get<MetricMaps>(metricsName)) {
+        EXPECT_TRUE(metrics->getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash()).empty());
+    }
+
+    // The settings of the sampled inputs: at most 3 inputs per evaluation, and the archive is still filled.
+    Evolution::OriginTPGEvolutionConfig sampled = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
+    sampled.isArchiveFixed = true;
+    sampled.archiveInputProbability = 0.5;
+    sampled.archiveMaxInputs = 3;
+    auto sampledModule = sampled.buildModule();
+    Evolution::EvolutionData& sampledData = sampledModule->evolve(0, 4);
+    for(const auto& [id, metrics]: *sampledData.get<MetricMaps>(metricsName)) {
+        for(const auto& [hash, inputMetric]: metrics->getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash())) {
+            EXPECT_LE(inputMetric->getInputs().size(), 3U);
+        }
+    }
+    EXPECT_GT(sampledData.get<Evaluation::DataSet>(Evolution::OriginTPGEvolutionConfig::TPGNames().archive)->size(), 0U);
+
+    // An invalid probability is refused when the module is built.
+    Evolution::OriginTPGEvolutionConfig invalid = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
+    invalid.archiveInputProbability = 0.0;
+    EXPECT_THROW(invalid.buildModule(), std::invalid_argument);
+
+    // An archive that is not fixed measures the inputs at each generation.
+    Evolution::OriginTPGEvolutionConfig notFixed = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
+    auto notFixedModule = notFixed.buildModule();
+    EXPECT_TRUE(notFixed.trainingMetricTemplate->hasMetricHash(Metrics::InputMetric::staticHash()));
+    Evolution::EvolutionData& notFixedData = notFixedModule->evolve(1, 4);
+    for(const auto& [id, metrics]: *notFixedData.get<MetricMaps>(metricsName)) {
+        EXPECT_FALSE(metrics->getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash()).empty());
+    }
 }

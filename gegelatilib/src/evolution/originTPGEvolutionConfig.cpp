@@ -14,7 +14,7 @@
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
 #include "evolution/steps/tpgSteps.h"
-#include "metrics/inputMetric.h"
+#include "metrics/sampledInputMetric.h"
 #include "mutation/pointMutator.h"
 
 void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
@@ -56,9 +56,10 @@ void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
         throw std::runtime_error("Evolution::OriginTPGEvolutionConfig: the members must output a double");
     }
 
-    // The archive samples the inputs measured by the training evaluations (ignored if already in the template).
-    if(this->archiveSize > 0) {
-        this->trainingMetricTemplate->addRequiredMetric(std::make_unique<Metrics::InputMetric>());
+    // The archive samples the inputs measured by the training evaluations (ignored if already in the template). A fixed archive
+    // only samples them at the initialization, whose evaluation has its own template (see buildModule).
+    if(this->archiveSize > 0 && !this->isArchiveFixed) {
+        this->trainingMetricTemplate->addRequiredMetric(std::make_unique<Metrics::SampledInputMetric>(this->archiveInputProbability, this->archiveMaxInputs));
     }
 }
 
@@ -92,6 +93,25 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     initModule.insertBefore(this->names.initPopulationStep, std::make_shared<UpdateGeneratorStep>(
         this->names.generator, this->representation->getName(), this->memberRepresentation->getName(),
         this->memberMutation->getName(), archiveName, "", this->teamDestinationProbability, this->tpgNames.updateGeneratorStep));
+
+    // A fixed archive measures the inputs during the initial evaluation only: the training metrics and the inputs.
+    if(withArchive && this->isArchiveFixed) {
+        std::shared_ptr<Metrics::MetricMapTemplate> archiveMetricTemplate = std::make_shared<Metrics::MetricMapTemplate>();
+        for(const auto& [hash, metric]: this->trainingMetricTemplate->emptyMetrics) {
+            archiveMetricTemplate->addRequiredMetric(metric->cloneEmptyPtr());
+        }
+        archiveMetricTemplate->addRequiredMetric(std::make_unique<Metrics::SampledInputMetric>(this->archiveInputProbability, this->archiveMaxInputs));
+
+        EvolutionData& data = evolutionModule->getData();
+        std::set<std::string> components = data.dataNames();
+        this->checkNamesUnique(components, {this->tpgNames.archiveMetricTemplate});
+        data.set(this->tpgNames.archiveMetricTemplate, std::move(archiveMetricTemplate));
+
+        initModule.replace(this->names.initialEvaluationStep, std::make_shared<EvaluateStep>(
+            std::vector<std::string>{this->names.population},
+            this->names.trainingMetrics, this->problem->getName(), this->tpgNames.archiveMetricTemplate,
+            this->nbTrainingIterations, Evaluation::Mode::TRAINING, this->nbThreads, this->names.initialEvaluationStep));
+    }
 
     // After the fitness: protection of the aggregated vertices, then update of the archive.
     std::string position = this->names.trainingFitnessStep;
