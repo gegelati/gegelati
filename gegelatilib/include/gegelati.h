@@ -64,6 +64,7 @@
 // Activation functions
 #include <activationFunctions/activationFunction.h>
 #include <activationFunctions/argMax.h>
+#include <activationFunctions/replaceNaN.h>
 #include <activationFunctions/sigmoid.h>
 #include <activationFunctions/sum.h>
 #include <activationFunctions/tanh.h>

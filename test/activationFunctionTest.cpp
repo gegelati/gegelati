@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "activationFunctions/argMax.h"
+#include "activationFunctions/replaceNaN.h"
 #include "activationFunctions/sigmoid.h"
 #include "activationFunctions/sum.h"
 #include "activationFunctions/tanh.h"
@@ -68,6 +69,59 @@ TEST(TanhTest, clone)
     EXPECT_EQ(clone->outputDimension(), tanh.outputDimension());
     EXPECT_EQ(clone->execute(Data::DataValue::array1d(std::vector<double>{0.5, -2.0})),
               tanh.execute(Data::DataValue::array1d(std::vector<double>{0.5, -2.0})));
+}
+
+// ============================================================================
+// ReplaceNaN
+// ============================================================================
+
+TEST(ReplaceNaNTest, nameAndRequirements)
+{
+    const Dimensions::Requirement input(Data::DataType::type<double>({3}), Constraints::NumericRange<double>::between(-1.0, 1.0));
+    const ActivationFunctions::ReplaceNaN<double> replaceNaN(input, 0.0);
+
+    EXPECT_EQ(replaceNaN.name(), "ReplaceNaN");
+    ASSERT_EQ(replaceNaN.inputDimensions().size(), 1u);
+    EXPECT_EQ(replaceNaN.inputDimensions()[0], input);
+    EXPECT_EQ(replaceNaN.outputDimension(), input) << "The output has the requirement of the input";
+}
+
+TEST(ReplaceNaNTest, execute)
+{
+    const ActivationFunctions::ReplaceNaN<double> replaceNaN(Dimensions::Requirement(Data::DataType::type<double>({2, 2})), 0.5);
+    const Data::DataValue result = replaceNaN.execute(Data::DataValue::array(std::vector<double>{std::nan(""), -2.0, 3.0, std::nan("")}, {2, 2}));
+    EXPECT_EQ(result.getType(), Data::DataType::type<double>({2, 2}));
+    EXPECT_EQ(std::vector<double>(result.getData<double>().get(), result.getData<double>().get() + 4), (std::vector<double>{0.5, -2.0, 3.0, 0.5}))
+        << "Only the NaN elements are replaced";
+
+    // Float values stay floats.
+    const ActivationFunctions::ReplaceNaN<float> replaceNaNFloat(Dimensions::Requirement(Data::DataType::type<float>()), 1.0f);
+    const Data::DataValue floatResult = replaceNaNFloat.execute(Data::DataValue::scalar(std::nanf("")));
+    EXPECT_EQ(floatResult.getElementType(), typeid(float));
+    EXPECT_EQ(floatResult.getScalar<float>(), 1.0f);
+}
+
+TEST(ReplaceNaNTest, beforeTanh)
+{
+    // A NaN register becomes the replacement, then the tanh gives an action in [-1, 1].
+    const Dimensions::Requirement input(Data::DataType::type<double>({2}));
+    const ActivationFunctions::ReplaceNaN<double> replaceNaN(input, 0.0);
+    const ActivationFunctions::Tanh<double> tanh(replaceNaN.outputDimension());
+    const Data::DataValue result = tanh.execute(replaceNaN.execute(Data::DataValue::array1d(std::vector<double>{std::nan(""), 0.5})));
+    EXPECT_EQ(result.getData<double>()[0], 0.0);
+    EXPECT_NEAR(result.getData<double>()[1], std::tanh(0.5), 1e-9);
+    EXPECT_TRUE(tanh.outputDimension().accepts(result.view()));
+}
+
+TEST(ReplaceNaNTest, clone)
+{
+    const ActivationFunctions::ReplaceNaN<double> replaceNaN(Dimensions::Requirement(Data::DataType::type<double>({2})), -1.0);
+    const std::unique_ptr<ActivationFunctions::ActivationFunction> clone = replaceNaN.cloneUniquePtr();
+
+    EXPECT_EQ(clone->name(), "ReplaceNaN");
+    EXPECT_EQ(clone->outputDimension(), replaceNaN.outputDimension());
+    EXPECT_EQ(clone->execute(Data::DataValue::array1d(std::vector<double>{std::nan(""), 2.0})),
+              replaceNaN.execute(Data::DataValue::array1d(std::vector<double>{std::nan(""), 2.0})));
 }
 
 // ============================================================================
