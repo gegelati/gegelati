@@ -161,6 +161,24 @@ namespace Evaluation {
             const Individual& individual, Metrics::MetricMap& metrics,
             const std::set<uint64_t>& hashes) const = 0;
 
+        /**
+         * \brief Test an individual on the evaluations of Mode::TESTING, and return its score.
+         *
+         * Must be implemented by each problem, which defines its score (e.g. the average sum
+         * of rewards of the episodes, or the accuracy on the testing data).
+         *
+         * The individual is evaluated in this problem, not in a copy: do not call
+         * test while this problem evaluates other individuals.
+         *
+         * \param[in] individual the individual to test.
+         * \param[in] nbIterations the number of evaluations (see computeEvaluationHashes).
+         * \param[in] render whether the evaluations are shown while they run.
+         * \return the score of the individual.
+         * \throw std::invalid_argument if nbIterations is 0.
+         * \throw std::runtime_error if render is true and the problem cannot be rendered.
+         */
+        virtual double test(const Individual& individual, size_t nbIterations, bool render = false) const = 0;
+
     };
 }; // namespace Evaluation
 

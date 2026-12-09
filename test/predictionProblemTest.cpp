@@ -242,3 +242,20 @@ TEST(PredictionProblemTest, oneDataSetPerMode)
         std::vector<Dimensions::Requirement>{Dimensions::Requirement(Data::DataType::type<int>())}, Dimensions::Requirement(Data::DataType::type<int>()));
     EXPECT_THROW(Evaluation::PredictionProblem(createSmallDataSet(), otherData), std::runtime_error);
 }
+
+TEST(PredictionProblemTest, test)
+{
+    // Always predicting 0 is right on one training sample out of three, and on two testing samples out of three.
+    std::shared_ptr<Evaluation::DataSet> testingData = createSmallDataSet();
+    testingData->setOutputAt(1, Data::DataValue::scalar<int>(0));
+    Evaluation::PredictionProblem problem(createSmallDataSet(), nullptr, testingData);
+
+    auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = Data::DataValue::scalar<int>(0);
+    std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
+    Individual indiv(rep, std::move(genotype));
+
+    EXPECT_NEAR(problem.test(indiv, 3), 2.0 / 3.0, 1e-9) << "The score should be the accuracy on the testing data";
+    EXPECT_THROW(problem.test(indiv, 3, true), std::runtime_error) << "A prediction problem cannot be rendered";
+    EXPECT_THROW(Evaluation::PredictionProblem(createSmallDataSet()).test(indiv, 3), std::runtime_error) << "Testing should throw without testing data";
+}

@@ -147,3 +147,22 @@ void Evaluation::PredictionProblem::extractMetrics(
   // A single metric covers the whole loop over the hashes.
   metrics.extractionEnd(evaluationHash, individual, *this);
 }
+
+double Evaluation::PredictionProblem::test(const Individual& individual, size_t nbIterations, bool render) const
+{
+  if(render) {
+    throw std::runtime_error("Evaluation::PredictionProblem::test: a prediction problem cannot be rendered");
+  }
+  if(nbIterations == 0) {
+    throw std::invalid_argument("Evaluation::PredictionProblem::test: the individual must be tested on at least one sample");
+  }
+
+  const std::set<uint64_t> hashes = this->computeEvaluationHashes(nbIterations, 0, Mode::TESTING, this->problemSeed);
+  size_t nbSuccess = 0;
+  for(const uint64_t& hash: hashes) {
+    if(individual.execute(this->getInputsAt(hash)) == this->getOutputAt(hash)) {
+      nbSuccess++;
+    }
+  }
+  return double(nbSuccess) / double(hashes.size());
+}

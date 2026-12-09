@@ -98,6 +98,7 @@
 #include <evolution/steps/mutateStep.h>
 #include <evolution/steps/reproduceStep.h>
 #include <evolution/steps/selectStep.h>
+#include <evolution/steps/testBestStep.h>
 #include <evolution/steps/tpgSteps.h>
 
 // File

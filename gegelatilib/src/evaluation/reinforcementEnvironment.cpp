@@ -92,6 +92,11 @@ void Evaluation::ReinforcementEnvironment::doAction(const Data::DataValue& actio
     this->applyAction(action);
 }
 
+void Evaluation::ReinforcementEnvironment::render()
+{
+    throw std::runtime_error("Evaluation::ReinforcementEnvironment::render: this environment cannot be rendered, override render to show it");
+}
+
 size_t Evaluation::DiscreteReinforcementEnvironment::getNbActions() const
 {
     return this->nbActions;

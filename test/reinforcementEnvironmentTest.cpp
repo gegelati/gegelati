@@ -131,6 +131,14 @@ TEST(ReinforcementEnvironmentTest, isTerminal)
     ASSERT_FALSE(environment.isTerminal()) << "Fake environment should not be terminal";
 }
 
+
+TEST(ReinforcementEnvironmentTest, render)
+{
+    FakeReinforcementEnvironment environment;
+
+    ASSERT_THROW(environment.render(), std::runtime_error) << "An environment that does not override render should throw when rendered";
+}
+
 class FakeDiscreteEnvironment : public Evaluation::DiscreteReinforcementEnvironment
 {
   protected:

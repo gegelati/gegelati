@@ -58,6 +58,32 @@ void Evaluation::ReinforcementProblem::extractMetrics(
   }
 }
 
+double Evaluation::ReinforcementProblem::test(const Individual& individual, size_t nbIterations, bool render) const
+{
+  if(nbIterations == 0) {
+    throw std::invalid_argument("Evaluation::ReinforcementProblem::test: the individual must be tested on at least one episode");
+  }
+
+  const std::set<uint64_t> hashes = this->computeEvaluationHashes(nbIterations, 0, Mode::TESTING, this->problemSeed);
+  double sumOfRewards = 0.0;
+  for(const uint64_t& hash: hashes) {
+    this->env->reset(hash);
+    if(render) {
+      this->env->render();
+    }
+
+    // Perform steps until limit or environment is terminal.
+    for(uint64_t idx = 0; idx < this->env->getMaxSteps() && !this->env->isTerminal(); idx++) {
+      this->env->doAction(individual.execute(this->env->getDataSources()));
+      sumOfRewards += this->env->getLastReward();
+      if(render) {
+        this->env->render();
+      }
+    }
+  }
+  return sumOfRewards / hashes.size();
+}
+
 const Evaluation::ReinforcementEnvironment& Evaluation::ReinforcementProblem::getEnvironment() const
 {
   return *this->env;

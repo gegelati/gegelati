@@ -200,6 +200,16 @@ namespace Evaluation {
          * \return the reward of the last action.
          */
         virtual double getLastReward() const = 0;
+
+        /**
+         * \brief Show the current state of the environment (e.g. draw it in a window, or print it).
+         *
+         * Called by ReinforcementProblem::test with render, after the reset and after
+         * each action. Override it to show the environment.
+         *
+         * \throw std::runtime_error by default: the environment cannot be rendered.
+         */
+        virtual void render();
     };
 
     /**

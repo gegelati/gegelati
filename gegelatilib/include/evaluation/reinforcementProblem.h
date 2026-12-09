@@ -98,6 +98,17 @@ namespace Evaluation {
             const std::set<uint64_t>& hashes) const override;
 
         /**
+         * \brief Test the individual on testing episodes, and return its average sum of rewards.
+         *
+         * The episodes are played as in extractMetrics. With render, the environment is
+         * rendered after the reset and after each action (see ReinforcementEnvironment::render).
+         *
+         * \throw std::invalid_argument if nbIterations is 0.
+         * \throw std::runtime_error if render is true and the environment cannot be rendered.
+         */
+        virtual double test(const Individual& individual, size_t nbIterations, bool render = false) const override;
+
+        /**
          * \brief return a const reference of the rl environment.
          */
         virtual const Evaluation::ReinforcementEnvironment& getEnvironment() const;

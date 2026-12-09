@@ -16,6 +16,53 @@ class GameWithoutCopy : public StickGameWithOpponent {
     bool isCopyable() const override { return false; };
 };
 
+/// Environment of three actions, each rewarded by its value, which records its resets and counts its renders.
+class ThreeActionsEnvironment : public Evaluation::DiscreteReinforcementEnvironment {
+    protected:
+    size_t nbActionsDone = 0;
+    double lastReward = 0.0;
+
+    void applyAction(const Data::DataValue& action) override
+    {
+        this->nbActionsDone++;
+        this->lastReward = static_cast<double>(action.getScalar<size_t>());
+    }
+
+    public:
+    /// Seeds given to reset.
+    std::set<uint64_t> resetSeeds;
+
+    /// Number of calls to render.
+    size_t nbRenders = 0;
+
+    ThreeActionsEnvironment() : Evaluation::DiscreteReinforcementEnvironment({Dimensions::Requirement(Data::DataType::type<double>())}, 3)
+    {
+        this->dataSources.push_back(Data::DataValue::scalar<double>(0.0));
+    }
+
+    void reset(size_t seed = 0) override
+    {
+        this->resetSeeds.insert(seed);
+        this->nbActionsDone = 0;
+        this->lastReward = 0.0;
+    }
+
+    bool isTerminal() const override { return this->nbActionsDone == 3; }
+
+    double getLastReward() const override { return this->lastReward; }
+
+    void render() override { this->nbRenders++; }
+};
+
+/// Individual always doing the same action in the environment of a problem.
+static Individual createConstantIndividual(const Evaluation::Problem& problem, Data::DataValue action)
+{
+    auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = std::move(action);
+    std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
+    return Individual(rep, std::move(genotype));
+}
+
 
 
 TEST(ReinforcementProblemTest, Constructor)
@@ -246,4 +293,34 @@ TEST(ReinforcementProblemTest, environmentThatCannotBeCopied)
     // By default, a problem cannot be copied.
     EXPECT_FALSE(problem.Evaluation::Problem::isCopyable());
     EXPECT_EQ(problem.Evaluation::Problem::cloneUniquePtr(), nullptr);
+}
+
+TEST(ReinforcementProblemTest, test)
+{
+    auto environment = std::make_shared<ThreeActionsEnvironment>();
+    Evaluation::ReinforcementProblem problem(environment, 5);
+    Individual indiv = createConstantIndividual(problem, Data::DataValue::scalar<size_t>(2));
+
+    // Each episode is three actions rewarded by 2.
+    EXPECT_EQ(problem.test(indiv, 4), 6.0) << "The score should be the average sum of rewards of the episodes";
+    EXPECT_EQ(environment->resetSeeds, problem.computeEvaluationHashes(4, 0, Evaluation::Mode::TESTING, 5)) << "The episodes should be the testing episodes";
+    EXPECT_EQ(environment->nbRenders, 0) << "The environment should not be rendered without render";
+
+    EXPECT_THROW(problem.test(indiv, 0), std::invalid_argument) << "Testing on no episode should throw";
+}
+
+TEST(ReinforcementProblemTest, testWithRender)
+{
+    auto environment = std::make_shared<ThreeActionsEnvironment>();
+    Evaluation::ReinforcementProblem problem(environment);
+    Individual indiv = createConstantIndividual(problem, Data::DataValue::scalar<size_t>(2));
+
+    EXPECT_EQ(problem.test(indiv, 2, true), 6.0) << "Rendering should not change the score";
+    EXPECT_EQ(environment->nbRenders, 2 * 4) << "The environment should be rendered after each reset and after each action";
+
+    // The stick game does not override render.
+    Evaluation::ReinforcementProblem stickProblem(std::make_shared<StickGameWithOpponent>());
+    Individual stickIndiv = createConstantIndividual(stickProblem, Data::DataValue::scalar<size_t>(1));
+    EXPECT_THROW(stickProblem.test(stickIndiv, 1, true), std::runtime_error) << "Testing with render should throw when the environment cannot be rendered";
+    EXPECT_NO_THROW(stickProblem.test(stickIndiv, 1)) << "Testing without render should not need render";
 }

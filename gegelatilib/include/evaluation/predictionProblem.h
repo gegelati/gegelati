@@ -133,6 +133,15 @@ namespace Evaluation {
         virtual void extractMetrics(
             const Individual& individual, Metrics::MetricMap& metrics,
             const std::set<uint64_t>& hashes) const override;
+
+        /**
+         * \brief Test the individual on testing samples, and return its accuracy.
+         *
+         * \throw std::invalid_argument if nbIterations is 0.
+         * \throw std::runtime_error if render is true (a prediction problem cannot be
+         * rendered), or if the problem has no testing data.
+         */
+        virtual double test(const Individual& individual, size_t nbIterations, bool render = false) const override;
     };
 }; // namespace Evaluation
 

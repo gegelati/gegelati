@@ -87,6 +87,11 @@ double Evolution::BasicLogConfig::getMaxFitness(const EvolutionData& data, const
     return values.empty() ? std::nan("") : *std::max_element(values.begin(), values.end());
 }
 
+double Evolution::BasicLogConfig::getTestScore(const EvolutionData& data, const std::string& testScore)
+{
+    return data.isUpToDate(testScore) ? *data.get<double>(testScore) : std::nan("");
+}
+
 std::shared_ptr<Evolution::LogModule> Evolution::BasicLogConfig::buildModule() const
 {
     if(this->output == nullptr) {
@@ -99,6 +104,7 @@ std::shared_ptr<Evolution::LogModule> Evolution::BasicLogConfig::buildModule() c
     const std::string population = this->population;
     const std::string trainingFitness = this->trainingFitness;
     const std::string validationFitness = this->validationFitness;
+    const std::string testScore = this->testScore;
 
     // Step 2: the generation.
     log->addSubModule(std::make_shared<LogColumnStep>("Gen", [](const EvolutionData& data) { return getGeneration(data); }, 0));
@@ -131,7 +137,14 @@ std::shared_ptr<Evolution::LogModule> Evolution::BasicLogConfig::buildModule() c
             std::set<std::string>{population, validationFitness}));
     }
 
-    // Step 6: the time of the generation (since the previous row) and the time since the start of the evolution.
+    // Step 6: the test score of the best individual, if any, when it was tested during the generation.
+    if(!testScore.empty()) {
+        log->addSubModule(std::make_shared<LogColumnStep>("Test",
+            [testScore](const EvolutionData& data) { return getTestScore(data, testScore); }, 2,
+            std::set<std::string>{testScore}));
+    }
+
+    // Step 7: the time of the generation (since the previous row) and the time since the start of the evolution.
     const std::shared_ptr<double> previousTime = std::make_shared<double>(0.0);
     log->addSubModule(std::make_shared<LogColumnStep>("T_Gen", [previousTime](const EvolutionData& data) { return getGenerationTime(data, *previousTime); }, 2));
     log->addSubModule(std::make_shared<LogColumnStep>("T_Total", [](const EvolutionData& data) { return getTotalTime(data); }, 2));

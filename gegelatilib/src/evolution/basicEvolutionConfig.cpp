@@ -10,6 +10,7 @@
 #include "evolution/steps/mutateStep.h"
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
+#include "evolution/steps/testBestStep.h"
 #include "fitnessAssignment/defaultAssigner.h"
 #include "mutation/pointMutator.h"
 #include "reproduction/replicator.h"
@@ -38,6 +39,9 @@ void Evolution::BasicEvolutionConfig::updateEmptyComponents()
     }
     if(this->validationPeriod == 0 && this->nbValidationIterations > 0) {
         throw std::runtime_error("Evolution::BasicEvolutionConfig: the validation period cannot be zero");
+    }
+    if(this->addTest && this->nbTestIterations == 0) {
+        throw std::runtime_error("Evolution::BasicEvolutionConfig: the number of test iterations cannot be zero");
     }
     checkCompatible(*this->representation, *this->problem);
 
@@ -248,6 +252,13 @@ std::shared_ptr<Evolution::Module> Evolution::BasicEvolutionConfig::buildModule(
         evolutionModule->addSubModule(this->makeValidationModule("Validation", this->validationPeriod));
     }
 
+    // Test of the best individual of the population (not mandatory).
+    if(this->addTest) {
+        evolutionModule->addSubModule(std::make_shared<TestBestStep>(
+            this->names.population, this->names.trainingFitness, this->problem->getName(),
+            this->nbTestIterations, this->renderTest, this->names.testScore, this->names.testBestStep));
+    }
+
     // Step 5: add the logger step (not mandatory).
     if(this->logOutput != nullptr) {
         evolutionModule->addSubModule(this->buildLogModule());
@@ -264,6 +275,9 @@ std::shared_ptr<Evolution::LogModule> Evolution::BasicEvolutionConfig::buildLogM
     logConfig.trainingFitness = this->names.trainingFitness;
     if(this->nbValidationIterations > 0) {
         logConfig.validationFitness = this->names.validationFitness;
+    }
+    if(this->addTest) {
+        logConfig.testScore = this->names.testScore;
     }
     return logConfig.buildModule();
 }

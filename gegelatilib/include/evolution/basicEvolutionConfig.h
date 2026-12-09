@@ -39,7 +39,8 @@ namespace Evolution {
      *
      * Initialization steps: InitPopulation, InitialEvaluation, TrainingFitness (then InitValidation).
      * Generation steps: (ParentFitness), ParentSelection, Reproduction, Mutation, TrainingEvaluation, TrainingFitness,
-     * SurvivorSelection, then Validation (ValidationEvaluation and ValidationFitness) if validation iterations are requested, and Log.
+     * SurvivorSelection, then Validation (ValidationEvaluation and ValidationFitness) if validation iterations are requested,
+     * TestBest if addTest, and Log.
      * The steps of the generation are a module named by names.evolution, whose initialization is the initialization steps
      * (see buildModule). It can be edited, repeated or run every few generations, and added to the steps of other evolutions.
      *
@@ -90,6 +91,9 @@ namespace Evolution {
             /// Data: the fitness of the validation.
             std::string validationFitness = "validationFitness";
 
+            /// Data: the test score of the best individual of the population.
+            std::string testScore = "testScore";
+
             /// Component: the generator of the genotypes, read by the steps creating and mutating the population.
             std::string generator = "generator";
 
@@ -135,6 +139,9 @@ namespace Evolution {
             /// Step computing the validation fitness.
             std::string validationFitnessStep = "ValidationFitness";
 
+            /// Step testing the best individual of the population.
+            std::string testBestStep = "TestBest";
+
             /// Step writing the log of the evolution.
             std::string logStep = "Log";
         };
@@ -162,6 +169,15 @@ namespace Evolution {
 
         /// Number of generations between two validations (see EvolutionData::isUpToDate).
         size_t validationPeriod = 1;
+
+        /// Indicates if the best individual of the population, by training fitness, is tested on the problem at each generation (see TestBestStep).
+        bool addTest = false;
+
+        /// Number of evaluations of the test (e.g. episodes, or testing samples).
+        size_t nbTestIterations = 1;
+
+        /// Indicates if the test is shown while it runs (see Evaluation::Problem::test).
+        bool renderTest = false;
 
         /// Stream receiving the log of the evolution at each generation (see buildLogModule), the console by default, null for no log. It must outlive the evolution.
         std::ostream* logOutput = &std::cout;
@@ -215,13 +231,15 @@ namespace Evolution {
          *
          * \return the module, named by names.evolution.
          * \throw std::runtime_error if the representation or the problem is null, if a size is zero, if they are not compatible,
-         * if the validation period is zero while validating, if a metric template lacks the metric of its assigner,
+         * if the validation period is zero while validating, if the number of test iterations is zero while testing,
+         * if a metric template lacks the metric of its assigner,
          * or if two components have the same name.
          */
         virtual std::shared_ptr<Module> buildModule();
 
         /**
-         * \brief Build the log of the evolution, written to logOutput: the BasicLogConfig of its names (validation fitness if validated).
+         * \brief Build the log of the evolution, written to logOutput: the BasicLogConfig of its names (validation fitness if validated,
+         * test score if tested).
          *
          * buildModule adds it as the last step of a generation. The columns are steps of the log: add, remove or replace them by name to customize it.
          *

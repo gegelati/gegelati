@@ -22,6 +22,7 @@
 #include "evolution/steps/mutateStep.h"
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
+#include "evolution/steps/testBestStep.h"
 #include "fitnessAssignment/defaultAssigner.h"
 #include "metrics/rewardsMetric.h"
 
@@ -1122,6 +1123,75 @@ TEST_F(ModuleTest, exportStep)
 
     std::filesystem::remove(path + "_all3.dot");
     std::filesystem::remove(path + "_best.dot");
+}
+
+TEST_F(ModuleTest, testBestStep)
+{
+    const Evolution::BasicEvolutionConfig::Names population;
+    Evolution::EvolutionData data;
+    initPopulation(data, population, 0);
+    evaluatePopulation(data, population);
+    const std::string fitness = population.trainingFitness;
+
+    Evolution::TestBestStep test(population.population, fitness, problem->getName(), 3, false, "score");
+    EXPECT_EQ(test.name(), "TestBest");
+    EXPECT_EQ(test.requiredData(), (std::set<std::string>{population.population, fitness, problem->getName()}));
+    EXPECT_EQ(test.providedData(), (std::set<std::string>{"score"}));
+    EXPECT_EQ(test.details(), "3 iterations");
+
+    // The score is the test of the best individual.
+    ASSERT_NO_THROW(test.apply(data));
+    const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(population.population);
+    const std::shared_ptr<const Individual> best = Util::bestIndividual({individuals.begin(), individuals.end()}, *data.get<std::map<uint64_t, double>>(fitness));
+    ASSERT_NE(best, nullptr);
+    EXPECT_EQ(*data.get<double>("score"), problem->test(*best, 3));
+
+    // The stick game cannot be rendered.
+    Evolution::TestBestStep rendered(population.population, fitness, problem->getName(), 3, true, "renderedScore");
+    EXPECT_EQ(rendered.details(), "3 iterations, rendered");
+    EXPECT_THROW(rendered.apply(data), std::runtime_error);
+
+    // Nothing is tested without fitness to find the best individual.
+    data.set("emptyFitness", std::make_shared<std::map<uint64_t, double>>());
+    Evolution::TestBestStep noBest(population.population, "emptyFitness", problem->getName(), 3, false, "noScore");
+    ASSERT_NO_THROW(noBest.apply(data));
+    EXPECT_FALSE(data.has("noScore"));
+}
+
+TEST_F(ModuleTest, testInThePreset)
+{
+    const Evolution::BasicEvolutionConfig::Names population;
+    EXPECT_FALSE(makeSteps(10, 10, 2)->has(population.testBestStep)) << "The best individual is not tested by default";
+
+    std::ostringstream output;
+    Evolution::BasicEvolutionConfig evolution = makeEvolution(10, 10, 2);
+    evolution.addTest = true;
+    evolution.nbTestIterations = 3;
+    evolution.logOutput = &output;
+    auto evolutionModule = evolution.buildModule();
+    const std::vector<std::shared_ptr<Evolution::Module>>& steps = evolutionModule->getSteps();
+    ASSERT_GE(steps.size(), 2U);
+    EXPECT_EQ(steps.at(steps.size() - 2)->name(), population.testBestStep) << "The test comes just before the log";
+
+    // At each generation, the best individual by training fitness is tested, and its score is logged.
+    Evolution::EvolutionData& data = evolutionModule->evolve(3, 4);
+    EXPECT_TRUE(data.isUpToDate(population.testScore));
+    const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(population.population);
+    const std::shared_ptr<const Individual> best =
+        Util::bestIndividual({individuals.begin(), individuals.end()}, *data.get<std::map<uint64_t, double>>(population.trainingFitness));
+    ASSERT_NE(best, nullptr);
+    EXPECT_EQ(*data.get<double>(population.testScore), problem->test(*best, 3));
+    EXPECT_NE(output.str().find("Test"), std::string::npos) << output.str();
+
+    // The test needs iterations, and an environment that can be rendered to be rendered.
+    Evolution::BasicEvolutionConfig noIteration = makeEvolution(10, 10, 2);
+    noIteration.addTest = true;
+    noIteration.nbTestIterations = 0;
+    EXPECT_THROW(noIteration.buildModule(), std::runtime_error);
+    Evolution::BasicEvolutionConfig rendered = makeEvolution(10, 10, 2);
+    rendered.addTest = true;
+    rendered.renderTest = true;
+    EXPECT_THROW(rendered.buildModule()->evolve(1, 4), std::runtime_error) << "The stick game cannot be rendered";
 }
 
 TEST_F(ModuleTest, nestedSteps)

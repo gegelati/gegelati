@@ -21,7 +21,8 @@ namespace Evolution {
      * module->addSubModule(log);
      * \endcode
      *
-     * Columns: Gen, Pop_Size, Fit_Min, Fit_Avg, Fit_Max, then Val_Min, Val_Avg, Val_Max if a validation fitness is given, then T_Gen
+     * Columns: Gen, Pop_Size, Fit_Min, Fit_Avg, Fit_Max, then Val_Min, Val_Avg, Val_Max if a validation fitness is given, then Test
+     * if a test score is given, then T_Gen
      * (the time of the generation) and T_Total (the time since the start of the evolution).
      * The columns are steps of the log: add, remove or replace them by name to customize it.
      */
@@ -47,11 +48,15 @@ namespace Evolution {
         /// Data: the validation fitness of the population, empty for no validation columns.
         std::string validationFitness = "";
 
+        /// Data: the test score of the best individual (see TestBestStep), empty for no test column.
+        std::string testScore = "";
+
         /// Default polymorphic destructor.
         virtual ~BasicLogConfig() = default;
 
         /**
-         * \brief Build the log: the generation, the size of the population, its training fitness, its validation fitness if any, and the times.
+         * \brief Build the log: the generation, the size of the population, its training fitness, its validation fitness if any, the test
+         * score if any, and the times.
          *
          * \return the log, named by name.
          * \throw std::runtime_error if the output is null.
@@ -143,6 +148,14 @@ namespace Evolution {
          * \param[in] fitness name of the fitness of the individuals.
          */
         static double getMaxFitness(const EvolutionData& data, const std::string& population, const std::string& fitness);
+
+        /**
+         * \brief Return the test score of the best individual, NaN if it was not tested during the current generation.
+         *
+         * \param[in] data the data of the evolution.
+         * \param[in] testScore name of the test score.
+         */
+        static double getTestScore(const EvolutionData& data, const std::string& testScore);
     };
 
 }; // namespace Evolution
