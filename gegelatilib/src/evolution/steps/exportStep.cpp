@@ -12,20 +12,26 @@ void Evolution::ExportStep::apply(EvolutionData& data)
         return;
     }
 
-    std::vector<std::shared_ptr<const Individual>> exported;
-    if(this->bestFitness.has_value()) {
-        const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
-        const std::shared_ptr<const Individual> best =
-            (!data.has(*this->bestFitness)) ? nullptr : Util::bestIndividual(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end()), *data.get<std::map<uint64_t, double>>(*this->bestFitness));
+    // Get the data. The fitness is optional: without it, the best individual is not exported.
+    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
+    const bool exportBest = this->bestFitness.has_value();
+    if(exportBest && !data.has(*this->bestFitness)) {
+        return;
+    }
+    const std::shared_ptr<const std::map<uint64_t, double>> fitnessValues
+        = exportBest ? data.get<std::map<uint64_t, double>>(*this->bestFitness) : nullptr;
+
+    // Choose the exported individuals: the best one, or all of them.
+    std::vector<std::shared_ptr<const Individual>> exported(list.begin(), list.end());
+    if(exportBest) {
+        const std::shared_ptr<const Individual> best = Util::bestIndividual(exported, *fitnessValues);
         if(best == nullptr) {
             return;
         }
-        exported.push_back(best);
-    } else {
-        const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
-        exported.assign(list.begin(), list.end());
+        exported = {best};
     }
 
+    // Write them in a file: nothing is stored in the data.
     const std::string path = this->filePath + (this->oneFilePerGeneration ? std::to_string(data.generation) : "") + ".dot";
     File::PopulationDotExporter::exportToFile(path, exported);
 }

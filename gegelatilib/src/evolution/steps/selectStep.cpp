@@ -25,6 +25,7 @@ std::string Evolution::SelectStep::details() const
 
 void Evolution::SelectStep::apply(EvolutionData& data)
 {
+    // Get the data: the candidates indexed by ID, their fitness, and the selector.
     std::unordered_map<uint64_t, std::shared_ptr<Individual>> index;
     for(const std::string& candidate: this->candidates) {
         const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(candidate);
@@ -32,21 +33,22 @@ void Evolution::SelectStep::apply(EvolutionData& data)
             index.emplace(individual->getIndividualID(), individual);
         }
     }
-
-    // Only the fitness of the candidates is used.
-    std::map<uint64_t, double> candidatesFitness;
     const std::map<uint64_t, double>& fitnessValues = *data.get<std::map<uint64_t, double>>(this->fitness);
+    Selection::Selector& usedSelector = *data.get<Selection::Selector>(this->selector);
+
+    // Select among the candidates: only their fitness is used.
+    std::map<uint64_t, double> candidatesFitness;
     for(const auto& [id, value]: fitnessValues) {
         if(index.count(id) > 0) {
             candidatesFitness.insert(std::make_pair(id, value));
         }
     }
-
-    const std::vector<uint64_t> ids = data.get<Selection::Selector>(this->selector)->select(candidatesFitness, this->nbSelected, data.rng);
-
-    std::shared_ptr<std::vector<std::shared_ptr<Individual>>> individuals = std::make_shared<std::vector<std::shared_ptr<Individual>>>();
+    const std::vector<uint64_t> ids = usedSelector.select(candidatesFitness, this->nbSelected, data.rng);
+    std::shared_ptr<std::vector<std::shared_ptr<Individual>>> selectedIndividuals = std::make_shared<std::vector<std::shared_ptr<Individual>>>();
     for(uint64_t id: ids) {
-        individuals->push_back(index.at(id));
+        selectedIndividuals->push_back(index.at(id));
     }
-    data.set(this->selected, std::move(individuals));
+
+    // Store them.
+    data.set(this->selected, std::move(selectedIndividuals));
 }

@@ -18,6 +18,11 @@ std::string Evolution::MutateStep::details() const
 
 void Evolution::MutateStep::apply(EvolutionData& data)
 {
-    Mutation::mutateIndividualsInParallel(*data.get<Mutation::Mutator>(this->mutator), *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals),
-                                          *data.get<GraphBased::GenotypeGenerator>(this->generator), data.rng, this->nbThreads);
+    // Get the data.
+    const Mutation::Mutator& usedMutator = *data.get<Mutation::Mutator>(this->mutator);
+    const std::vector<std::shared_ptr<Individual>>& mutatedIndividuals = *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
+    const GraphBased::GenotypeGenerator& usedGenerator = *data.get<GraphBased::GenotypeGenerator>(this->generator);
+
+    // Mutate the individuals, in place: there is nothing to store.
+    Mutation::mutateIndividualsInParallel(usedMutator, mutatedIndividuals, usedGenerator, data.rng, this->nbThreads);
 }

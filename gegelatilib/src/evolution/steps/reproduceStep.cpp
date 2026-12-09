@@ -8,8 +8,15 @@ std::string Evolution::ReproduceStep::details() const
 
 void Evolution::ReproduceStep::apply(EvolutionData& data)
 {
-    const std::vector<std::shared_ptr<Individual>>& parents = *data.get<std::vector<std::shared_ptr<Individual>>>(this->parents);
+    // Get the data.
+    const std::vector<std::shared_ptr<Individual>>& parentList = *data.get<std::vector<std::shared_ptr<Individual>>>(this->parents);
     const Reproduction::Reproducer& usedReproducer = *data.get<Reproduction::Reproducer>(this->reproducer);
-    data.set(this->offspring, std::make_shared<std::vector<std::shared_ptr<Individual>>>(
-        usedReproducer.reproduce(std::vector<std::shared_ptr<const Individual>>(parents.begin(), parents.end()), this->nbOffspring, data.rng)));
+
+    // Create the offspring.
+    std::shared_ptr<std::vector<std::shared_ptr<Individual>>> createdOffspring
+        = std::make_shared<std::vector<std::shared_ptr<Individual>>>(usedReproducer.reproduce(
+            std::vector<std::shared_ptr<const Individual>>(parentList.begin(), parentList.end()), this->nbOffspring, data.rng));
+
+    // Store them.
+    data.set(this->offspring, std::move(createdOffspring));
 }
