@@ -85,7 +85,29 @@ const std::vector<Data::DataValue>& Evaluation::ReinforcementEnvironment::getDat
 
 void Evaluation::ReinforcementEnvironment::doAction(const Data::DataValue& action)
 {
-    if (!this->outputDimension.accepts(action.view())) {
-        throw std::runtime_error("Action has wrong requirement.\nExpected: " + this->outputDimension.toString() + "\nRecieved:" + action.getType().toString() + ". If the types corresponds, its probably the range that failed.");
+    // Requirement::accepts also accepts bigger data, but an action must have exactly the shape of the output dimension.
+    if (action.getType() != this->outputDimension.getDataType() || !this->outputDimension.accepts(action)) {
+        throw std::runtime_error("Evaluation::ReinforcementEnvironment::doAction: the action does not satisfy the output dimension.\nExpected: " + this->outputDimension.toString() + "\nReceived: " + action.toShortString());
     }
+    this->applyAction(action);
+}
+
+size_t Evaluation::DiscreteReinforcementEnvironment::getNbActions() const
+{
+    return this->nbActions;
+}
+
+size_t Evaluation::ContinuousReinforcementEnvironment::getNbActions() const
+{
+    return this->nbActions;
+}
+
+double Evaluation::ContinuousReinforcementEnvironment::getMinAction() const
+{
+    return this->minAction;
+}
+
+double Evaluation::ContinuousReinforcementEnvironment::getMaxAction() const
+{
+    return this->maxAction;
 }

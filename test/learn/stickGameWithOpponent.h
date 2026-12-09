@@ -41,13 +41,14 @@
 
 #include "util/hash.h"
 #include "evaluation/reinforcementEnvironment.h"
-#include "constraints/numericRange.h"
 #include "rng/rng.h"
 
 /**
  * Play the stick game against a random player
+ *
+ * Action i removes i + 1 sticks.
  */
-class StickGameWithOpponent : public Evaluation::ReinforcementEnvironment
+class StickGameWithOpponent : public Evaluation::DiscreteReinforcementEnvironment
 {
   protected:
     /// During a game, number of remaining sticks.
@@ -63,14 +64,17 @@ class StickGameWithOpponent : public Evaluation::ReinforcementEnvironment
     /// Randomness control
     RNG::RNG rng;
 
+    // Inherited via ReinforcementEnvironment
+    virtual void applyAction(const Data::DataValue& action) override;
+
   public:
     /**
      * Constructor.
      */
     StickGameWithOpponent()
-        : Evaluation::ReinforcementEnvironment(
-            {Dimensions::Requirement(Data::DataType::type<int>({3})), Dimensions::Requirement(Data::DataType::type<double>())}, 
-             Dimensions::Requirement(Data::DataType::type<size_t>(), Constraints::NumericRange<size_t>::atMost(2))), win{false}
+        : Evaluation::DiscreteReinforcementEnvironment(
+            {Dimensions::Requirement(Data::DataType::type<int>({3})), Dimensions::Requirement(Data::DataType::type<double>())}, 3),
+          win{false}
     {
         this->dataSources.push_back(Data::DataValue::array1d<int[3]>({1, 2, 3}));
         this->dataSources.push_back(Data::DataValue::scalar(remainingSticks));
@@ -85,9 +89,6 @@ class StickGameWithOpponent : public Evaluation::ReinforcementEnvironment
 
     // Inherited via Problem
     virtual std::shared_ptr<ReinforcementEnvironment> cloneSharedPtr() const override;
-
-    // Inherited via Problem
-    virtual void doAction(const Data::DataValue& action) override;
 
     // Inherited via Problem
     virtual void reset(size_t seed = 0) override;

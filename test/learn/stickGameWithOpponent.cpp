@@ -47,23 +47,9 @@ std::shared_ptr<Evaluation::ReinforcementEnvironment> StickGameWithOpponent::clo
     return std::make_shared<StickGameWithOpponent>();
 }
 
-void StickGameWithOpponent::doAction(const Data::DataValue& action)
+void StickGameWithOpponent::applyAction(const Data::DataValue& action)
 {
-    int actionInt = 0;
-
-    if (!this->outputDimension.accepts(action)) {
-        double actionDouble = action.getScalar<double>();
-        if(actionDouble >= 2){
-            actionInt = 2;
-        } else  if(actionDouble <= 0) {
-            actionInt = 0;
-        } else {
-            actionInt = int(actionDouble);
-        }
-    } else {
-        actionInt = action.getScalar<size_t>();
-    }
-
+    int actionInt = static_cast<int>(action.getScalar<size_t>());
 
     // if the game is not over
     if (!this->isTerminal()) {

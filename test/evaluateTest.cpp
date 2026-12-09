@@ -23,6 +23,7 @@ TEST(EvaluateTest, evaluateIndividualsOnRL)
     Evaluation::ReinforcementProblem problem(le);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = Data::DataValue::scalar<size_t>(1);
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     std::shared_ptr<const Individual> indiv = std::make_shared<Individual>(rep, std::move(genotype));
     ASSERT_TRUE(indiv->isValid()) << "Individual should be valid";
@@ -143,6 +144,7 @@ TEST(EvaluateTest, severalThreadsGiveTheSameResults)
     ASSERT_TRUE(problem.isCopyable());
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = Data::DataValue::scalar<size_t>(1);
     std::vector<std::shared_ptr<const Individual>> individuals;
     for(size_t idx = 0; idx < 8; idx++) {
         individuals.push_back(std::make_shared<Individual>(rep, GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}))));

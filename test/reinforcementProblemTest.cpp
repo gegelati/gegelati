@@ -79,6 +79,7 @@ TEST(ReinforcementProblemTest, extractNoMetric)
     Evaluation::ReinforcementProblem problem(environment);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = Data::DataValue::scalar<size_t>(1);
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
     ASSERT_TRUE(indiv.isValid()) << "Individual should be valid";
@@ -95,6 +96,7 @@ TEST(ReinforcementProblemTest, extractOneMetric)
     Evaluation::ReinforcementProblem problem(environment);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = Data::DataValue::scalar<size_t>(1);
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 
@@ -123,6 +125,7 @@ TEST(ReinforcementProblemTest, extractMultiMetric)
     Evaluation::ReinforcementProblem problem(environment);
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = Data::DataValue::scalar<size_t>(1);
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 
@@ -155,8 +158,8 @@ TEST(ReinforcementProblemTest, extractMultiMetric)
     ASSERT_GT(outputMetrics.at(0)->getOutputs().size(), 1) << "Size of output should be more than 1 for reinforcement";
     ASSERT_GT(outputMetrics.at(1)->getOutputs().size(), 1) << "Size of output should be more than 1 for reinforcement";
     
-    ASSERT_EQ(outputMetrics.at(0)->getOutputs().at(0), Data::DataValue::scalar<double>(1)) << "Values should be equal";
-    ASSERT_EQ(outputMetrics.at(1)->getOutputs().at(0), Data::DataValue::scalar<double>(1)) << "Values should be equal";
+    ASSERT_EQ(outputMetrics.at(0)->getOutputs().at(0), Data::DataValue::scalar<size_t>(1)) << "Values should be equal";
+    ASSERT_EQ(outputMetrics.at(1)->getOutputs().at(0), Data::DataValue::scalar<size_t>(1)) << "Values should be equal";
     
     std::map<uint64_t, const Metrics::InputMetric*> inputMetrics = map.getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash());
     ASSERT_EQ(inputMetrics.size(), 2) << "Should have two metrics with two hash";
@@ -200,6 +203,7 @@ TEST(RewardsMetricTest, extract)
 
 
     auto rep = std::make_shared<Representations::FakeRepresentation>(problem.getInputDimensions(), problem.getOutputDimension());
+    rep->output = Data::DataValue::scalar<size_t>(1);
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0}));
     Individual indiv(rep, std::move(genotype));
 

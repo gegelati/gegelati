@@ -96,6 +96,41 @@ namespace {
     }
 }
 
+/**
+ * Stick game played with one double, rounded down to an action and clamped between 0 and 2.
+ *
+ * Used to give a fitness to LGP individuals that bid in a TPG, so that output a double rather than an action.
+ */
+class StickGameWithDoubleAction : public Evaluation::ReinforcementEnvironment
+{
+  private:
+    StickGameWithOpponent game;
+
+  protected:
+    void applyAction(const Data::DataValue& action) override
+    {
+        const double value = action.getData<double>()[0];
+        size_t stickAction = 0;
+        if (value >= 2) {
+            stickAction = 2;
+        } else if (value > 0) {
+            stickAction = static_cast<size_t>(value);
+        }
+        this->game.doAction(Data::DataValue::scalar<size_t>(stickAction));
+    }
+
+  public:
+    StickGameWithDoubleAction()
+        : ReinforcementEnvironment(StickGameWithOpponent().getInputDimensions(), Dimensions::Requirement(Data::DataType::type<double>({1}))) {}
+
+    bool isCopyable() const override { return true; }
+    std::shared_ptr<Evaluation::ReinforcementEnvironment> cloneSharedPtr() const override { return std::make_shared<StickGameWithDoubleAction>(); }
+    const std::vector<Data::DataValue>& getDataSources() const override { return this->game.getDataSources(); }
+    void reset(size_t seed = 0) override { this->game.reset(seed); }
+    bool isTerminal() const override { return this->game.isTerminal(); }
+    double getLastReward() const override { return this->game.getLastReward(); }
+};
+
 class EvolutionAlgorithmTest : public ::testing::Test
 {
   protected:
@@ -265,6 +300,8 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
     
     // Create evaluationAgent
     Evaluation::ReinforcementProblem problem(le, 3);
+    // The LGP individuals output a double, not an action, so they play a version of the game with double actions.
+    Evaluation::ReinforcementProblem problemLGP(std::make_shared<StickGameWithDoubleAction>(), 3);
     const size_t nbThreads = 20;
     std::shared_ptr<Metrics::MetricMapTemplate> metrics 
         = std::make_shared<Metrics::MetricMapTemplate>(std::make_unique<Metrics::RewardsMetric>());
@@ -278,7 +315,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
     std::vector<std::shared_ptr<const Individual>> populationLGP(individualsLGP.begin(), individualsLGP.end());
     addToIndex(index, populationLGP);
     std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>> evaluationResultsLGP = 
-            Evaluation::evaluateIndividuals(populationLGP, problem, metrics, 3, 0, Evaluation::Mode::TRAINING, nbThreads);
+            Evaluation::evaluateIndividuals(populationLGP, problemLGP, metrics, 3, 0, Evaluation::Mode::TRAINING, nbThreads);
     // Fitness assignment 
     std::map<uint64_t, double> individualFitnessLGP = assigner.assignFitness(evaluationResultsLGP);
 
@@ -308,7 +345,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
         std::vector<std::shared_ptr<const Individual>> evaluatedIndividualsLGP(populationLGP);
         evaluatedIndividualsLGP.insert(evaluatedIndividualsLGP.end(), offspringLGP.begin(), offspringLGP.end());
         addToIndex(index, std::vector<std::shared_ptr<const Individual>>(offspringLGP.begin(), offspringLGP.end()));
-        evaluationResultsLGP = Evaluation::evaluateIndividuals(evaluatedIndividualsLGP, problem, metrics, 3, idxGen, Evaluation::Mode::TRAINING, nbThreads);
+        evaluationResultsLGP = Evaluation::evaluateIndividuals(evaluatedIndividualsLGP, problemLGP, metrics, 3, idxGen, Evaluation::Mode::TRAINING, nbThreads);
         // LGP Evolution : replacement
         individualFitnessLGP = assigner.assignFitness(evaluationResultsLGP);
         populationLGP = resolve(index, survivingSelection.select(individualFitnessLGP, sizePopulation, rng));
