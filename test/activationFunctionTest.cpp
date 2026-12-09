@@ -32,7 +32,7 @@ TEST(TanhTest, nameAndRequirements)
 
 TEST(TanhTest, execute)
 {
-    const ActivationFunctions::Tanh<double> tanh(Dimensions::Requirement(Data::DataType::type<double>()));
+    const ActivationFunctions::Tanh<double> tanh{Dimensions::Requirement(Data::DataType::type<double>())};
     for(double x: {-2.0, -0.5, 0.0, 0.5, 2.0}) {
         const Data::DataValue result = tanh.execute(Data::DataValue::scalar(x));
         ASSERT_EQ(result.getRank(), 0u);
@@ -52,7 +52,7 @@ TEST(TanhTest, execute)
     EXPECT_TRUE(tanh2d.outputDimension().accepts(result.view()));
 
     // Float values stay floats.
-    const ActivationFunctions::Tanh<float> tanhFloat(Dimensions::Requirement(Data::DataType::type<float>()));
+    const ActivationFunctions::Tanh<float> tanhFloat{Dimensions::Requirement(Data::DataType::type<float>())};
     const Data::DataValue floatResult = tanhFloat.execute(Data::DataValue::scalar(0.75f));
     EXPECT_EQ(floatResult.getElementType(), typeid(float));
     EXPECT_NEAR(floatResult.getScalar<float>(), std::tanh(0.75f), 1e-6f);
@@ -88,7 +88,7 @@ TEST(SigmoidTest, nameAndRequirements)
 
 TEST(SigmoidTest, execute)
 {
-    const ActivationFunctions::Sigmoid<double> sigmoid(Dimensions::Requirement(Data::DataType::type<double>()));
+    const ActivationFunctions::Sigmoid<double> sigmoid{Dimensions::Requirement(Data::DataType::type<double>())};
     EXPECT_DOUBLE_EQ(sigmoid.execute(Data::DataValue::scalar(0.0)).getScalar<double>(), 0.5);
     for(double x: {-3.0, -0.5, 0.5, 2.0}) {
         const Data::DataValue result = sigmoid.execute(Data::DataValue::scalar(x));
