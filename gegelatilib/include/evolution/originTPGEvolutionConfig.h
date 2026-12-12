@@ -137,19 +137,6 @@ namespace Evolution {
         /// Inherited from BasicEvolutionConfig, adds the number of vertices and of members of the graphs of the population.
         virtual std::shared_ptr<LogModule> buildLogModule() const override;
 
-      protected:
-        /// Generator made by the last build, to tell it apart from a generator set by the user, which is ignored with a warning.
-        std::shared_ptr<GraphBased::GenotypeGenerator> defaultGenerator = nullptr;
-
-        /**
-         * \brief Inherited from BasicEvolutionConfig, also checks the settings of the TPG evolution and replaces its null components by the defaults.
-         *
-         * \throw std::runtime_error if the settings are missing or not compatible.
-         */
-        virtual void updateEmptyComponents() override;
-
-        /// Inherited from BasicEvolutionConfig, also stores the representation and the mutation of the members.
-        virtual void addComponents(Module& module) const override;
 
         /**
          * \brief Return the number of vertices of the graphs of a population (see getAllVertices).
@@ -167,6 +154,21 @@ namespace Evolution {
          * \param[in] memberRepresentation name of the representation of the members, a component of the data.
          */
         static double getNbMembers(const EvolutionData& data, const std::string& roots, const std::string& memberRepresentation);
+
+      protected:
+        /// Generator made by the last build, to tell it apart from a generator set by the user, which is ignored with a warning.
+        std::shared_ptr<GraphBased::GenotypeGenerator> defaultGenerator = nullptr;
+
+        /**
+         * \brief Inherited from BasicEvolutionConfig, also checks the settings of the TPG evolution and replaces its null components by the defaults.
+         *
+         * \throw std::runtime_error if the settings are missing or not compatible.
+         */
+        virtual void updateEmptyComponents() override;
+
+        /// Inherited from BasicEvolutionConfig, also stores the representation and the mutation of the members.
+        virtual void addComponents(Module& module) const override;
+
     };
 
 }; // namespace Evolution
