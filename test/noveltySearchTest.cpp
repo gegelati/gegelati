@@ -329,8 +329,9 @@ TEST(NoveltySearchTest, computeDistances)
     descriptorValues.insert(std::make_pair(3, std::vector<double>({1.0})));
 
     ASSERT_NO_THROW(noveltySearch.computeDistances(descriptorValues)) << "computing distances failed";
-    std::map<uint64_t, std::map<uint64_t, double>> distances = noveltySearch.computeDistances(descriptorValues);
-    ASSERT_EQ(distances.size(), 4) << "Should be size 3";
+    FitnessAssignment::DistanceMatrix distances = noveltySearch.computeDistances(descriptorValues);
+    ASSERT_EQ(distances.ids.size(), 4) << "Should be size 4";
+    ASSERT_EQ(distances.values.size(), 16) << "Should be size 4 * 4";
 
     const std::array<std::array<size_t, 3>, 4> expectedIDs = {{
         {1, 2, 3},
@@ -345,21 +346,13 @@ TEST(NoveltySearchTest, computeDistances)
         {1.0, 0.9, 0.7},
     }};
 
-    size_t idx = 0;
-    for(auto it = distances.begin(); it != distances.end(); it++) {
-        ASSERT_EQ(it->first, idx) << "Should be good index";
-        ASSERT_EQ(it->second.size(), 3) << "Should be size 2";
-        
-        size_t idy = 0;
-        for(auto itY = it->second.begin(); itY != it->second.end(); itY++) {
-            EXPECT_EQ(itY->first, expectedIDs.at(idx).at(idy)) << "Should be good index";
-            
-            ASSERT_NEAR(itY->second, expectedDistances.at(idx).at(idy), 0.00001) << "Should be good Distance";
-         
-            idy++;
-        }
+    for(size_t idx = 0; idx < 4; idx++) {
+        ASSERT_EQ(distances.ids.at(idx), idx) << "Should be good index";
+        EXPECT_EQ(distances.at(idx, idx), 0.0) << "Should be zero between an individual and itself";
 
-        idx++;
+        for(size_t idy = 0; idy < 3; idy++) {
+            ASSERT_NEAR(distances.at(idx, expectedIDs.at(idx).at(idy)), expectedDistances.at(idx).at(idy), 0.00001) << "Should be good Distance";
+        }
     }
 }
 
@@ -370,11 +363,13 @@ TEST(NoveltySearchTest, computeNeighborsTest)
     uint64_t id0 = 0; uint64_t id1 = 1;
     uint64_t id2 = 2; uint64_t id3 = 3;
 
-    std::map<uint64_t, std::map<uint64_t, double>> distances;
-    distances[id0] = {{id1, 0.1}, {id2, 0.3}, {id3, 1.0}};
-    distances[id1] = {{id0, 0.1}, {id2, 0.2}, {id3, 0.9}};
-    distances[id2] = {{id0, 0.3}, {id1, 0.2}, {id3, 0.7}};
-    distances[id3] = {{id0, 1.0}, {id1, 0.9}, {id2, 0.7}};
+    FitnessAssignment::DistanceMatrix distances;
+    distances.ids = {id0, id1, id2, id3};
+    distances.values = {
+        0.0, 0.1, 0.3, 1.0,
+        0.1, 0.0, 0.2, 0.9,
+        0.3, 0.2, 0.0, 0.7,
+        1.0, 0.9, 0.7, 0.0};
 
 
     ASSERT_NO_THROW(noveltySearch.computeNeighbors(distances)) << "computing neighbors failed";
@@ -411,11 +406,13 @@ TEST(NoveltySearchTest, computeNoveltyScore)
     uint64_t id0 = 0; uint64_t id1 = 1;
     uint64_t id2 = 2; uint64_t id3 = 3;
 
-    std::map<uint64_t, std::map<uint64_t, double>> distances;
-    distances[id0] = {{id1, 0.1}, {id2, 0.3}, {id3, 1.0}};
-    distances[id1] = {{id0, 0.1}, {id2, 0.2}, {id3, 0.9}};
-    distances[id2] = {{id0, 0.3}, {id1, 0.2}, {id3, 0.7}};
-    distances[id3] = {{id0, 1.0}, {id1, 0.9}, {id2, 0.7}};
+    FitnessAssignment::DistanceMatrix distances;
+    distances.ids = {id0, id1, id2, id3};
+    distances.values = {
+        0.0, 0.1, 0.3, 1.0,
+        0.1, 0.0, 0.2, 0.9,
+        0.3, 0.2, 0.0, 0.7,
+        1.0, 0.9, 0.7, 0.0};
 
     std::map<uint64_t, std::vector<uint64_t>> neighbors;
     neighbors[id0] = {id1, id2};
@@ -490,7 +487,7 @@ TEST(NoveltySearchTest, doSelection)
 TEST(NoveltySearchTest, distanceOfInvalidDescriptorsIsInfinite)
 {
     FitnessAssignment::NoveltySearchAssigner noveltySearch(1, averageOf(), FakeVectorMetric().hash());
-    const std::map<uint64_t, std::map<uint64_t, double>> distances = noveltySearch.computeDistances({{0, {0.0}}, {1, {std::nan("")}}});
-    EXPECT_EQ(distances.at(0).at(1), std::numeric_limits<double>::infinity());
-    EXPECT_EQ(distances.at(1).at(0), std::numeric_limits<double>::infinity());
+    const FitnessAssignment::DistanceMatrix distances = noveltySearch.computeDistances({{0, {0.0}}, {1, {std::nan("")}}});
+    EXPECT_EQ(distances.at(0, 1), std::numeric_limits<double>::infinity());
+    EXPECT_EQ(distances.at(1, 0), std::numeric_limits<double>::infinity());
 }

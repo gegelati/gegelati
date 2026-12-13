@@ -2,13 +2,40 @@
 #ifndef NOVELTY_SEARCH_ASSIGNER_H
 #define NOVELTY_SEARCH_ASSIGNER_H
 
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
+#include <vector>
 
 #include "fitnessAssignment/assigner.h"
 #include "fitnessAssignment/noveltyDescriptors/descriptor.h"
 
  namespace FitnessAssignment {
+
+    /**
+     * \brief Distances between every pair of individuals, in a dense matrix.
+     */
+    struct DistanceMatrix {
+        /// IDs of the individuals, in increasing order: the index of an individual is its row and its column.
+        std::vector<uint64_t> ids;
+
+        /// Distances, row by row: values[i * ids.size() + j] is the distance between ids[i] and ids[j].
+        std::vector<double> values;
+
+        /// Return the distance between two individuals. \throw std::out_of_range if an individual is not in the matrix.
+        double at(uint64_t x, uint64_t y) const {
+            return this->values.at(this->indexOf(x) * this->ids.size() + this->indexOf(y));
+        }
+
+        /// Return the index of an individual. \throw std::out_of_range if the individual is not in the matrix.
+        size_t indexOf(uint64_t id) const {
+            const auto it = std::lower_bound(this->ids.begin(), this->ids.end(), id);
+            if(it == this->ids.end() || *it != id) {
+                throw std::out_of_range("FitnessAssignment::DistanceMatrix: unknown individual " + std::to_string(id));
+            }
+            return static_cast<size_t>(it - this->ids.begin());
+        }
+    };
 
     /**
      * \brief Assigner for novelty search: the fitness of an individual is the average
@@ -67,16 +94,16 @@
              * 
              * \param[in] descriptors the map of descriptor values;
              * 
-             * \return a map of map linking every individual to all his neighbors
+             * \return the matrix of the distances between every pair of individuals (zero between an individual and itself)
              */
-            virtual std::map<uint64_t, std::map<uint64_t, double>> computeDistances(std::map<uint64_t, std::vector<double>> descriptors) const;
+            virtual DistanceMatrix computeDistances(const std::map<uint64_t, std::vector<double>>& descriptors) const;
 
             /**
              * \brief compute the N nearest neighbors of every individual based on the distances matrix.
              * 
              * \param[in] distances the distances matrix
              */
-            virtual std::map<uint64_t, std::vector<uint64_t>> computeNeighbors(std::map<uint64_t, std::map<uint64_t, double>> distances) const;
+            virtual std::map<uint64_t, std::vector<uint64_t>> computeNeighbors(const DistanceMatrix& distances) const;
 
             /**
              * \brief Compute novelty scores based on the distances
@@ -85,8 +112,8 @@
              * \param[in] neighbors the neighbors of each individual
              */
             virtual std::map<uint64_t, double> computeNoveltyScores(
-                std::map<uint64_t, std::map<uint64_t, double>> distances,
-                std::map<uint64_t, std::vector<uint64_t>> neighbors) const;
+                const DistanceMatrix& distances,
+                const std::map<uint64_t, std::vector<uint64_t>>& neighbors) const;
 
             /**
              * \brief method ranking the individuals based on their average metric value over iterations

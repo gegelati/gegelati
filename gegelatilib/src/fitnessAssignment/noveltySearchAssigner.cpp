@@ -28,13 +28,21 @@ std::map<uint64_t, std::vector<double>> FitnessAssignment::NoveltySearchAssigner
     return std::move(descriptorValues);
 }
 
-std::map<uint64_t, std::map<uint64_t, double>> FitnessAssignment::NoveltySearchAssigner::computeDistances(std::map<uint64_t, std::vector<double>> descriptors) const
+FitnessAssignment::DistanceMatrix FitnessAssignment::NoveltySearchAssigner::computeDistances(const std::map<uint64_t, std::vector<double>>& descriptors) const
 {
-    std::map<uint64_t, std::map<uint64_t, double>> distances;
+    // The individuals are indexed in the order of the map, by increasing ID.
+    DistanceMatrix distances;
+    for(const auto& [indiv, values]: descriptors) {
+        distances.ids.push_back(indiv);
+    }
+    const size_t nbIndividuals = distances.ids.size();
+    distances.values.assign(nbIndividuals * nbIndividuals, 0.0);
+
+    size_t x = 0;
     for(const auto& [indivX, valuesX]: descriptors) {
-        std::map<uint64_t, double> distancesX;
-        
+        size_t y = 0;
         for(const auto& [indivY, valuesY]: descriptors) {
+            const size_t indexY = y++;
             // Ignore same individuals
             if(indivX == indivY) {
                 continue;
@@ -52,22 +60,29 @@ std::map<uint64_t, std::map<uint64_t, double>> FitnessAssignment::NoveltySearchA
                 distance = std::numeric_limits<double>::infinity();
             }
 
-            distancesX.insert(std::make_pair(indivY, distance));
+            distances.values[x * nbIndividuals + indexY] = distance;
         }
-        distances.insert(std::make_pair(indivX, std::move(distancesX)));
+        x++;
     }
-    return std::move(distances);
+    return distances;
 }
 
-std::map<uint64_t, std::vector<uint64_t>> FitnessAssignment::NoveltySearchAssigner::computeNeighbors(std::map<uint64_t, std::map<uint64_t, double>> distances) const
+std::map<uint64_t, std::vector<uint64_t>> FitnessAssignment::NoveltySearchAssigner::computeNeighbors(const DistanceMatrix& distances) const
 {
     std::map<uint64_t, std::vector<uint64_t>> neighbors;
+    const size_t nbIndividuals = distances.ids.size();
 
-    for(const auto& [indivX, distancesX] : distances) {
+    for(size_t x = 0; x < nbIndividuals; x++) {
+        const uint64_t indivX = distances.ids[x];
 
-        // Sort the other individuals by distance from X.
-        std::vector<std::pair<uint64_t, double>> sortedDistances(
-            distancesX.begin(), distancesX.end());
+        // Sort the other individuals by distance from X (in the order of their IDs before the sort).
+        std::vector<std::pair<uint64_t, double>> sortedDistances;
+        sortedDistances.reserve(nbIndividuals);
+        for(size_t y = 0; y < nbIndividuals; y++) {
+            if(y != x) {
+                sortedDistances.emplace_back(distances.ids[y], distances.values[x * nbIndividuals + y]);
+            }
+        }
 
         std::sort( sortedDistances.begin(), sortedDistances.end(),
                 [](const auto& a, const auto& b) {
@@ -90,8 +105,8 @@ std::map<uint64_t, std::vector<uint64_t>> FitnessAssignment::NoveltySearchAssign
 }
 
 std::map<uint64_t, double> FitnessAssignment::NoveltySearchAssigner::computeNoveltyScores(
-    std::map<uint64_t, std::map<uint64_t, double>> distances,
-    std::map<uint64_t, std::vector<uint64_t>> neighbors) const
+    const DistanceMatrix& distances,
+    const std::map<uint64_t, std::vector<uint64_t>>& neighbors) const
 {
     std::map<uint64_t, double> noveltyScores;
 
@@ -106,7 +121,7 @@ std::map<uint64_t, double> FitnessAssignment::NoveltySearchAssigner::computeNove
         double novelty = 0.0;
         size_t nbFinite = 0;
         for(const uint64_t& indivY : neighborsX) {
-            const double distance = distances.at(indivX).at(indivY);
+            const double distance = distances.at(indivX, indivY);
             if(std::isfinite(distance)) {
                 novelty += distance;
                 nbFinite++;
@@ -127,7 +142,7 @@ std::map<uint64_t, double> FitnessAssignment::NoveltySearchAssigner::assignFitne
 {
     std::map<uint64_t, std::vector<double>> descriptorValues = this->computeDescriptors(individualMetrics);
 
-    std::map<uint64_t, std::map<uint64_t, double>> distances = this->computeDistances(descriptorValues);
+    DistanceMatrix distances = this->computeDistances(descriptorValues);
 
     std::map<uint64_t, std::vector<uint64_t>> neighbors = this->computeNeighbors(distances);
 
