@@ -161,6 +161,9 @@ namespace Evolution {
             /// Name of the metrics from which inputs are sampled, a metrics map.
             std::string metrics;
 
+            /// Hash of the metric of the inputs in the metrics, a Metrics::InputMetric (see Metrics::Metric::hash).
+            uint64_t inputMetric;
+
             /// Name of the updated archive, an Evaluation::DataSet.
             std::string archive;
 
@@ -194,14 +197,16 @@ namespace Evolution {
              *
              * \param[in] roots name of the roots whose members answer, a list of individuals.
              * \param[in] metrics name of the metrics from which inputs are sampled, a metrics map. Only the metrics of the roots are used.
+             * \param[in] inputMetric hash of the metric of the inputs in the metrics, a Metrics::InputMetric such as a Metrics::SampledInputMetric.
              * \param[in] archive name of the updated archive, created by a CreateArchiveStep.
              * \param[in] memberRepresentation name of the representation of the members, stored in the data.
              * \param[in] archiveSize maximum number of samples stored in the archive.
              * \param[in] isArchiveFixed indicates if the inputs of the archive are fixed after the initialization.
              * \param[in] name name of the step.
              */
-            UpdateArchiveStep(std::string roots, std::string metrics, std::string archive, std::string memberRepresentation, size_t archiveSize, bool isArchiveFixed, std::string name = "UpdateArchive")
-                : Module(std::move(name)), roots{std::move(roots)}, metrics{std::move(metrics)}, archive{std::move(archive)},
+            UpdateArchiveStep(std::string roots, std::string metrics, uint64_t inputMetric, std::string archive, std::string memberRepresentation,
+                              size_t archiveSize, bool isArchiveFixed, std::string name = "UpdateArchive")
+                : Module(std::move(name)), roots{std::move(roots)}, metrics{std::move(metrics)}, inputMetric{inputMetric}, archive{std::move(archive)},
                   memberRepresentation{std::move(memberRepresentation)}, archiveSize{archiveSize}, isArchiveFixed{isArchiveFixed}
             {
                 this->require(this->roots);

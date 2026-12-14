@@ -82,6 +82,8 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     Module& initModule = *evolutionModule->getInitialization();
     const bool withArchive = this->archiveSize > 0;
     const std::string archiveName = withArchive ? this->tpgNames.archive : "";
+    // The archive finds its inputs in the training metrics by the hash of the metric sampling them, which depends on its settings.
+    const uint64_t archiveInputMetric = withArchive ? Metrics::SampledInputMetric(this->archiveInputProbability, this->archiveMaxInputs).hash() : 0;
 
     // Step 2: change the initialization.
 
@@ -122,7 +124,8 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     }
     if(withArchive) {
         initModule.insertAfter(position, std::make_shared<UpdateArchiveStep>(
-            this->names.population, this->names.trainingMetrics, this->tpgNames.archive, this->memberRepresentation->getName(), this->archiveSize, this->isArchiveFixed, this->tpgNames.updateArchiveStep));
+            this->names.population, this->names.trainingMetrics, archiveInputMetric, this->tpgNames.archive, this->memberRepresentation->getName(),
+            this->archiveSize, this->isArchiveFixed, this->tpgNames.updateArchiveStep));
     }
 
     // Step 3: change the generation.
@@ -147,7 +150,8 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     }
     if(withArchive) {
         evolutionModule->insertAfter(position, std::make_shared<UpdateArchiveStep>(
-            this->names.population, this->names.trainingMetrics, this->tpgNames.archive, this->memberRepresentation->getName(), this->archiveSize, this->isArchiveFixed, this->tpgNames.updateArchiveStep));
+            this->names.population, this->names.trainingMetrics, archiveInputMetric, this->tpgNames.archive, this->memberRepresentation->getName(),
+            this->archiveSize, this->isArchiveFixed, this->tpgNames.updateArchiveStep));
     }
     return evolutionModule;
 }

@@ -1,15 +1,20 @@
 #include "metrics/sampledInputMetric.h"
 
+#include <typeindex>
+
+#include "util/hash.h"
+
 std::unique_ptr<Metrics::Metric> Metrics::SampledInputMetric::cloneEmptyPtr() const
 {
-    return std::make_unique<SampledInputMetric>(this->probability, this->maxInputs);
+    return std::make_unique<SampledInputMetric>(this->probability, this->maxInputs, this->seed);
 }
 
 void Metrics::SampledInputMetric::extractBeforeExecution(const uint64_t& hash, const Individual& individual, const std::vector<Data::DataValue>& inputs, const Evaluation::Problem& problem)
 {
-    // The draws of an evaluation depend on its hash only.
+    // The draws of an evaluation depend on its hash and on the seed. The seed 0 leaves the hash as it is; the other seeds are
+    // spread over all the bits (multiplied by the golden ratio), so that two seeds do not give the same draws on nearby hashes.
     if(!this->isSeeded) {
-        this->rng.setSeed(hash);
+        this->rng.setSeed(hash ^ (this->seed * 0x9E3779B97F4A7C15ULL));
         this->isSeeded = true;
     }
 
@@ -25,7 +30,21 @@ void Metrics::SampledInputMetric::extractBeforeExecution(const uint64_t& hash, c
 
 uint64_t Metrics::SampledInputMetric::hash() const noexcept
 {
-    return InputMetric::staticHash();
+    // Recording every input is what an InputMetric does: it is the same metric.
+    if(this->probability == 1.0 && this->maxInputs == 0) {
+        return InputMetric::staticHash();
+    }
+
+    // The draws only depend on the settings, the seed and the evaluation, so metrics with the same settings and seed record the same inputs.
+    Util::Hash<uint64_t> hasher;
+    uint64_t result = std::type_index(typeid(SampledInputMetric)).hash_code();
+    result = hasher(result ^ Util::Hash<double>{}(this->probability));
+    result = hasher(result ^ this->maxInputs);
+    // With a probability of 1 nothing is drawn, so the seed changes nothing.
+    if(this->probability < 1.0) {
+        result = hasher(result ^ this->seed);
+    }
+    return result;
 }
 
 double Metrics::SampledInputMetric::getProbability() const
@@ -36,4 +55,9 @@ double Metrics::SampledInputMetric::getProbability() const
 size_t Metrics::SampledInputMetric::getMaxInputs() const
 {
     return this->maxInputs;
+}
+
+uint64_t Metrics::SampledInputMetric::getSeed() const
+{
+    return this->seed;
 }

@@ -158,7 +158,7 @@ void Evolution::UpdateArchiveStep::updateArchive(EvolutionData& data, Evaluation
             continue;
         }
         std::map<uint64_t, const Metrics::InputMetric*> inputMetrics =
-            metricMap->getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash());
+            metricMap->getMetricValues<Metrics::InputMetric>(this->inputMetric);
 
         for(const auto& [featureHash, inputMetric]: inputMetrics) {
             for(const std::vector<Data::DataValue>& inputsStep: inputMetric->getInputs()) {

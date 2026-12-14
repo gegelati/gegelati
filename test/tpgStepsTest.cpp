@@ -220,7 +220,7 @@ TEST_F(TPGStepsTest, protectAggregatedChains)
 TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
 {
     Evolution::CreateArchiveStep create(archiveKey, {Dimensions::Requirement(Data::DataType::type<int>({2}))});
-    Evolution::UpdateArchiveStep update(roots.population, roots.trainingMetrics, archiveKey, memberRep->getName(), 10, false);
+    Evolution::UpdateArchiveStep update(roots.population, roots.trainingMetrics, Metrics::InputMetric::staticHash(), archiveKey, memberRep->getName(), 10, false);
     EXPECT_EQ(create.providedData(), (std::set<std::string>{archiveKey}));
     EXPECT_EQ(update.requiredData().count(archiveKey), 1U);
 
@@ -241,7 +241,7 @@ TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
     EXPECT_EQ(archive->size(), 0U);
 
     // Later generations of a fixed archive only update answers, which is nothing for an empty archive.
-    Evolution::UpdateArchiveStep fixed(roots.population, roots.trainingMetrics, archiveKey, memberRep->getName(), 10, true);
+    Evolution::UpdateArchiveStep fixed(roots.population, roots.trainingMetrics, Metrics::InputMetric::staticHash(), archiveKey, memberRep->getName(), 10, true);
     data.generation = 3;
     ASSERT_NO_THROW(fixed.apply(data));
     EXPECT_EQ(data.get<Evaluation::DataSet>(archiveKey), archive);

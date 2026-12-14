@@ -57,19 +57,39 @@ TEST_F(SampledInputMetricTest, constructorChecksTheProbability) {
     Metrics::SampledInputMetric metric(0.25, 10);
     EXPECT_EQ(metric.getProbability(), 0.25);
     EXPECT_EQ(metric.getMaxInputs(), 10U);
+    EXPECT_EQ(metric.getSeed(), 0U) << "The default seed is 0";
+    EXPECT_EQ(Metrics::SampledInputMetric(0.25, 10, 7).getSeed(), 7U);
     EXPECT_NO_THROW(Metrics::SampledInputMetric(1.0, 0));
 }
 
-TEST_F(SampledInputMetricTest, hashOfInputMetric) {
-    Metrics::SampledInputMetric metric(0.5, 3);
-    EXPECT_EQ(metric.hash(), Metrics::InputMetric::staticHash());
+TEST_F(SampledInputMetricTest, hashOfSettings) {
+    // The hash depends on the settings and the seed only.
+    const uint64_t hash = Metrics::SampledInputMetric(0.5, 3).hash();
+    EXPECT_EQ(Metrics::SampledInputMetric(0.5, 3).hash(), hash);
+    EXPECT_EQ(Metrics::SampledInputMetric(0.5, 3, 0).hash(), hash);
+    EXPECT_NE(Metrics::SampledInputMetric(0.25, 3).hash(), hash);
+    EXPECT_NE(Metrics::SampledInputMetric(0.5, 4).hash(), hash);
+    EXPECT_NE(Metrics::SampledInputMetric(0.5, 3, 1).hash(), hash);
+    EXPECT_NE(Metrics::InputMetric::staticHash(), hash);
 
-    // In a template, it takes the place of the InputMetric.
+    // With a probability of 1 nothing is drawn: the seed changes nothing.
+    EXPECT_EQ(Metrics::SampledInputMetric(1.0, 3, 1).hash(), Metrics::SampledInputMetric(1.0, 3).hash());
+
+    // Recording every input is what an InputMetric does: same hash, whatever the seed.
+    EXPECT_EQ(Metrics::SampledInputMetric(1.0, 0).hash(), Metrics::InputMetric::staticHash());
+    EXPECT_EQ(Metrics::SampledInputMetric(1.0, 0, 7).hash(), Metrics::InputMetric::staticHash());
+    EXPECT_NE(Metrics::SampledInputMetric(1.0, 3).hash(), Metrics::InputMetric::staticHash());
+
+    // In a template, the same settings and seed are measured once, different settings, seeds and the InputMetric are all measured.
     Metrics::MetricMapTemplate metricTemplate;
     metricTemplate.addRequiredMetric(std::make_unique<Metrics::SampledInputMetric>(0.5, 3));
-    metricTemplate.addRequiredMetric(std::make_unique<Metrics::InputMetric>());
+    metricTemplate.addRequiredMetric(std::make_unique<Metrics::SampledInputMetric>(0.5, 3));
     EXPECT_EQ(metricTemplate.size(), 1U);
-    EXPECT_NE(dynamic_cast<const Metrics::SampledInputMetric*>(metricTemplate.emptyMetrics.at(Metrics::InputMetric::staticHash()).get()), nullptr);
+    metricTemplate.addRequiredMetric(std::make_unique<Metrics::SampledInputMetric>(0.5, 3, 1));
+    metricTemplate.addRequiredMetric(std::make_unique<Metrics::SampledInputMetric>(0.25, 3));
+    metricTemplate.addRequiredMetric(std::make_unique<Metrics::InputMetric>());
+    EXPECT_EQ(metricTemplate.size(), 4U);
+    EXPECT_NE(dynamic_cast<const Metrics::SampledInputMetric*>(metricTemplate.emptyMetrics.at(hash).get()), nullptr);
 }
 
 TEST_F(SampledInputMetricTest, cloneEmptyPtr) {
@@ -138,6 +158,27 @@ TEST_F(SampledInputMetricTest, drawsSeededWithTheHash) {
     EXPECT_EQ(recordedSteps(dynamic_cast<const Metrics::InputMetric&>(*clone)), recordedSteps(first));
 }
 
+TEST_F(SampledInputMetricTest, drawsSeededWithTheSeed) {
+    // With the same settings, two seeds record other inputs of the same evaluation.
+    Metrics::SampledInputMetric seed0(0.5, 0);
+    Metrics::SampledInputMetric seed1(0.5, 0, 1);
+    Metrics::SampledInputMetric seed2(0.5, 0, 2);
+    extractSteps(seed0, 42, 200);
+    extractSteps(seed1, 42, 200);
+    extractSteps(seed2, 42, 200);
+    EXPECT_NE(recordedSteps(seed1), recordedSteps(seed0));
+    EXPECT_NE(recordedSteps(seed2), recordedSteps(seed1));
+
+    // The same seed records the same inputs, and a clone keeps the seed.
+    Metrics::SampledInputMetric sameSeed(0.5, 0, 1);
+    extractSteps(sameSeed, 42, 200);
+    EXPECT_EQ(recordedSteps(sameSeed), recordedSteps(seed1));
+    std::unique_ptr<Metrics::Metric> clone = seed1.cloneEmptyPtr();
+    EXPECT_EQ(dynamic_cast<const Metrics::SampledInputMetric&>(*clone).getSeed(), 1U);
+    extractSteps(*clone, 42, 200);
+    EXPECT_EQ(recordedSteps(dynamic_cast<const Metrics::InputMetric&>(*clone)), recordedSteps(seed1));
+}
+
 TEST_F(SampledInputMetricTest, readAsInputMetricInAnEvaluation) {
     std::shared_ptr<Evaluation::ReinforcementEnvironment> le = std::make_shared<StickGameWithOpponent>();
     Evaluation::ReinforcementProblem rlProblem(le);
@@ -150,9 +191,9 @@ TEST_F(SampledInputMetricTest, readAsInputMetricInAnEvaluation) {
     std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>> results =
         Evaluation::evaluateIndividuals({indiv}, rlProblem, metricTemplate, 2, 0, Evaluation::Mode::TESTING);
 
-    // One metric per episode, read as an InputMetric, with at most 2 inputs (the episodes have more steps).
+    // One metric per episode, found by its hash and read as an InputMetric, with at most 2 inputs (the episodes have more steps).
     std::map<uint64_t, const Metrics::InputMetric*> inputMetrics =
-        results.at(indiv->getIndividualID())->getMetricValues<Metrics::InputMetric>(Metrics::InputMetric::staticHash());
+        results.at(indiv->getIndividualID())->getMetricValues<Metrics::InputMetric>(Metrics::SampledInputMetric(1.0, 2).hash());
     ASSERT_EQ(inputMetrics.size(), 2U);
     for(const auto& [hash, inputMetric]: inputMetrics) {
         EXPECT_EQ(inputMetric->getInputs().size(), 2U);
