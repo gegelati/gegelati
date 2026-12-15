@@ -2,6 +2,11 @@
 #ifndef GRAPH_BASED_GENOTYPE_CONSTRAINT_H
 #define GRAPH_BASED_GENOTYPE_CONSTRAINT_H
 
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "graphBased/genotypeGenerator.h"
 #include "graphBased/nodeConstraint.h"
 
  namespace GraphBased {
@@ -88,6 +93,13 @@
              * \param[in] idx specified index
              */
             const std::pair<size_t, size_t>& getRangeAt(size_t idx) const;
+
+            /**
+             * \brief Create the naive generator of the genotype: each value is sampled uniformly in its constraint, each group has the range of the constraint.
+             *
+             * \throw std::runtime_error if a value has a constraint without naive generator (see Constraints::Constraint::makeGenerator).
+             */
+            std::unique_ptr<GenotypeGenerator> makeGenerator() const;
 
             /**
              * \brief return a copy of the current GenotypeConstraint by dupplicating each NodeConstraint and range

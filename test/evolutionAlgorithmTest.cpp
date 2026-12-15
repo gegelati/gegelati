@@ -188,7 +188,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionLGP) {
 
     // Initialize population
     std::unordered_map<uint64_t, std::shared_ptr<const Individual>> index;
-    std::vector<std::shared_ptr<Individual>> individuals = Mutation::initIndividuals(mutator, lgpRep, GraphBased::GenotypeGenerator(lgpRep->getGenotypeConstraint()), sizePopulation, rng);
+    std::vector<std::shared_ptr<Individual>> individuals = Mutation::initIndividuals(mutator, lgpRep, *lgpRep->getGenotypeConstraint().makeGenerator(), sizePopulation, rng);
     std::vector<std::shared_ptr<const Individual>> population(individuals.begin(), individuals.end());
     addToIndex(index, population);
 
@@ -208,7 +208,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionLGP) {
         std::vector<std::shared_ptr<Individual>> offspring = breeder.reproduce(parents, nbOffspring, rng);
 
         // Mutate the offspring
-        Mutation::mutateIndividuals(mutator, offspring, GraphBased::GenotypeGenerator(lgpRep->getGenotypeConstraint()), rng);
+        Mutation::mutateIndividuals(mutator, offspring, *lgpRep->getGenotypeConstraint().makeGenerator(), rng);
 
         // Evaluate the population
         std::vector<std::shared_ptr<const Individual>> evaluatedIndividuals(population);
@@ -313,7 +313,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
     std::unordered_map<uint64_t, std::shared_ptr<const Individual>> index;
 
     // Initialize LGP population
-    std::vector<std::shared_ptr<Individual>> individualsLGP = Mutation::initIndividuals(mutator, lgpRep, GraphBased::GenotypeGenerator(lgpRep->getGenotypeConstraint()), sizePopulation, rng);
+    std::vector<std::shared_ptr<Individual>> individualsLGP = Mutation::initIndividuals(mutator, lgpRep, *lgpRep->getGenotypeConstraint().makeGenerator(), sizePopulation, rng);
     std::vector<std::shared_ptr<const Individual>> populationLGP(individualsLGP.begin(), individualsLGP.end());
     addToIndex(index, populationLGP);
     std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>> evaluationResultsLGP = 
@@ -342,7 +342,7 @@ TEST_F(EvolutionAlgorithmTest, customEvolutionTPGPlusLGP) {
         // LGP Evolution : variation
         std::vector<std::shared_ptr<const Individual>> parentsLGP = resolve(index, parentSelection.select(individualFitnessLGP, nbOffspring, rng));
         std::vector<std::shared_ptr<Individual>> offspringLGP = breeder.reproduce(parentsLGP, nbOffspring, rng);
-        Mutation::mutateIndividuals(mutator, offspringLGP, GraphBased::GenotypeGenerator(lgpRep->getGenotypeConstraint()), rng);
+        Mutation::mutateIndividuals(mutator, offspringLGP, *lgpRep->getGenotypeConstraint().makeGenerator(), rng);
         // LGP Evolution : evaluation
         std::vector<std::shared_ptr<const Individual>> evaluatedIndividualsLGP(populationLGP);
         evaluatedIndividualsLGP.insert(evaluatedIndividualsLGP.end(), offspringLGP.begin(), offspringLGP.end());
@@ -646,10 +646,36 @@ TEST_F(EvolutionAlgorithmTest, originTPGGeneratorAndMutation) {
     testing::internal::CaptureStderr();
     tpg.buildModule();
     EXPECT_EQ(testing::internal::GetCapturedStderr(), "");
-    tpg.generator = std::make_shared<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint());
+    tpg.generator = lgpRep->getGenotypeConstraint().makeGenerator();
     testing::internal::CaptureStderr();
     tpg.buildModule();
     EXPECT_NE(testing::internal::GetCapturedStderr().find("the generator is ignored"), std::string::npos);
+}
+
+TEST_F(EvolutionAlgorithmTest, originTPGMemberGenerator) {
+    auto lgpRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set, Data::DataType::type<double>({3}), 10, 20);
+    auto tpgRep = std::make_shared<Representations::TPG>(le->getInputDimensions(), 3, 2, 10);
+    auto problem = std::make_shared<Evaluation::ReinforcementProblem>(le, 3);
+    const std::string generatorName = Evolution::OriginTPGEvolutionConfig::TPGNames().memberGenerator;
+
+    // Without generator of the members, nothing is added to the data.
+    Evolution::OriginTPGEvolutionConfig tpg = makeTPG(tpgRep, lgpRep, problem, 10, 10, 2);
+    tpg.logOutput = nullptr;
+    EXPECT_FALSE(tpg.buildModule()->getData().has(generatorName));
+
+    // The members always have 12 nodes with this generator, at the initialization and after the mutations.
+    const std::unique_ptr<GraphBased::GenotypeGenerator> naive = lgpRep->getGenotypeConstraint().makeGenerator();
+    tpg.memberGenerator = std::make_shared<GraphBased::GenotypeGenerator>(naive->getNodeGeneratorAt(0), std::make_pair<size_t, size_t>(12, 12));
+    auto evolutionModule = tpg.buildModule();
+    Evolution::EvolutionData& data = evolutionModule->evolve(5, 4);
+    EXPECT_EQ(data.get<GraphBased::GenotypeGenerator>(generatorName), tpg.memberGenerator);
+    const std::vector<std::shared_ptr<Individual>>& roots = *data.get<std::vector<std::shared_ptr<Individual>>>(tpg.names.population);
+    const std::vector<std::shared_ptr<const Individual>> members = Evolution::getMembersOf(
+        Evolution::getAllVertices(std::vector<std::shared_ptr<const Individual>>(roots.begin(), roots.end())), *lgpRep);
+    ASSERT_FALSE(members.empty());
+    for(const std::shared_ptr<const Individual>& member: members) {
+        ASSERT_EQ(member->getGenotype().getNodeGroup(0).getSize(), 12U);
+    }
 }
 
 TEST_F(EvolutionAlgorithmTest, originTPGFixedArchive) {

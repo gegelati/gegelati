@@ -44,6 +44,15 @@ const std::pair<size_t, size_t>& GraphBased::GenotypeConstraint::getRangeAt(size
     return this->nodeRanges.at(idx);
 }
 
+std::unique_ptr<GraphBased::GenotypeGenerator> GraphBased::GenotypeConstraint::makeGenerator() const
+{
+    std::unique_ptr<GenotypeGenerator> generator = std::make_unique<GenotypeGenerator>();
+    for(size_t idx = 0; idx < this->nodeConstraints.size(); idx++) {
+        generator->addNodeGenerator(this->nodeConstraints.at(idx)->makeGenerator(), this->nodeRanges.at(idx));
+    }
+    return generator;
+}
+
 std::unique_ptr<GraphBased::GenotypeConstraint> GraphBased::GenotypeConstraint::cloneUniquePtr() const {
     std::unique_ptr<GenotypeConstraint> clone = std::make_unique<GenotypeConstraint>();
     for(size_t idx = 0; idx < this->nodeConstraints.size(); idx++) {

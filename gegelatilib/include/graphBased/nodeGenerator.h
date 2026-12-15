@@ -1,8 +1,8 @@
 #ifndef GRAPH_BASED_NODE_GENERATOR_H
 #define GRAPH_BASED_NODE_GENERATOR_H
 
+#include <memory>
 #include <vector>
-#include "constraints/constraint.h"
 #include "generators/dataValueGenerator.h"
 
  namespace GraphBased {

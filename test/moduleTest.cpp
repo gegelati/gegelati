@@ -104,7 +104,7 @@ class ModuleTest : public ::testing::Test
     // Store the generator of the representation in the data, as the components of a preset are.
     void setGenerator(Evolution::EvolutionData& data) const
     {
-        data.set(generatorKey, std::make_shared<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint()));
+        data.set(generatorKey, std::shared_ptr<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint().makeGenerator()));
     }
 
     // Store in the data the components read by the steps of the tests, under the type the steps read.
@@ -730,8 +730,8 @@ TEST_F(ModuleTest, twoPopulations)
         addComponents(data);
         data.set("RandomSelector", std::shared_ptr<Selection::Selector>(std::make_shared<Selection::RandomSelector>(true)));
         data.set("TruncationSelector", std::shared_ptr<Selection::Selector>(std::make_shared<Selection::TruncationSelector>()));
-        data.set(populationA.generator, std::make_shared<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint()));
-        data.set(populationB.generator, std::make_shared<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint()));
+        data.set(populationA.generator, std::shared_ptr<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint().makeGenerator()));
+        data.set(populationB.generator, std::shared_ptr<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint().makeGenerator()));
 
         addClassicSteps(*evolutionModule, init, populationA, lgpRep->getName(), problem->getName(), 10, 10);
         assignB = addClassicSteps(*evolutionModule, init, populationB, lgpRep->getName(), problem->getName(), 6, 4);
@@ -1494,7 +1494,7 @@ TEST_F(ModuleTest, generatorIsAComponent)
     module->evolve(2, 0);
 
     // A generator given in the settings is the one found in the data.
-    evolution.generator = std::make_shared<GraphBased::GenotypeGenerator>(lgpRep->getGenotypeConstraint());
+    evolution.generator = lgpRep->getGenotypeConstraint().makeGenerator();
     auto custom = evolution.buildModule();
     EXPECT_EQ(custom->getData().get<GraphBased::GenotypeGenerator>(keys.generator), evolution.generator);
 
@@ -1505,7 +1505,7 @@ TEST_F(ModuleTest, generatorIsAComponent)
     const std::string generator = keys.generator;
     updated->insertBefore("Mutation", std::make_shared<Evolution::LambdaStep>("UpdateGenerator", [representation, generator, &nbCreations](Evolution::EvolutionData& data) {
         nbCreations++;
-        data.set(generator, std::make_shared<GraphBased::GenotypeGenerator>(representation->getGenotypeConstraint()));
+        data.set(generator, std::shared_ptr<GraphBased::GenotypeGenerator>(representation->getGenotypeConstraint().makeGenerator()));
     }, std::set<std::string>{}, std::set<std::string>{generator}));
     updated->evolve(3, 0);
     EXPECT_EQ(nbCreations, 3U);

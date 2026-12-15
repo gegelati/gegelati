@@ -378,6 +378,44 @@ TEST_F(TPGStepsTest, updateGeneratorStep)
     EXPECT_TRUE(vertexSampled);
 }
 
+TEST_F(TPGStepsTest, updateGeneratorStepWithMemberGenerator)
+{
+    const std::vector<Dimensions::Requirement> inputs{Dimensions::Requirement(Data::DataType::type<double>({4}))};
+    Instructions::Set set;
+    set.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>([](double a, double b) -> double { return a + b; }));
+    const std::shared_ptr<const Representations::Representation> members = std::make_shared<Representations::LGP>(inputs, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({1}), 1, 10);
+    const std::shared_ptr<const Representations::TPG> tpg = std::make_shared<Representations::TPG>(inputs, 3, 2, 10);
+    const std::shared_ptr<Mutation::Mutator> mutator = std::make_shared<Mutation::PointMutator>(0.5, 0.5, 0.5);
+    Evolution::EvolutionData data;
+    data.set(tpg->getName(), std::shared_ptr<const Representations::Representation>(tpg));
+    data.set(members->getName(), members);
+    data.set(mutator->getName(), mutator);
+    data.set(archiveKey, std::make_shared<Evaluation::DataSet>(inputs, Dimensions::Requirement(Data::DataType::type<double>({1}))));
+
+    // The members always have 4 nodes with this generator.
+    const std::string memberGeneratorKey("MemberGenerator");
+    const std::unique_ptr<GraphBased::GenotypeGenerator> naive = members->getGenotypeConstraint().makeGenerator();
+    const std::pair<size_t, size_t> fixedRange(4, 4);
+    RNG::RNG rng;
+    for(const std::string& archive: {std::string(), archiveKey}) {
+        Evolution::UpdateGeneratorStep update("Generator", tpg->getName(), members->getName(), mutator->getName(), archive, "", 0.005, memberGeneratorKey);
+        EXPECT_EQ(update.name(), "UpdateGenerator");
+        EXPECT_EQ(update.requiredData().count(memberGeneratorKey), 1U);
+        data.erase(memberGeneratorKey);
+        EXPECT_THROW(update.apply(data), std::runtime_error) << "The generator of the members must be in the data";
+        data.set(memberGeneratorKey, std::make_shared<GraphBased::GenotypeGenerator>(naive->getNodeGeneratorAt(0), fixedRange));
+        ASSERT_NO_THROW(update.apply(data));
+
+        const Generators::DataValueGenerator& memberValues = data.get<GraphBased::GenotypeGenerator>("Generator")->getNodeGeneratorAt(0).getGeneratorAt(0);
+        for(size_t idx = 0; idx < 50; idx++) {
+            const Data::DataValue value = memberValues.initialize(rng);
+            ASSERT_EQ(value.getScalar<std::shared_ptr<const Individual>>()->getGenotype().getNodeGroup(0).getSize(), 4U);
+            const Data::DataValue mutated = memberValues.mutate(value, rng);
+            ASSERT_EQ(mutated.getScalar<std::shared_ptr<const Individual>>()->getGenotype().getNodeGroup(0).getSize(), 4U);
+        }
+    }
+}
+
 TEST_F(TPGStepsTest, transferWithoutPotentialNodes)
 {
     RNG::RNG rng;

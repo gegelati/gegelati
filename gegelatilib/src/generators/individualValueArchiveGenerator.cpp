@@ -44,5 +44,5 @@ Data::DataValue Generators::IndividualValueArchiveGenerator::mutate(const Data::
 
 std::unique_ptr<Generators::DataValueGenerator> Generators::IndividualValueArchiveGenerator::cloneUniquePtr() const
 {
-    return std::make_unique<IndividualValueArchiveGenerator>(this->archive, this->representation, this->mutator);
+    return std::make_unique<IndividualValueArchiveGenerator>(this->archive, this->representation, this->mutator, this->generator);
 }

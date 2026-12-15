@@ -28,11 +28,13 @@ namespace Generators {
              * \param[in] archive Inputs, and for each input the answers of the stored members (a 1D array of doubles).
              * \param[in] representation Representation of the generated individuals.
              * \param[in] mutator Mutation engine creating and mutating their genotypes.
+             * \param[in] generator Generator of their genotypes, the naive generator of the constraint of the representation if null.
              */
             IndividualValueArchiveGenerator(std::shared_ptr<const Evaluation::DataSet> archive,
                                             std::shared_ptr<const Representations::Representation> representation,
-                                            std::shared_ptr<const Mutation::Mutator> mutator)
-                : IndividualValueGenerator(std::move(representation), std::move(mutator)), archive{std::move(archive)} {}
+                                            std::shared_ptr<const Mutation::Mutator> mutator,
+                                            std::shared_ptr<const GraphBased::GenotypeGenerator> generator = nullptr)
+                : IndividualValueGenerator(std::move(representation), std::move(mutator), std::move(generator)), archive{std::move(archive)} {}
 
             /**
              * \brief Mutate the individual until its answers on the archive differ from the ones stored in the archive.

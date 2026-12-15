@@ -84,7 +84,7 @@ void Evolution::BasicEvolutionConfig::updateEmptyComponents()
     }
 
     if(this->generator == nullptr) {
-        this->generator = std::make_shared<GraphBased::GenotypeGenerator>(this->representation->getGenotypeConstraint());
+        this->generator = this->representation->getGenotypeConstraint().makeGenerator();
     }
 
     // Validation: evaluated on the validationProblem if set, on the training problem otherwise, with the validationAssigner if set, the assigner otherwise.

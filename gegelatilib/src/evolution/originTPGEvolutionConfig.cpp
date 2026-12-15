@@ -42,7 +42,7 @@ void Evolution::OriginTPGEvolutionConfig::updateEmptyComponents()
     // The generator of the teams, set before the basic components so that no generator is made from the constraint of the TPG: each node
     // has a new member, created with the member mutator, and an action (as UpdateGeneratorStep, which replaces it before the population is created).
     GraphBased::NodeGenerator bidNodes;
-    bidNodes.addGenerator(Generators::IndividualValueGenerator(this->memberRepresentation, this->memberMutation));
+    bidNodes.addGenerator(Generators::IndividualValueGenerator(this->memberRepresentation, this->memberMutation, this->memberGenerator));
     bidNodes.addGenerator(Generators::NumericUniformGenerator<size_t>(0, tpg->getNbActions() - 1));
     const std::pair<size_t, size_t> range = tpg->getGenotypeConstraint().getRangeAt(0);
     this->defaultGenerator = std::make_shared<GraphBased::GenotypeGenerator>(bidNodes, range, std::make_pair(range.first, range.first));
@@ -74,6 +74,10 @@ void Evolution::OriginTPGEvolutionConfig::addComponents(Module& module) const
     this->checkNamesUnique(components, {this->memberRepresentation->getName(), this->memberMutation->getName()});
     data.set(this->memberRepresentation->getName(), this->memberRepresentation);
     data.set(this->memberMutation->getName(), this->memberMutation);
+    if(this->memberGenerator != nullptr) {
+        this->checkNamesUnique(components, {this->tpgNames.memberGenerator});
+        data.set(this->tpgNames.memberGenerator, this->memberGenerator);
+    }
 }
 
 std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildModule()
@@ -83,6 +87,7 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     Module& initModule = *evolutionModule->getInitialization();
     const bool withArchive = this->archiveSize > 0;
     const std::string archiveName = withArchive ? this->tpgNames.archive : "";
+    const std::string memberGeneratorName = (this->memberGenerator != nullptr) ? this->tpgNames.memberGenerator : "";
     // The archive finds its inputs in the training metrics by the hash of the metric sampling them, which depends on its settings.
     const uint64_t archiveInputMetric = withArchive ? Metrics::SampledInputMetric(this->archiveInputProbability, this->archiveMaxInputs).hash() : 0;
 
@@ -95,7 +100,7 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     }
     initModule.insertBefore(this->names.initPopulationStep, std::make_shared<UpdateGeneratorStep>(
         this->names.generator, this->representation->getName(), this->memberRepresentation->getName(),
-        this->memberMutation->getName(), archiveName, "", this->teamDestinationProbability, this->tpgNames.updateGeneratorStep));
+        this->memberMutation->getName(), archiveName, "", this->teamDestinationProbability, memberGeneratorName, this->tpgNames.updateGeneratorStep));
 
     // A fixed archive measures the inputs during the initial evaluation only: the training metrics and the inputs.
     if(withArchive && this->isArchiveFixed) {
@@ -134,7 +139,7 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     // Mutation of the offspring, with a generator whose destinations can be the current vertices.
     evolutionModule->insertBefore(this->names.mutationStep, std::make_shared<UpdateGeneratorStep>(
         this->names.generator, this->representation->getName(), this->memberRepresentation->getName(),
-        this->memberMutation->getName(), archiveName, this->names.population, this->teamDestinationProbability, this->tpgNames.updateGeneratorStep));
+        this->memberMutation->getName(), archiveName, this->names.population, this->teamDestinationProbability, memberGeneratorName, this->tpgNames.updateGeneratorStep));
     // A node transfer needs the population, from which the nodes are transferred, before the mutation.
     if(std::dynamic_pointer_cast<Mutation::NodeTransferMutation>(this->mutation) != nullptr) {
         evolutionModule->insertBefore(this->names.mutationStep, std::make_shared<UpdatePotentialNodesStep>(

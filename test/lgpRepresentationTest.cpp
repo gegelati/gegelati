@@ -116,7 +116,7 @@ TEST_F(LGPRepresentationTest, naiveGenotypeGenerator)
     Representations::LGP representation({inputType}, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({1}), 5, 10);
     RNG::RNG rng;
 
-    auto generator = std::make_unique<GraphBased::GenotypeGenerator>(representation.getGenotypeConstraint());
+    auto generator = representation.getGenotypeConstraint().makeGenerator();
     
     ASSERT_EQ(generator->size(), 1) << "Size of generator should be 1";
     ASSERT_EQ(generator->getMutationRangeAt(0).first, 5) << "Low range should be 5";

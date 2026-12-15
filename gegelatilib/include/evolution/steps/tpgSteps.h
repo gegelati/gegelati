@@ -22,7 +22,7 @@ namespace Evolution {
     /**
      * \brief Step building the generator of the genotypes of TPG vertices, stored in the data.
      *
-     * The member of a node is created with the member mutator and, if there is an archive, must answer differently from the
+     * The member of a node is created with the member mutator and the member generator and, if there is an archive, must answer differently from the
      * existing members on it. Its destination is an action or, if the current vertices are given, sometimes one of them.
      * New vertices start with the minimum number of nodes of the TPG representation.
      */
@@ -49,6 +49,9 @@ namespace Evolution {
             /// Probability that the destination of a node is a team rather than an action, when there are teams.
             double teamDestinationProbability;
 
+            /// Name of the generator of the genotypes of the members (a GraphBased::GenotypeGenerator), empty for the naive one of their representation.
+            std::string memberGenerator;
+
         public:
             /**
              * \brief Constructor.
@@ -60,13 +63,15 @@ namespace Evolution {
              * \param[in] archive name of the archive on which new members must answer differently, empty for none.
              * \param[in] vertices name of the roots whose vertices can be destinations, empty for actions only.
              * \param[in] teamDestinationProbability probability that the destination of a node is a team rather than an action (1 - teamDestinationProbability).
+             * \param[in] memberGenerator name of the generator of the genotypes of the members, empty for the naive generator of the constraint of their representation.
              * \param[in] name name of the step.
              */
             UpdateGeneratorStep(std::string generator, std::string representation, std::string memberRepresentation, std::string memberMutator,
-                                std::string archive = "", std::string vertices = "", double teamDestinationProbability = 0.005, std::string name = "UpdateGenerator")
+                                std::string archive = "", std::string vertices = "", double teamDestinationProbability = 0.005,
+                                std::string memberGenerator = "", std::string name = "UpdateGenerator")
                 : Module(std::move(name)), generator{std::move(generator)}, representation{std::move(representation)},
                   memberRepresentation{std::move(memberRepresentation)}, memberMutator{std::move(memberMutator)}, archive{std::move(archive)}, vertices{std::move(vertices)},
-                  teamDestinationProbability{teamDestinationProbability}
+                  teamDestinationProbability{teamDestinationProbability}, memberGenerator{std::move(memberGenerator)}
             {
                 this->require(this->representation);
                 this->require(this->memberRepresentation);
@@ -76,6 +81,9 @@ namespace Evolution {
                 }
                 if(!this->vertices.empty()) {
                     this->require(this->vertices);
+                }
+                if(!this->memberGenerator.empty()) {
+                    this->require(this->memberGenerator);
                 }
                 this->provide(this->generator);
             }

@@ -19,7 +19,7 @@ namespace Evolution {
      * - Module: name = "Steps". Its initialization and its steps (lists of steps, optional) are built by File::EvolutionLoader.
      * - CreateGenerator, InitPopulation, Evaluate (mode: TRAINING by default, VALIDATION or TESTING), AssignFitness, Select, Reproduce, Mutate,
      *   UpdatePotentialNodes (before a Mutate with a NodeTransferMutation), TestBest.
-     * - TPG steps: UpdateGenerator, ProtectAggregated, UpdateArchive (inputMetric: the metric of the inputs, built to get its hash),
+     * - TPG steps: UpdateGenerator (memberGenerator: optional, the name of a generator in the data of the module), ProtectAggregated, UpdateArchive (inputMetric: the metric of the inputs, built to get its hash),
      *   CreateArchive (representation: the name of the representation whose inputs are archived, in the data of the module).
      * - Export: individuals, path (without extension), oneFilePerGeneration = false, bestFitness (optional: only the best individual).
      * - Log: name = "Log", output (optional: path of a file, overwritten, the console if not given), separator = "" (e.g. "," or ";" for a

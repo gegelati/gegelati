@@ -22,5 +22,5 @@ Data::DataValue Generators::IndividualValueGenerator::mutate(const Data::DataVal
 
 std::unique_ptr<Generators::DataValueGenerator> Generators::IndividualValueGenerator::cloneUniquePtr() const
 {
-    return std::make_unique<IndividualValueGenerator>(this->representation, this->mutator);
+    return std::make_unique<IndividualValueGenerator>(this->representation, this->mutator, this->generator);
 }

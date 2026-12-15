@@ -20,7 +20,7 @@
 
 void Evolution::UpdateGeneratorStep::apply(EvolutionData& data)
 {
-    // Get the data. The archive and the vertices are optional.
+    // Get the data. The archive, the vertices and the generator of the members are optional.
     const Representations::TPG* tpg = dynamic_cast<const Representations::TPG*>(data.get<const Representations::Representation>(this->representation).get());
     if(tpg == nullptr) {
         throw std::runtime_error("Evolution::UpdateGeneratorStep: the representation " + this->representation + " must be a TPG");
@@ -30,14 +30,16 @@ void Evolution::UpdateGeneratorStep::apply(EvolutionData& data)
     const std::shared_ptr<Evaluation::DataSet> usedArchive = this->archive.empty() ? nullptr : data.get<Evaluation::DataSet>(this->archive);
     const std::shared_ptr<std::vector<std::shared_ptr<Individual>>> rootList
         = this->vertices.empty() ? nullptr : data.get<std::vector<std::shared_ptr<Individual>>>(this->vertices);
+    const std::shared_ptr<const GraphBased::GenotypeGenerator> usedMemberGenerator
+        = this->memberGenerator.empty() ? nullptr : data.get<GraphBased::GenotypeGenerator>(this->memberGenerator);
 
     // Create the generator.
     // The member of a node is created with the member mutator, and must answer differently from existing ones on the archive if there is one.
     GraphBased::NodeGenerator bidNodes;
     if(usedArchive != nullptr) {
-        bidNodes.addGenerator(Generators::IndividualValueArchiveGenerator(usedArchive, members, mutator));
+        bidNodes.addGenerator(Generators::IndividualValueArchiveGenerator(usedArchive, members, mutator, usedMemberGenerator));
     } else {
-        bidNodes.addGenerator(Generators::IndividualValueGenerator(members, mutator));
+        bidNodes.addGenerator(Generators::IndividualValueGenerator(members, mutator, usedMemberGenerator));
     }
 
     // The destination is an action or, sometimes, one of the current vertices.

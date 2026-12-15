@@ -232,6 +232,39 @@ TEST(IndividualValueArchiveGeneratorTest, mutateAnotherTypeInitializes)
     EXPECT_TRUE(individual->isValid());
 }
 
+TEST(IndividualValueGeneratorTest, customGenotypeGenerator)
+{
+    RNG::RNG rng;
+    const std::shared_ptr<const NodeValueRepresentation> representation = std::make_shared<NodeValueRepresentation>();
+    const std::shared_ptr<const Mutation::PointMutator> mutator = std::make_shared<Mutation::PointMutator>(1.0);
+
+    // The values are sampled in [7, 8] instead of [0, 9], the constraint of the representation.
+    GraphBased::NodeGenerator nodes;
+    nodes.addGenerator(Generators::NumericUniformGenerator<int>(7, 8));
+    const std::shared_ptr<const GraphBased::GenotypeGenerator> genotypes
+        = std::make_shared<const GraphBased::GenotypeGenerator>(nodes, std::make_pair<size_t, size_t>(1, 1));
+    auto archive = std::make_shared<Evaluation::DataSet>(representation->getDimensionFlow().getInputDimensions(),
+                                                         Dimensions::Requirement(Data::DataType::type<double>({1})));
+
+    const Generators::IndividualValueGenerator generator(representation, mutator, genotypes);
+    const Generators::IndividualValueArchiveGenerator archiveGenerator(archive, representation, mutator, genotypes);
+    const std::unique_ptr<Generators::DataValueGenerator> clone = generator.cloneUniquePtr();
+    const std::unique_ptr<Generators::DataValueGenerator> archiveClone = archiveGenerator.cloneUniquePtr();
+
+    auto valueOf = [](const Data::DataValue& value) {
+        return value.getScalar<std::shared_ptr<const Individual>>()->getGenotype().getNodeGroup(0).getNode(0).getValue(0).getScalar<int>();
+    };
+    const std::vector<const Generators::DataValueGenerator*> generators{&generator, &archiveGenerator, clone.get(), archiveClone.get()};
+    for(const Generators::DataValueGenerator* tested: generators) {
+        for(size_t idx = 0; idx < 50; idx++) {
+            const Data::DataValue value = tested->initialize(rng);
+            ASSERT_TRUE(valueOf(value) == 7 || valueOf(value) == 8) << valueOf(value);
+            const Data::DataValue mutated = tested->mutate(value, rng);
+            ASSERT_TRUE(valueOf(mutated) == 7 || valueOf(mutated) == 8) << valueOf(mutated);
+        }
+    }
+}
+
 TEST(MultiGeneratorTest, mutatesBetweenIndicesAndIndividuals)
 {
     RNG::RNG rng;

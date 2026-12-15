@@ -78,7 +78,8 @@ void Evolution::StepFactory::registerDefaultTypes()
         return std::make_unique<UpdateGeneratorStep>(
             parameters.getString("generator"), parameters.getString("representation"), parameters.getString("memberRepresentation"),
             parameters.getString("memberMutator"), parameters.getString("archive", ""), parameters.getString("vertices", ""),
-            parameters.getDouble("teamDestinationProbability", 0.005), parameters.getString("name", "UpdateGenerator"));
+            parameters.getDouble("teamDestinationProbability", 0.005), parameters.getString("memberGenerator", ""),
+            parameters.getString("name", "UpdateGenerator"));
     });
     // The archive stores the inputs of a representation of the data, e.g. set in C++ before the load.
     this->add("CreateArchive", [](File::JsonParameters& parameters) {

@@ -52,7 +52,7 @@ namespace Evolution {
      *  - Vertices are mutated by BasicEvolutionConfig::mutation, NodeTransferMutation(0.1, 0.7, 0.7) if null. With a
      *    NodeTransferMutation, UpdatePotentialNodes (before Mutation) makes it transfer nodes of the current population.
      *  - UpdateGenerator updates the generator of the genotypes during the evolution: tangled connections towards any current vertex
-     *    are proposed, and members are mutated with the member mutation. The range of the number of nodes is the one of the TPG
+     *    are proposed, and members are mutated with the member mutation and generator. The range of the number of nodes is the one of the TPG
      *    representation, and new vertices start with the minimum. BasicEvolutionConfig::generator is therefore ignored, with a
      *    warning: to use another generator, replace the UpdateGenerator steps of the module after the build.
      *  - ProtectAggregated (after TrainingFitness at initialization, after SurvivorSelection at each generation) removes from
@@ -88,6 +88,9 @@ namespace Evolution {
         /// Mutator of the members, PointMutator(0.2, 0.5, 0.5) named "MemberMutator" if null.
         std::shared_ptr<Mutation::Mutator> memberMutation = nullptr;
 
+        /// Generator of the genotypes of the members, the naive generator of the constraint of their representation if null.
+        std::shared_ptr<GraphBased::GenotypeGenerator> memberGenerator = nullptr;
+
         /**
          * \brief Names of the data and of the steps added by the TPG evolution, all of them changeable before build.
          *
@@ -99,6 +102,9 @@ namespace Evolution {
 
             /// Component: the metrics measured by the initial evaluation with a fixed archive, the training ones and the inputs.
             std::string archiveMetricTemplate = "archiveMetricTemplate";
+
+            /// Component: the generator of the genotypes of the members, only if it is set.
+            std::string memberGenerator = "memberGenerator";
 
             /// Data: the vertices removed from the roots by the protection.
             std::string protectedVertices = "protectedVertices";
@@ -130,7 +136,8 @@ namespace Evolution {
          *
          * Like for BasicEvolutionConfig, the null components are replaced by the defaults and stored in the data of the module, then the
          * modules are built: the initialization creates the archive and the vertices, a generation protects the aggregated vertices and
-         * updates the archive. The vertex mutation is stored under its name as a Mutation::Mutator, the member representation and mutation under their names.
+         * updates the archive. The vertex mutation is stored under its name as a Mutation::Mutator, the member representation and mutation under their names,
+         * the member generator, if set, under TPGNames::memberGenerator.
          *
          * \throw std::runtime_error if a required setting is missing, if the representation is not a TPG,
          * or if the representations and the problem are not compatible.

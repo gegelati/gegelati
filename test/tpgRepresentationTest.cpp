@@ -137,7 +137,7 @@ TEST_F(TPGRepresentationTest, noNaiveGenotypeGenerator)
 {
     // The members are individuals, which cannot be made from the constraint: a generator must be given (see generatedGenotypesAreValid).
     auto representation = std::make_shared<Representations::TPG>(std::vector<Dimensions::Requirement>{inputType}, 3, 2, 10);
-    EXPECT_THROW(GraphBased::GenotypeGenerator{representation->getGenotypeConstraint()}, std::runtime_error);
+    EXPECT_THROW(representation->getGenotypeConstraint().makeGenerator(), std::runtime_error);
 }
 
 TEST_F(TPGRepresentationTest, generatedGenotypesAreValid)
@@ -148,7 +148,7 @@ TEST_F(TPGRepresentationTest, generatedGenotypesAreValid)
     auto representation = std::make_shared<Representations::TPG>(std::vector<Dimensions::Requirement>{inputType}, nbActions, 2, 10);
     const std::pair<size_t, size_t> range = representation->getGenotypeConstraint().getRangeAt(0);
     Mutation::PointMutator mutator(0.5, 0.5, 0.5);
-    const std::vector<std::shared_ptr<Individual>> createdMembers = Mutation::initIndividuals(mutator, memberRepresentation, GraphBased::GenotypeGenerator(memberRepresentation->getGenotypeConstraint()), 3, rng);
+    const std::vector<std::shared_ptr<Individual>> createdMembers = Mutation::initIndividuals(mutator, memberRepresentation, *memberRepresentation->getGenotypeConstraint().makeGenerator(), 3, rng);
     const std::vector<std::shared_ptr<const Individual>> members(createdMembers.begin(), createdMembers.end());
 
     // Vertices bidding with the members for actions.

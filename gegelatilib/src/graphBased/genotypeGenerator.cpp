@@ -1,12 +1,5 @@
 #include "graphBased/genotypeGenerator.h"
 
-GraphBased::GenotypeGenerator::GenotypeGenerator(const GenotypeConstraint& constraint)
-{
-    for(size_t idxGroup = 0; idxGroup < constraint.size(); idxGroup++) {
-        this->addNodeGenerator(constraint.getNodeConstraintAt(idxGroup).makeGenerator(), constraint.getRangeAt(idxGroup));
-    }
-}
-
 size_t GraphBased::GenotypeGenerator::size() const
 {
     // NodeGenerator and NodeRanges sizes should always be equal, no security check for lowering complexity.

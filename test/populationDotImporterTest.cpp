@@ -47,7 +47,7 @@ class PopulationDotImporterTest : public ::testing::Test
         RNG::RNG rng;
         rng.setSeed(0);
         Mutation::PointMutator mutator(0.5, 0.5, 0.5);
-        const std::vector<std::shared_ptr<Individual>> members = Mutation::initIndividuals(mutator, lgpRep, GraphBased::GenotypeGenerator(lgpRep->getGenotypeConstraint()), 6, rng);
+        const std::vector<std::shared_ptr<Individual>> members = Mutation::initIndividuals(mutator, lgpRep, *lgpRep->getGenotypeConstraint().makeGenerator(), 6, rng);
         const std::vector<std::shared_ptr<const Individual>> constMembers(members.begin(), members.end());
         const std::pair<size_t, size_t> range = tpgRep->getGenotypeConstraint().getRangeAt(0);
 
@@ -168,7 +168,7 @@ TEST_F(PopulationDotImporterTest, referencesToNewerIndividuals)
     std::shared_ptr<Individual> vertex = std::make_shared<Individual>(tpgRep);
     RNG::RNG rng;
     Mutation::PointMutator mutator(0.5, 0.5, 0.5);
-    const std::vector<std::shared_ptr<Individual>> members = Mutation::initIndividuals(mutator, lgpRep, GraphBased::GenotypeGenerator(lgpRep->getGenotypeConstraint()), 2, rng);
+    const std::vector<std::shared_ptr<Individual>> members = Mutation::initIndividuals(mutator, lgpRep, *lgpRep->getGenotypeConstraint().makeGenerator(), 2, rng);
     std::unique_ptr<GraphBased::NodeGroup> group = std::make_unique<GraphBased::NodeGroup>();
     for(size_t idx = 0; idx < members.size(); idx++) {
         std::vector<Data::DataValue> values;
