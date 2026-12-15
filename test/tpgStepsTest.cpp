@@ -5,10 +5,15 @@
 #include "evolution/basicEvolutionConfig.h"
 #include "evolution/module.h"
 #include "evolution/originTPGEvolutionConfig.h"
+#include "evolution/steps/mutateStep.h"
 #include "evolution/steps/tpgSteps.h"
+#include "evolution/steps/updatePotentialNodesStep.h"
+#include "generators/listUniformGenerator.h"
+#include "generators/numericUniformGenerator.h"
 #include "instructions/lambdaInstruction.h"
 #include "instructions/set.h"
 #include "metrics/inputMetric.h"
+#include "mutation/nodeTransferMutation.h"
 #include "mutation/pointMutator.h"
 #include "representations/LGP.h"
 #include "representations/TPG.h"
@@ -253,23 +258,52 @@ TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
     EXPECT_NE(data.get<Evaluation::DataSet>(archiveKey), archive);
 }
 
-TEST_F(TPGStepsTest, mutateVerticesStep)
+TEST_F(TPGStepsTest, updatePotentialNodesStep)
 {
-    auto transfer = std::make_shared<Mutation::NodeTransferMutation>(0.1, 0.7, 0.7);
-    const Evolution::BasicEvolutionConfig::Names vertices;
-    const auto offspring = vertices.offspring;
+    // The mutation only adds nodes.
+    auto transfer = std::make_shared<Mutation::NodeTransferMutation>(0.0, 1.0);
+    const std::string offspringKey = roots.offspring;
     const std::string generatorKey("VertexGenerator");
 
-    // Mutated vertices transfer the nodes of the roots, with the generator and the mutation found in the data.
-    Evolution::MutateVerticesStep mutate(offspring, vertices.population, generatorKey, transfer->getName(), 2);
-    EXPECT_EQ(mutate.name(), "MutateVertices");
-    EXPECT_EQ(mutate.requiredData(), (std::set<std::string>{offspring, vertices.population, generatorKey, transfer->getName()}));
-    EXPECT_TRUE(mutate.providedData().empty()) << "Vertices are mutated in place";
+    Evolution::UpdatePotentialNodesStep update(roots.population, transfer->getName());
+    EXPECT_EQ(update.name(), "UpdatePotentialNodes");
+    EXPECT_EQ(update.requiredData(), (std::set<std::string>{roots.population, transfer->getName()}));
+    EXPECT_TRUE(update.providedData().empty()) << "The mutation is updated in place";
+
+    // The nodes of the root have the action 7, the generator only proposes the action 0.
+    auto makeActionVertex = [this](size_t action) {
+        return std::make_shared<Individual>(rep, GraphBased::Genotype::singleNodeGenotype(makeNode(member, Data::DataValue::scalar<size_t>(action))));
+    };
+    const std::shared_ptr<Individual> root = makeActionVertex(7);
+    const std::shared_ptr<Individual> child = makeActionVertex(0);
+    GraphBased::NodeGenerator nodes;
+    nodes.addGenerator(Generators::ListUniformGenerator<std::shared_ptr<const Individual>>({member}));
+    nodes.addGenerator(Generators::NumericUniformGenerator<size_t>(0, 0));
+    const std::pair<size_t, size_t> range(1, 3);
+
+    Evolution::EvolutionData data;
+    setRoots(data, {root});
+    data.set(offspringKey, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{child}));
+    data.set(generatorKey, std::make_shared<GraphBased::GenotypeGenerator>(nodes, range, range));
+    data.set(transfer->getName(), std::shared_ptr<Mutation::Mutator>(transfer));
+
+    // The standard mutation step transfers the nodes of the root once the mutation is updated, not before.
+    Evolution::MutateStep mutate(offspringKey, transfer->getName(), generatorKey);
+    EXPECT_THROW(mutate.apply(data), std::runtime_error);
+    ASSERT_NO_THROW(update.apply(data));
+    ASSERT_NO_THROW(mutate.apply(data));
+    const GraphBased::NodeGroup& group = child->getGenotype().getNodeGroup(0);
+    ASSERT_GT(group.getSize(), 1U);
+    size_t nbTransferred = 0;
+    for(size_t idx = 0; idx < group.getSize(); idx++) {
+        nbTransferred += group.getNode(idx).getValue(1).getScalar<size_t>() == 7 ? 1 : 0;
+    }
+    EXPECT_EQ(nbTransferred, group.getSize() - 1);
+    EXPECT_EQ(root->getGenotype().getNodeGroup(0).getSize(), 1U) << "The nodes of the root are copied";
 
     // The mutation must be a NodeTransferMutation.
-    Evolution::EvolutionData data;
     data.set(transfer->getName(), std::shared_ptr<Mutation::Mutator>(std::make_shared<Mutation::PointMutator>(0.2, 0.5, 0.5)));
-    EXPECT_THROW(mutate.apply(data), std::runtime_error);
+    EXPECT_THROW(update.apply(data), std::runtime_error);
 }
 
 TEST_F(TPGStepsTest, protectAggregatedIgnoresSelfReferences)

@@ -18,30 +18,6 @@
 #include "representations/TPG.h"
 #include "evolution/originTPGEvolutionConfig.h"
 
-std::string Evolution::MutateVerticesStep::details() const
-{
-    return std::to_string(this->nbThreads) + " thread(s)";
-}
-
-void Evolution::MutateVerticesStep::apply(EvolutionData& data)
-{
-    // Get the data.
-    Mutation::NodeTransferMutation* transfer = dynamic_cast<Mutation::NodeTransferMutation*>(data.get<Mutation::Mutator>(this->mutator).get());
-    if(transfer == nullptr) {
-        throw std::runtime_error("Evolution::MutateVerticesStep: the mutator " + this->mutator + " must be a NodeTransferMutation");
-    }
-    const std::vector<std::shared_ptr<Individual>>& rootList = *data.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
-    const std::vector<std::shared_ptr<Individual>>& mutatedIndividuals = *data.get<std::vector<std::shared_ptr<Individual>>>(this->individuals);
-    const GraphBased::GenotypeGenerator& usedGenerator = *data.get<GraphBased::GenotypeGenerator>(this->generator);
-
-    // Mutate the individuals, in place: there is nothing to store.
-    // The roots are only shared with the mutation while mutating, so the step does not keep them alive.
-    transfer->setPotentialNodes(std::make_shared<const std::vector<std::shared_ptr<const Individual>>>(rootList.begin(), rootList.end()));
-    Mutation::mutateIndividualsInParallel(*transfer, mutatedIndividuals, usedGenerator, data.rng, this->nbThreads);
-    transfer->setPotentialNodes(nullptr);
-}
-
-
 void Evolution::UpdateGeneratorStep::apply(EvolutionData& data)
 {
     // Get the data. The archive and the vertices are optional.

@@ -14,6 +14,7 @@
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
 #include "evolution/steps/tpgSteps.h"
+#include "evolution/steps/updatePotentialNodesStep.h"
 #include "metrics/sampledInputMetric.h"
 #include "mutation/pointMutator.h"
 
@@ -134,11 +135,10 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     evolutionModule->insertBefore(this->names.mutationStep, std::make_shared<UpdateGeneratorStep>(
         this->names.generator, this->representation->getName(), this->memberRepresentation->getName(),
         this->memberMutation->getName(), archiveName, this->names.population, this->teamDestinationProbability, this->tpgNames.updateGeneratorStep));
-    // A node transfer needs the population, from which the nodes are transferred.
+    // A node transfer needs the population, from which the nodes are transferred, before the mutation.
     if(std::dynamic_pointer_cast<Mutation::NodeTransferMutation>(this->mutation) != nullptr) {
-        evolutionModule->replace(this->names.mutationStep, std::make_shared<MutateVerticesStep>(
-            this->names.offspring, this->names.population, this->names.generator,
-            this->mutation->getName(), this->nbThreads, this->names.mutationStep));
+        evolutionModule->insertBefore(this->names.mutationStep, std::make_shared<UpdatePotentialNodesStep>(
+            this->names.population, this->mutation->getName(), this->tpgNames.updatePotentialNodesStep));
     }
 
     // After the surviving selection: protection of the aggregated vertices, then update of the archive.

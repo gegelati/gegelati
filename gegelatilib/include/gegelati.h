@@ -102,6 +102,7 @@
 #include <evolution/steps/selectStep.h>
 #include <evolution/steps/testBestStep.h>
 #include <evolution/steps/tpgSteps.h>
+#include <evolution/steps/updatePotentialNodesStep.h>
 
 // File
 #include <file/populationDotExporter.h>

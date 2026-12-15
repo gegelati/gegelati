@@ -14,63 +14,10 @@
 #include "evolution/module.h"
 #include "evolution/steps/logColumnStep.h"
 #include "mutation/mutator.h"
-#include "mutation/nodeTransferMutation.h"
 #include "representations/TPG.h"
 #include "representations/representation.h"
 
 namespace Evolution {
-
-    /**
-     * \brief Step mutating TPG vertices with the generator found in the data.
-     *
-     * Added nodes are copies of the nodes of the current roots: the step gives the roots to its NodeTransferMutation
-     * before mutating, without copying the mutation. The generator is a data of the evolution, built again from the current
-     * vertices by a previous step (see OriginTPGEvolutionConfig).
-     */
-    class MutateVerticesStep : public Module {
-        protected:
-            /// Name of the mutated vertices, a list of mutable individuals.
-            std::string individuals;
-
-            /// Name of the current roots, a list of individuals.
-            std::string roots;
-
-            /// Name of the generator of the genotypes.
-            std::string generator;
-
-            /// Name of the mutation of the vertices, a component of the data (Mutation::Mutator, a Mutation::NodeTransferMutation).
-            std::string mutator;
-
-            /// Maximum number of threads used to mutate.
-            size_t nbThreads;
-
-        public:
-            /**
-             * \brief Constructor.
-             *
-             * \param[in] individuals name of the mutated vertices, a list of mutable individuals (e.g. offspring).
-             * \param[in] roots name of the current roots, a list of individuals (e.g. the individuals of a population).
-             * \param[in] generator name of the generator of the genotypes.
-             * \param[in] mutator name of the mutation of the vertices, stored in the data as a Mutation::Mutator that is a Mutation::NodeTransferMutation. Its potential nodes are set by the step.
-             * \param[in] nbThreads maximum number of threads used to mutate.
-             * \param[in] name name of the step.
-             */
-            MutateVerticesStep(std::string individuals, std::string roots, std::string generator,
-                               std::string mutator, size_t nbThreads = 1, std::string name = "MutateVertices")
-                : Module(std::move(name)), individuals{std::move(individuals)}, roots{std::move(roots)}, generator{std::move(generator)}, mutator{std::move(mutator)},
-                  nbThreads{nbThreads}
-            {
-                this->require(this->individuals);
-                this->require(this->roots);
-                this->require(this->generator);
-                this->require(this->mutator);
-            }
-
-            /// Inherited from Module
-            virtual std::string details() const override;
-            /// Inherited from Module
-            virtual void apply(EvolutionData& data) override;
-    };
 
     /**
      * \brief Step building the generator of the genotypes of TPG vertices, stored in the data.

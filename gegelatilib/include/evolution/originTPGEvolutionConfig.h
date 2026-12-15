@@ -49,8 +49,8 @@ namespace Evolution {
      *
      * Vertices are TPG individuals (BasicEvolutionConfig::representation must be a Representations::TPG) bidding through members
      * of another representation (e.g. LGP). The flow is the one of BasicEvolutionConfig, with the following changes:
-     *  - Vertices are mutated by BasicEvolutionConfig::mutation, NodeTransferMutation(0.1, 0.7, 0.7) if null. A NodeTransferMutation
-     *    transfers nodes of the current population, any other mutator is used as in BasicEvolutionConfig.
+     *  - Vertices are mutated by BasicEvolutionConfig::mutation, NodeTransferMutation(0.1, 0.7, 0.7) if null. With a
+     *    NodeTransferMutation, UpdatePotentialNodes (before Mutation) makes it transfer nodes of the current population.
      *  - UpdateGenerator updates the generator of the genotypes during the evolution: tangled connections towards any current vertex
      *    are proposed, and members are mutated with the member mutation. The range of the number of nodes is the one of the TPG
      *    representation, and new vertices start with the minimum. BasicEvolutionConfig::generator is therefore ignored, with a
@@ -117,6 +117,9 @@ namespace Evolution {
 
             /// Step building the generator of the genotypes of the vertices.
             std::string updateGeneratorStep = "UpdateGenerator";
+
+            /// Step updating the individuals whose nodes are transferred, only with a NodeTransferMutation.
+            std::string updatePotentialNodesStep = "UpdatePotentialNodes";
         };
 
         /// Names of the data and of the steps added by the TPG evolution, changeable before build.

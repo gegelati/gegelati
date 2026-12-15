@@ -17,6 +17,7 @@
 #include "evolution/steps/selectStep.h"
 #include "evolution/steps/testBestStep.h"
 #include "evolution/steps/tpgSteps.h"
+#include "evolution/steps/updatePotentialNodesStep.h"
 
 // The settings are named as the parameters of the C++ constructors, with the same defaults.
 void Evolution::StepFactory::registerDefaultTypes()
@@ -61,6 +62,10 @@ void Evolution::StepFactory::registerDefaultTypes()
             parameters.getString("individuals"), parameters.getString("mutator"), parameters.getString("generator"),
             parameters.getSize("nbThreads", 1), parameters.getString("name", "Mutate"));
     });
+    this->add("UpdatePotentialNodes", [](File::JsonParameters& parameters) {
+        return std::make_unique<UpdatePotentialNodesStep>(
+            parameters.getString("individuals"), parameters.getString("mutator"), parameters.getString("name", "UpdatePotentialNodes"));
+    });
     this->add("TestBest", [](File::JsonParameters& parameters) {
         return std::make_unique<TestBestStep>(
             parameters.getString("individuals"), parameters.getString("fitness"), parameters.getString("problem"),
@@ -69,11 +74,6 @@ void Evolution::StepFactory::registerDefaultTypes()
     });
 
     // Steps of the TPG evolution (see OriginTPGEvolutionConfig).
-    this->add("MutateVertices", [](File::JsonParameters& parameters) {
-        return std::make_unique<MutateVerticesStep>(
-            parameters.getString("individuals"), parameters.getString("roots"), parameters.getString("generator"),
-            parameters.getString("mutator"), parameters.getSize("nbThreads", 1), parameters.getString("name", "MutateVertices"));
-    });
     this->add("UpdateGenerator", [](File::JsonParameters& parameters) {
         return std::make_unique<UpdateGeneratorStep>(
             parameters.getString("generator"), parameters.getString("representation"), parameters.getString("memberRepresentation"),
