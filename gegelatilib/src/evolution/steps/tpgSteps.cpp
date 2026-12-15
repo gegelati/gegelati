@@ -108,6 +108,12 @@ void Evolution::UpdateArchiveStep::updateArchive(EvolutionData& data, Evaluation
         if(rootIndex.count(id) == 0) {
             continue;
         }
+        
+        // The metric is found by its hash, which depends on its settings: without this check, the archive would stay empty.
+        if(!metricMap->getTemplate().hasMetricHash(this->inputMetric)) {
+            throw std::runtime_error("Evolution::UpdateArchiveStep: the metrics " + this->metrics + " do not have the metric of the inputs, "
+                                     "it must be measured by the evaluation with the same settings as in the step " + this->name());
+        }
         std::map<uint64_t, const Metrics::InputMetric*> inputMetrics =
             metricMap->getMetricValues<Metrics::InputMetric>(this->inputMetric);
 

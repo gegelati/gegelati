@@ -132,6 +132,8 @@ namespace Evolution {
      *
      * Inputs are sampled from the InputMetric of the metrics of the roots. If the archive is fixed, it is only sampled
      * during the initialization, and only the answers are updated afterwards.
+     *
+     * The step throws std::runtime_error when it samples inputs if the roots were evaluated without this InputMetric, or with other settings.
      */
     class UpdateArchiveStep : public Module {
         protected:

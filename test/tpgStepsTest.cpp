@@ -13,6 +13,7 @@
 #include "instructions/lambdaInstruction.h"
 #include "instructions/set.h"
 #include "metrics/inputMetric.h"
+#include "metrics/sampledInputMetric.h"
 #include "mutation/nodeTransferMutation.h"
 #include "mutation/pointMutator.h"
 #include "representations/LGP.h"
@@ -256,6 +257,27 @@ TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
     // A new evolution creates the archive again, replacing the previous one.
     ASSERT_NO_THROW(create.apply(data));
     EXPECT_NE(data.get<Evaluation::DataSet>(archiveKey), archive);
+}
+
+TEST_F(TPGStepsTest, updateArchiveRequiresTheInputMetric)
+{
+    const Metrics::SampledInputMetric measured(0.5, 10);
+    const std::shared_ptr<Individual> root = makeLeaf(rep, member);
+    Evolution::EvolutionData data = makeData({root});
+    data.set(memberRep->getName(), std::shared_ptr<const Representations::Representation>(memberRep));
+    Evolution::CreateArchiveStep(archiveKey, memberRep->getName()).apply(data);
+
+    // The root was evaluated with the measured metric, which recorded no input.
+    auto metrics = std::make_shared<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>();
+    (*metrics)[root->getIndividualID()] = std::make_unique<Metrics::MetricMap>(std::make_shared<Metrics::MetricMapTemplate>(measured.cloneEmptyPtr()));
+    data.set(roots.trainingMetrics, metrics);
+
+    auto makeUpdate = [this](uint64_t inputMetric) {
+        return Evolution::UpdateArchiveStep(roots.population, roots.trainingMetrics, inputMetric, archiveKey, memberRep->getName(), 10, false);
+    };
+    EXPECT_NO_THROW(makeUpdate(measured.hash()).apply(data)) << "No input recorded is not an error";
+    EXPECT_THROW(makeUpdate(Metrics::SampledInputMetric(0.5, 20).hash()).apply(data), std::runtime_error) << "Other settings";
+    EXPECT_THROW(makeUpdate(Metrics::InputMetric::staticHash()).apply(data), std::runtime_error) << "Another metric";
 }
 
 TEST_F(TPGStepsTest, updatePotentialNodesStep)
