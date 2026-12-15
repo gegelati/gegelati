@@ -98,14 +98,14 @@ namespace File {
          */
         virtual std::unique_ptr<Base> build(JsonParameters& parameters) const
         {
-            const std::string type = parameters.getString("type");
+            const std::string& type = parameters.getType();
             typename std::map<std::string, Builder>::const_iterator it = this->builders.find(type);
             if(it == this->builders.end()) {
                 std::string known;
                 for(const auto& entry: this->builders) {
                     known += (known.empty() ? "" : ", ") + entry.first;
                 }
-                throw parameters.error("type", "unknown " + this->kind + " type '" + type + "' (known: " + known + ")");
+                throw std::runtime_error(parameters.getLocation() + ": unknown " + this->kind + " type '" + type + "' (known: " + known + ")");
             }
             std::unique_ptr<Base> object = it->second(parameters);
             if(object == nullptr) {

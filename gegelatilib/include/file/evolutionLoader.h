@@ -12,7 +12,6 @@
 #include "evolution/steps/stepFactory.h"
 #include "file/jsonParameters.h"
 #include "fitnessAssignment/assignerFactory.h"
-#include "graphBased/genotypeGenerator.h"
 #include "metrics/metricFactory.h"
 #include "metrics/metricMap.h"
 #include "mutation/mutatorFactory.h"
@@ -26,21 +25,21 @@ namespace File {
      *
      * A file has one or two sections: "components", the list of the components built from the file (selectors, mutators, assigners,
      * metric templates...), and "module", the module of the evolution: its steps, in order, and its initialization.
-     * A step of type "Module" holds other steps, so modules nest. Each object has a "type", which selects its builder,
+     * A step of type "Module" holds other steps, so modules nest. Each object is written {"Type": {settings}}, the type selecting its builder,
      * and the settings of the builder, named as the parameters of the C++ constructors. A parameter with a default value in C++ is
      * optional, with the same default. Every step accepts a "period" (see Evolution::Module::setPeriod). Comments are allowed.
      *
      * \code
      * {
      *     "components": [
-     *         {"type": "MetricMapTemplate", "name": "trainingMetricTemplate", "metrics": [{"type": "RewardsMetric"}]},
-     *         {"type": "DefaultAssigner", "metric": {"type": "RewardsMetric"}},
-     *         {"type": "TruncationSelector"}
+     *         {"MetricMapTemplate": {"name": "trainingMetricTemplate", "metrics": ["RewardsMetric"]}},
+     *         {"DefaultAssigner": {"metric": "RewardsMetric"}},
+     *         "TruncationSelector"
      *     ],
      *     "module": {
-     *         "type": "Module", "name": "Evolution",
-     *         "initialization": [{"type": "InitPopulation", "individuals": "Population", ...}],
-     *         "steps": [{"type": "Select", "candidates": ["Population", "Offspring"], ...}]
+     *         "name": "Evolution",
+     *         "initialization": [{"InitPopulation": {"individuals": "Population", ...}}],
+     *         "steps": [{"Select": {"candidates": ["Population", "Offspring"], ...}}]
      *     }
      * }
      * \endcode
@@ -72,10 +71,9 @@ namespace File {
      * \endcode
      *
      * The type of a component selects the factory building it, so a type is registered in one factory only. Components are stored under their
-     * name, the default name of their class if not given (e.g. "TruncationSelector"), and the steps read them by name. Two components of other
-     * kinds are built by the loader:
+     * name, the default name of their class if not given (e.g. "TruncationSelector"), and the steps read them by name. One component of another
+     * kind is built by the loader:
      * - MetricMapTemplate: name, metrics (list of metrics). Two metrics with the same hash are measured once (see Metrics::Metric::hash).
-     * - GenotypeGenerator: name, representation (name of a representation in the data).
      *
      * Metrics are not components: a template lists its metrics, and an assigner describes the metric it reads, which is built to get its hash.
      */
@@ -113,7 +111,7 @@ namespace File {
          * \param[in] path path of the JSON file.
          * \param[in,out] data the data receiving the components, e.g. the data of a module.
          * \throw std::runtime_error if the file cannot be read, if an object of the file is wrong, or if a
-         * component has the name of a data already stored. The error gives the location of the object, after its path, e.g. "components[3]".
+         * component has the name of a data already stored. The error gives the location of the object, after its path, e.g. "components[3].Replicator".
          */
         void loadComponents(const std::string& path, Evolution::EvolutionData& data) const;
 
@@ -126,8 +124,8 @@ namespace File {
          * \param[in] path path of the JSON file.
          * \param[in] module the module to fill, a new one by default.
          * \return the module.
-         * \throw std::runtime_error if the file cannot be read, if it has no section "module" of type "Module", or if an object of the file
-         * is wrong. The error gives the location of the object, after its path, e.g. "module.steps[3]".
+         * \throw std::runtime_error if the file cannot be read, if it has no section "module", or if an object of the file
+         * is wrong. The error gives the location of the object, after its path, e.g. "module.steps[3].Select".
          */
         std::shared_ptr<Evolution::Module> loadModule(const std::string& path, std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>()) const;
 
@@ -164,7 +162,7 @@ namespace File {
         /**
          * \brief Set the name, the period, the initialization and the steps of a module without steps from its settings.
          *
-         * \param[in] parameters the settings of the module, its type already read.
+         * \param[in] parameters the settings of the module.
          * \param[in,out] module the filled module.
          * \throw std::runtime_error if a step cannot be built, or if a setting is unknown or wrong.
          */
@@ -189,16 +187,6 @@ namespace File {
          * \throw std::runtime_error if a metric cannot be built, or if a setting is missing, unknown or wrong.
          */
         std::shared_ptr<Metrics::MetricMapTemplate> createMetricMapTemplate(JsonParameters& parameters) const;
-
-        /**
-         * \brief Create a GenotypeGenerator from its settings: representation (name of a representation in the data).
-         *
-         * \param[in] parameters the settings of the generator, its name already read.
-         * \param[in] data the data holding the representation.
-         * \return the generator.
-         * \throw std::runtime_error if the representation is not in the data, or if a setting is missing, unknown or wrong.
-         */
-        std::shared_ptr<GraphBased::GenotypeGenerator> createGenotypeGenerator(JsonParameters& parameters, const Evolution::EvolutionData& data) const;
 
         /**
          * \brief Check that no data has the name of a new component.

@@ -45,7 +45,15 @@ namespace Evolution {
              * \param[in] name name of the step.
              */
             InitPopulationStep(std::string individuals, std::string representation, size_t size,
-                               std::string mutator, std::string generator, std::string name = "InitPopulation");
+                               std::string mutator, std::string generator, std::string name = "InitPopulation")
+                : Module(std::move(name)), individuals{std::move(individuals)}, representation{std::move(representation)}, size{size}, mutator{std::move(mutator)},
+                  generator{std::move(generator)}
+            {
+                this->require(this->representation);
+                this->require(this->mutator);
+                this->require(this->generator);
+                this->provide(this->individuals);
+            }
 
             /// Inherited from Module
             virtual std::string details() const override;

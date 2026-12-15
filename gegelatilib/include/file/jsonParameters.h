@@ -17,6 +17,8 @@ namespace File {
     /**
      * \brief Settings of one object of an evolution file (a component, a step or a metric), read by the builder of its type (see File::Factory).
      *
+     * An object is written {"Type": {settings}}, or only "Type" if it has no settings (see getType).
+     *
      * The getters check the type of each setting and throw an error giving its location in the file, e.g.
      * "module.steps[3].nbSelected: expected a non-negative integer". A getter with a default value makes the setting optional.
      * Each setting read is recorded: once the builder built its object, the factory checks that every setting of the object was read
@@ -37,16 +39,21 @@ namespace File {
          * \brief Constructor.
          *
          * \param[in] object the JSON object holding the settings. It must outlive the parameters.
-         * \param[in] location location of the object in the file, e.g. "module.steps[3]", empty for the whole file.
+         * \param[in] location location of the object in the file, e.g. "module.steps[3].Select", empty for the whole file.
+         * \param[in] type type of the object, empty if it has none (e.g. the whole file).
          * \throw std::runtime_error if the value is not a JSON object.
          */
-        JsonParameters(const Json::Value& object, std::string location) : object{&object}, location{std::move(location)}
+        JsonParameters(const Json::Value& object, std::string location, std::string type = "")
+            : object{&object}, location{std::move(location)}, type{std::move(type)}
         {
             this->checkObject();
         }
 
-        /// Return the location of the object in the file, e.g. "module.steps[3]".
+        /// Return the location of the object in the file, e.g. "module.steps[3].Select".
         const std::string& getLocation() const { return this->location; }
+
+        /// Return the type of the object, e.g. "Select", which selects its builder. Empty if it has none.
+        const std::string& getType() const { return this->type; }
 
         /**
          * \brief Return true if the object has the setting.
@@ -156,7 +163,7 @@ namespace File {
          * Whoever reads the object checks it with checkAllRead (File::Factory::build does).
          *
          * \param[in] key name of the setting.
-         * \throw std::runtime_error if the setting is missing or is not an object.
+         * \throw std::runtime_error if the setting is missing or is not an object with its type.
          */
         JsonParameters getObject(const std::string& key);
 
@@ -166,7 +173,7 @@ namespace File {
          * Whoever reads the objects checks them with checkAllRead (File::Factory::build does).
          *
          * \param[in] key name of the setting.
-         * \throw std::runtime_error if the setting is missing or is not a list of objects.
+         * \throw std::runtime_error if the setting is missing or is not a list of objects with their types.
          */
         std::vector<JsonParameters> getObjects(const std::string& key);
 
@@ -196,11 +203,23 @@ namespace File {
         /// Location of the object in the file.
         std::string location;
 
+        /// Type of the object, empty if it has none.
+        std::string type;
+
         /// Settings read by the getters.
         std::set<std::string> readKeys;
 
         /// Return the location of a setting in the file.
         std::string path(const std::string& key) const;
+
+        /**
+         * \brief Return the settings of an object written {"Type": {settings}}, or "Type" without settings.
+         *
+         * \param[in] value the object, with its type.
+         * \param[in] location location of the object in the file, without its type.
+         * \throw std::runtime_error if the value is not written this way.
+         */
+        static JsonParameters readTyped(const Json::Value& value, const std::string& location);
 
         /// Return a setting, recorded as read, or throw if it is missing.
         const Json::Value& read(const std::string& key);

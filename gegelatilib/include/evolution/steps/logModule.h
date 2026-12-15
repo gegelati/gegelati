@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "evolution/module.h"
+#include "evolution/steps/lambdaStep.h"
 #include "evolution/steps/logColumnStep.h"
 
 namespace Evolution {
@@ -73,7 +74,12 @@ namespace Evolution {
              * \param[in] separator separator of the values, empty to align the values in columns (see setColumnWidth).
              * \param[in] name name of the module.
              */
-            LogModule(std::ostream& output, std::string separator = "", std::string name = "Log");
+            LogModule(std::ostream& output, std::string separator = "", std::string name = "Log")
+                : Module(std::move(name)), output{&output}, separator{std::move(separator)}
+            {
+                // The initialization writes the header, then the row of the initial state.
+                this->initialization = std::make_shared<LambdaStep>("WriteHeader", [this](EvolutionData& data) { this->writeInitialRows(data); });
+            }
 
             /**
              * \brief Constructor writing the log to a file, without columns.

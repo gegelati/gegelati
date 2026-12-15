@@ -14,6 +14,7 @@
 #include "evolution/basicLogConfig.h"
 #include "evolution/originTPGEvolutionConfig.h"
 #include "evaluation/dataset.h"
+#include "evolution/steps/createGeneratorStep.h"
 #include "evolution/steps/lambdaStep.h"
 #include "file/evolutionLoader.h"
 #include "fitnessAssignment/assigner.h"
@@ -126,6 +127,8 @@ TEST_F(EvolutionLoaderTest, LoadsTheBasicEvolution)
     config.nbTestIterations = 3;
     config.logOutput = nullptr;
     std::shared_ptr<Evolution::Module> expected = config.buildModule();
+    // The file creates the generator in the initialization, the configuration stores it in the data.
+    expected->getInitialization()->insertBefore("InitPopulation", std::make_shared<Evolution::CreateGeneratorStep>("generator", "LGP"));
 
     ASSERT_NO_THROW(loader.load(TESTS_DAT_PATH "basicEvolution.json", root));
     EXPECT_EQ(root->summary(), expected->summary()) << "Loaded in the root itself, not in a step of the root";
@@ -146,14 +149,14 @@ TEST_F(EvolutionLoaderTest, ComponentsAndMetrics)
     loader.loadComponents(writeFile(R"({
         "components": [
             // Two metrics with the same settings and seed are measured once.
-            {"type": "MetricMapTemplate", "name": "metrics", "metrics": [
-                {"type": "RewardsMetric"},
-                {"type": "SampledInputMetric", "probability": 0.5, "maxInputs": 3, "seed": 1},
-                {"type": "SampledInputMetric", "probability": 0.5, "maxInputs": 3, "seed": 1},
-                {"type": "SampledInputMetric", "probability": 0.5, "maxInputs": 3}
-            ]},
-            {"type": "DefaultAssigner", "name": "Rewards", "metric": {"type": "RewardsMetric"}},
-            {"type": "TournamentSelector", "sizeTournament": 3}
+            {"MetricMapTemplate": {"name": "metrics", "metrics": [
+                "RewardsMetric",
+                {"SampledInputMetric": {"probability": 0.5, "maxInputs": 3, "seed": 1}},
+                {"SampledInputMetric": {"probability": 0.5, "maxInputs": 3, "seed": 1}},
+                {"SampledInputMetric": {"probability": 0.5, "maxInputs": 3}}
+            ]}},
+            {"DefaultAssigner": {"name": "Rewards", "metric": "RewardsMetric"}},
+            {"TournamentSelector": {"sizeTournament": 3}}
         ]
     })"), root->getData());
     EXPECT_EQ(root->size(), 0U) << "No step loaded";
@@ -206,7 +209,7 @@ TEST_F(EvolutionLoaderTest, LoadsTheTPGEvolution)
 
     // The archive reads the inputs of its representation when it runs: the step requires the representation.
     std::shared_ptr<Evolution::Module> archive = loader.loadModule(
-        writeFile(R"({"module": {"type": "Module", "initialization": [{"type": "CreateArchive", "archive": "a", "representation": "Graph"}]}})"));
+        writeFile(R"({"module": {"initialization": [{"CreateArchive": {"archive": "a", "representation": "Graph"}}]}})"));
     EXPECT_EQ(archive->getInitialization()->find("CreateArchive")->requiredData(), (std::set<std::string>{"Graph"}));
 }
 
@@ -214,21 +217,21 @@ TEST_F(EvolutionLoaderTest, Log)
 {
     // The columns of the log of a TPG evolution, validated and tested.
     std::shared_ptr<Evolution::Module> log = loader.loadModule(writeFile(R"({
-        "module": {"type": "Module", "steps": [{"type": "Log", "columns": [
-            {"type": "Generation"},
-            {"type": "PopulationSize", "population": "Population"},
-            {"type": "NbVertices", "roots": "Population"},
-            {"type": "NbMembers", "roots": "Population", "memberRepresentation": "LGP"},
-            {"type": "MinFitness", "population": "Population", "fitness": "trainingFitness"},
-            {"type": "AvgFitness", "population": "Population", "fitness": "trainingFitness"},
-            {"type": "MaxFitness", "population": "Population", "fitness": "trainingFitness"},
-            {"type": "MinFitness", "name": "Val_Min", "population": "Population", "fitness": "validationFitness"},
-            {"type": "AvgFitness", "name": "Val_Avg", "population": "Population", "fitness": "validationFitness"},
-            {"type": "MaxFitness", "name": "Val_Max", "population": "Population", "fitness": "validationFitness"},
-            {"type": "TestScore", "score": "testScore"},
-            {"type": "GenerationTime"},
-            {"type": "TotalTime"}
-        ]}]}
+        "module": {"steps": [{"Log": {"columns": [
+            "Generation",
+            {"PopulationSize": {"population": "Population"}},
+            {"NbVertices": {"roots": "Population"}},
+            {"NbMembers": {"roots": "Population", "memberRepresentation": "LGP"}},
+            {"MinFitness": {"population": "Population", "fitness": "trainingFitness"}},
+            {"AvgFitness": {"population": "Population", "fitness": "trainingFitness"}},
+            {"MaxFitness": {"population": "Population", "fitness": "trainingFitness"}},
+            {"MinFitness": {"name": "Val_Min", "population": "Population", "fitness": "validationFitness"}},
+            {"AvgFitness": {"name": "Val_Avg", "population": "Population", "fitness": "validationFitness"}},
+            {"MaxFitness": {"name": "Val_Max", "population": "Population", "fitness": "validationFitness"}},
+            {"TestScore": {"score": "testScore"}},
+            "GenerationTime",
+            "TotalTime"
+        ]}}]}
     })"))->find("Log");
 
     Evolution::OriginTPGEvolutionConfig config;
@@ -239,7 +242,7 @@ TEST_F(EvolutionLoaderTest, Log)
 
     // The default log, with the validation and test columns, has the columns of the log of BasicLogConfig.
     std::shared_ptr<Evolution::Module> basicLog = loader.loadModule(writeFile(R"({
-        "module": {"type": "Module", "steps": [{"type": "BasicLog", "name": "Basic", "validationFitness": "validationFitness", "testScore": "testScore"}]}
+        "module": {"steps": [{"BasicLog": {"name": "Basic", "validationFitness": "validationFitness", "testScore": "testScore"}}]}
     })"))->find("Basic");
     Evolution::BasicLogConfig basicConfig;
     basicConfig.name = "Basic";
@@ -247,8 +250,8 @@ TEST_F(EvolutionLoaderTest, Log)
     basicConfig.testScore = "testScore";
     EXPECT_EQ(basicLog->summary(), basicConfig.buildModule()->summary());
 
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [{"type": "Log", "columns": [{"type": "Fitness"}]}]}})")
-                  .find("module.steps[0].columns[0].type: unknown log column type 'Fitness'"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"steps": [{"Log": {"columns": ["Fitness"]}}]}})")
+                  .find("module.steps[0].Log.columns[0].Fitness: unknown log column type 'Fitness'"), std::string::npos);
 }
 
 TEST_F(EvolutionLoaderTest, LogFileAndExport)
@@ -256,8 +259,8 @@ TEST_F(EvolutionLoaderTest, LogFileAndExport)
     // A log written to a file, with a separator.
     const std::filesystem::path logPath = std::filesystem::temp_directory_path() / "evolutionLoaderTest_LogFile.csv";
     writtenFiles.push_back(logPath);
-    loader.loadModule(writeFile(R"({"module": {"type": "Module", "steps": [
-        {"type": "Log", "output": ")" + logPath.generic_string() + R"(", "separator": ";", "columns": [{"type": "Generation"}, {"type": "Generation", "name": "Again"}]}
+    loader.loadModule(writeFile(R"({"module": {"steps": [
+        {"Log": {"output": ")" + logPath.generic_string() + R"(", "separator": ";", "columns": ["Generation", {"Generation": {"name": "Again"}}]}}
     ]}})"), root);
     root->evolve(2);
     std::ifstream logFile(logPath);
@@ -269,14 +272,14 @@ TEST_F(EvolutionLoaderTest, LogFileAndExport)
     EXPECT_EQ(lines, (std::vector<std::string>{"Gen;Again", "0;0", "1;1", "2;2"}));
 
     // The best individual needs its fitness, the export of all the individuals does not.
-    std::shared_ptr<Evolution::Module> exports = loader.loadModule(writeFile(R"({"module": {"type": "Module", "name": "Exports", "steps": [
-        {"type": "Export", "individuals": "Population", "path": "best", "bestFitness": "trainingFitness"},
-        {"type": "Export", "name": "ExportAll", "individuals": "Population", "path": "all", "oneFilePerGeneration": true}
+    std::shared_ptr<Evolution::Module> exports = loader.loadModule(writeFile(R"({"module": {"name": "Exports", "steps": [
+        {"Export": {"individuals": "Population", "path": "best", "bestFitness": "trainingFitness"}},
+        {"Export": {"name": "ExportAll", "individuals": "Population", "path": "all", "oneFilePerGeneration": true}}
     ]}})"));
     EXPECT_EQ(exports->find("Export")->requiredData(), (std::set<std::string>{"Population", "trainingFitness"}));
     EXPECT_EQ(exports->find("ExportAll")->requiredData(), (std::set<std::string>{"Population"}));
 
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [{"type": "BasicLog", "output": "/no/such/folder/log.csv"}]}})").find("cannot open /no/such/folder/log.csv"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"steps": [{"BasicLog": {"output": "/no/such/folder/log.csv"}}]}})").find("cannot open /no/such/folder/log.csv"), std::string::npos);
 
     // The log closes its file.
     root.reset();
@@ -286,10 +289,10 @@ TEST_F(EvolutionLoaderTest, StepTimes)
 {
     // A log with stepTimes shows the duration of each step of the module holding it.
     std::shared_ptr<Evolution::Module> loaded = loader.loadModule(writeFile(R"({
-        "module": {"type": "Module", "name": "Evolution", "steps": [
-            {"type": "Module", "name": "First"},
-            {"type": "Module", "name": "Second", "steps": [{"type": "Module", "name": "Nested"}]},
-            {"type": "BasicLog", "stepTimes": true}
+        "module": {"name": "Evolution", "steps": [
+            {"Module": {"name": "First"}},
+            {"Module": {"name": "Second", "steps": [{"Module": {"name": "Nested"}}]}},
+            {"BasicLog": {"stepTimes": true}}
         ]}
     })"));
 
@@ -309,14 +312,14 @@ TEST_F(EvolutionLoaderTest, StepTimes)
 
     // A log of chosen columns: one step, then all the steps.
     std::shared_ptr<Evolution::Module> custom = loader.loadModule(writeFile(R"({
-        "module": {"type": "Module", "name": "Custom", "steps": [
-            {"type": "Module", "name": "First"},
-            {"type": "Log", "columns": [
-                {"type": "Generation"},
-                {"type": "StepTime", "step": "First", "name": "T_First"},
-                {"type": "StepTimes"},
-                {"type": "TotalTime"}
-            ]}
+        "module": {"name": "Custom", "steps": [
+            {"Module": {"name": "First"}},
+            {"Log": {"columns": [
+                "Generation",
+                {"StepTime": {"step": "First", "name": "T_First"}},
+                "StepTimes",
+                "TotalTime"
+            ]}}
         ]}
     })"));
     const std::shared_ptr<Evolution::LogModule> customLog = custom->find<Evolution::LogModule>("Log");
@@ -328,7 +331,7 @@ TEST_F(EvolutionLoaderTest, StepTimes)
     EXPECT_EQ(customLog->find<Evolution::StepTimeColumn>("T_First")->getTimed(), custom->findStep("First"));
     EXPECT_EQ(customLog->find<Evolution::StepTimeColumn>("T_First")->getPrecision(), 4);
 
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "name": "M", "steps": [{"type": "Log", "columns": [{"type": "StepTime", "step": "Mutation"}]}]}})")
+    EXPECT_NE(loadError(R"({"module": {"name": "M", "steps": [{"Log": {"columns": [{"StepTime": {"step": "Mutation"}}]}}]}})")
                   .find("the log 'Log' times the step 'Mutation', which is not in the module 'M'"), std::string::npos);
 }
 
@@ -350,8 +353,8 @@ TEST_F(EvolutionLoaderTest, UserTypes)
     EXPECT_TRUE(loader.mutators.has("StrongMutator"));
 
     loader.load(writeFile(R"({
-        "components": [{"type": "StrongMutator"}],
-        "module": {"type": "Module", "steps": [{"type": "Count", "counter": "Counter", "period": 2}]}
+        "components": ["StrongMutator"],
+        "module": {"steps": [{"Count": {"counter": "Counter", "period": 2}}]}
     })"), root);
     EXPECT_NE(root->getData().get<Mutation::Mutator>("StrongMutator"), nullptr) << "Stored as a Mutator";
     EXPECT_EQ(root->find("Count")->getPeriod(), 2U);
@@ -363,42 +366,42 @@ TEST_F(EvolutionLoaderTest, UserTypes)
     loader.selectors.add("StrongMutator", [](File::JsonParameters&) {
         return std::make_unique<Selection::TruncationSelector>();
     });
-    EXPECT_NE(loadError(R"({"components": [{"type": "StrongMutator"}], "module": {"type": "Module"}})")
-                  .find("components[0].type: the component type 'StrongMutator' is registered in several factories"), std::string::npos);
+    EXPECT_NE(loadError(R"({"components": ["StrongMutator"], "module": {}})")
+                  .find("components[0].StrongMutator: the component type 'StrongMutator' is registered in several factories"), std::string::npos);
 }
 
 TEST_F(EvolutionLoaderTest, SettingErrors)
 {
-    const std::string mutate = R"({"type": "Mutate", "individuals": "Offspring", "mutator": "PointMutator", "generator": "generator")";
+    const std::string mutate = R"({"Mutate": {"individuals": "Offspring", "mutator": "PointMutator", "generator": "generator")";
 
     // Misspelled setting.
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [)" + mutate + R"(, "nbThread": 2}]}})")
-                  .find("module.steps[0]: unknown setting 'nbThread'"), std::string::npos);
-    EXPECT_NE(loadError(R"({"module": {"type": "Module"}, "component": []})").find("the file: unknown setting 'component'"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"steps": [)" + mutate + R"(, "nbThread": 2}}]}})")
+                  .find("module.steps[0].Mutate: unknown setting 'nbThread'"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {}, "component": []})").find("the file: unknown setting 'component'"), std::string::npos);
 
     // Unknown type.
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [{"type": "Mutation"}]}})")
-                  .find("module.steps[0].type: unknown step type 'Mutation'"), std::string::npos);
-    EXPECT_NE(loadError(R"({"components": [{"type": "Tournament"}], "module": {"type": "Module"}})")
-                  .find("components[0].type: unknown component type 'Tournament'"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"steps": ["Mutation"]}})")
+                  .find("module.steps[0].Mutation: unknown step type 'Mutation'"), std::string::npos);
+    EXPECT_NE(loadError(R"({"components": ["Tournament"], "module": {}})")
+                  .find("components[0].Tournament: unknown component type 'Tournament'"), std::string::npos);
 
     // Missing setting.
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [{"type": "Mutate", "individuals": "Offspring", "generator": "generator"}]}})")
-                  .find("module.steps[0].mutator: missing setting"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"steps": [{"Mutate": {"individuals": "Offspring", "generator": "generator"}}]}})")
+                  .find("module.steps[0].Mutate.mutator: missing setting"), std::string::npos);
     EXPECT_NE(loadError(R"({"components": []})").find("module: missing setting"), std::string::npos);
 
     // Wrong values.
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [)" + mutate + R"(, "nbThreads": -1}]}})")
-                  .find("module.steps[0].nbThreads: expected a non-negative integer"), std::string::npos);
-    EXPECT_NE(loadError(R"({"components": [{"type": "RandomSelector", "replacement": "yes"}], "module": {"type": "Module"}})")
-                  .find("components[0].replacement: expected true or false"), std::string::npos);
-    EXPECT_NE(loadError(R"({"components": [{"type": "DefaultAssigner", "metric": {"type": "SampledInputMetric", "probability": 0.5}}], "module": {"type": "Module"}})")
-                  .find("components[0].metric.maxInputs: missing setting"), std::string::npos);
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [{"type": "Evaluate", "evaluated": ["Population"], "metrics": "m", "problem": "p",
-                  "metricTemplate": "t", "nbIterations": 1, "mode": "train"}]}})").find("module.steps[0].mode: expected TRAINING, VALIDATION or TESTING"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"steps": [)" + mutate + R"(, "nbThreads": -1}}]}})")
+                  .find("module.steps[0].Mutate.nbThreads: expected a non-negative integer"), std::string::npos);
+    EXPECT_NE(loadError(R"({"components": [{"RandomSelector": {"replacement": "yes"}}], "module": {}})")
+                  .find("components[0].RandomSelector.replacement: expected true or false"), std::string::npos);
+    EXPECT_NE(loadError(R"({"components": [{"DefaultAssigner": {"metric": {"SampledInputMetric": {"probability": 0.5}}}}], "module": {}})")
+                  .find("components[0].DefaultAssigner.metric.SampledInputMetric.maxInputs: missing setting"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"steps": [{"Evaluate": {"evaluated": ["Population"], "metrics": "m", "problem": "p",
+                  "metricTemplate": "t", "nbIterations": 1, "mode": "train"}}]}})").find("module.steps[0].Evaluate.mode: expected TRAINING, VALIDATION or TESTING"), std::string::npos);
 
     // The error gives the file.
-    const std::string path = writeFile(R"({"components": [{"type": "Tournament"}], "module": {"type": "Module"}})");
+    const std::string path = writeFile(R"({"components": ["Tournament"], "module": {}})");
     try {
         loader.load(path, root);
         FAIL() << "Unknown type";
@@ -409,23 +412,30 @@ TEST_F(EvolutionLoaderTest, SettingErrors)
 
 TEST_F(EvolutionLoaderTest, ComponentNamesAreUnique)
 {
-    EXPECT_NE(loadError(R"({"components": [{"type": "TruncationSelector"}, {"type": "TruncationSelector"}], "module": {"type": "Module"}})")
-                  .find("components[1]: another component is named 'TruncationSelector'"), std::string::npos);
-    EXPECT_NE(loadError(R"({"components": [{"type": "TruncationSelector", "name": "LGP"}], "module": {"type": "Module"}})")
-                  .find("components[0]: another component is named 'LGP'"), std::string::npos)
+    EXPECT_NE(loadError(R"({"components": ["TruncationSelector", "TruncationSelector"], "module": {}})")
+                  .find("components[1].TruncationSelector: another component is named 'TruncationSelector'"), std::string::npos);
+    EXPECT_NE(loadError(R"({"components": [{"TruncationSelector": {"name": "LGP"}}], "module": {}})")
+                  .find("components[0].TruncationSelector: another component is named 'LGP'"), std::string::npos)
         << "Name of a data of the module";
+}
 
-    // The generator needs a representation given before.
-    EXPECT_NE(loadError(R"({"components": [{"type": "GenotypeGenerator", "name": "generator", "representation": "TPG"}], "module": {"type": "Module"}})")
-                  .find("components[0].representation: no component named 'TPG'"), std::string::npos);
+TEST_F(EvolutionLoaderTest, DataSetAfterTheLoad)
+{
+    // Loading needs no data: they are only checked by evolve.
+    std::shared_ptr<Evolution::Module> module = loader.load(TESTS_DAT_PATH "basicEvolution.json");
+    EXPECT_THROW(module->evolve(1), std::runtime_error) << "No problem and no representation";
+    module->getData().set<Evaluation::Problem>(problem->getName(), problem);
+    module->getData().set<const Representations::Representation>(lgpRep->getName(), lgpRep);
+    EXPECT_NO_THROW(module->evolve(1));
 }
 
 TEST_F(EvolutionLoaderTest, FileErrors)
 {
     EXPECT_THROW(loader.load(TESTS_DAT_PATH "noSuchFile.json", root), std::runtime_error);
-    EXPECT_NE(loadError(R"({"module": {"type": "Module"})"), "") << "Not valid JSON";
-    EXPECT_NE(loadError(R"({"module": {"type": "Module"}} {})"), "") << "Text after the document";
-    EXPECT_NE(loadError(R"({"module": {"type": "Module", "type": "Module"}})"), "") << "Key written twice";
+    EXPECT_NE(loadError(R"({"module": {})"), "") << "Not valid JSON";
+    EXPECT_NE(loadError(R"({"module": {}} {})"), "") << "Text after the document";
+    EXPECT_NE(loadError(R"({"module": {"name": "A", "name": "B"}})"), "") << "Key written twice";
+    EXPECT_NE(loadError(R"({"module": {"steps": [{"type": "Log", "columns": []}]}})").find("module.steps[0]: expected {\"Type\": {settings}}"), std::string::npos);
     EXPECT_NE(loadError(R"([])").find("the file: expected an object"), std::string::npos);
 }
 
@@ -443,8 +453,8 @@ TEST_F(EvolutionLoaderTest, LoadsTheSectionsSeparately)
     EXPECT_EQ(root->getData().dataNames(), whole->getData().dataNames());
 
     // The module is required, the components are optional.
-    const std::string components = writeFile(R"({"components": [{"type": "Replicator"}]})");
-    const std::string module = writeFile(R"({"module": {"type": "Module", "name": "Other"}})");
+    const std::string components = writeFile(R"({"components": ["Replicator"]})");
+    const std::string module = writeFile(R"({"module": {"name": "Other"}})");
     EXPECT_THROW(loader.loadModule(components, makeRoot()), std::runtime_error);
     EXPECT_NO_THROW(loader.loadComponents(module, root->getData())) << "The components are optional";
     EXPECT_THROW(loader.load(components, makeRoot()), std::runtime_error) << "load needs the module";
@@ -457,9 +467,9 @@ TEST_F(EvolutionLoaderTest, LoadsTheSectionsSeparately)
 TEST_F(EvolutionLoaderTest, LoadOverridesTheModule)
 {
     const std::string first = writeFile(R"({
-        "components": [{"type": "TruncationSelector"}],
-        "module": {"type": "Module", "name": "First", "period": 2,
-                   "initialization": [{"type": "Module", "name": "Init"}], "steps": [{"type": "Module", "name": "A"}, {"type": "Module", "name": "B"}]}
+        "components": ["TruncationSelector"],
+        "module": {"name": "First", "period": 2,
+                   "initialization": [{"Module": {"name": "Init"}}], "steps": [{"Module": {"name": "A"}}, {"Module": {"name": "B"}}]}
     })");
     loader.load(first, root);
     EXPECT_EQ(root->name(), "First");
@@ -470,8 +480,8 @@ TEST_F(EvolutionLoaderTest, LoadOverridesTheModule)
 
     // The steps and the initialization are replaced, the data are kept.
     loader.load(writeFile(R"({
-        "components": [{"type": "Replicator"}],
-        "module": {"type": "Module", "steps": [{"type": "Module", "name": "B"}]}
+        "components": ["Replicator"],
+        "module": {"steps": [{"Module": {"name": "B"}}]}
     })"), root);
     EXPECT_EQ(root->size(), 1U);
     EXPECT_TRUE(root->has("B"));
@@ -483,14 +493,14 @@ TEST_F(EvolutionLoaderTest, LoadOverridesTheModule)
     EXPECT_EQ(root->getData().get<Evaluation::Problem>(problem->getName()), problem);
     EXPECT_THROW(root->runGenerations(1), std::runtime_error) << "The new steps are not initialized";
 
-    EXPECT_NE(loadErrorInto(R"({"module": {"type": "BasicLog"}})", root).find("module.type: expected 'Module'"), std::string::npos);
+    EXPECT_NE(loadErrorInto(R"({"module": {"BasicLog": {}}})", root).find("module: unknown setting 'BasicLog'"), std::string::npos) << "The module has no type";
 }
 
 TEST_F(EvolutionLoaderTest, LoadsANewModule)
 {
     const std::string path = writeFile(R"({
-        "components": [{"type": "TruncationSelector"}],
-        "module": {"type": "Module", "name": "New", "steps": [{"type": "Module", "name": "A"}]}
+        "components": ["TruncationSelector"],
+        "module": {"name": "New", "steps": [{"Module": {"name": "A"}}]}
     })");
 
     std::shared_ptr<Evolution::Module> module = loader.loadModule(path);

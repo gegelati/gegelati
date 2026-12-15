@@ -61,7 +61,13 @@ namespace Evolution {
              * \param[in] precision number of digits after the decimal point, zero for counts.
              * \param[in] required names of the data read by the function.
              */
-            LogColumnStep(std::string name, std::function<double(const EvolutionData&)> value, int precision = 2, std::set<std::string> required = {});
+            LogColumnStep(std::string name, std::function<double(const EvolutionData&)> value, int precision = 2, std::set<std::string> required = {})
+                : Module(std::move(name)), value{std::move(value)}, precision{precision}
+            {
+                for(const std::string& data: required) {
+                    this->require(data);
+                }
+            }
 
             /**
              * \brief Text of a value with a given number of digits after the decimal point, "-" if it is not a number.

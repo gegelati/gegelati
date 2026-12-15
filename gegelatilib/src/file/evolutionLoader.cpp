@@ -4,8 +4,6 @@
 #include <json.h>
 #include <vector>
 
-#include "representations/representation.h"
-
 std::shared_ptr<Evolution::Module> File::EvolutionLoader::load(const std::string& path, std::shared_ptr<Evolution::Module> module) const
 {
     this->loadComponents(path, module->getData());
@@ -27,10 +25,10 @@ void File::EvolutionLoader::loadComponents(const std::string& path, Evolution::E
 std::shared_ptr<Evolution::Module> File::EvolutionLoader::loadModule(const std::string& path, std::shared_ptr<Evolution::Module> module) const
 {
     const Json::Value file = this->readFile(path);
-    JsonParameters parameters = JsonParameters(file, path).getObject("module");
-    if(parameters.getString("type") != "Module") {
-        throw parameters.error("type", "expected 'Module'");
+    if(!file.isMember("module")) {
+        throw std::runtime_error(path + ".module: missing setting");
     }
+    JsonParameters parameters(file["module"], path + ".module");
     module->clear();
     this->loadSteps(parameters, *module);
     // The whole module is built: the step time columns of the logs get their steps.
@@ -84,7 +82,7 @@ void File::EvolutionLoader::loadSteps(JsonParameters& parameters, Evolution::Mod
 
 std::shared_ptr<Evolution::Module> File::EvolutionLoader::buildStep(JsonParameters& parameters) const
 {
-    if(parameters.getString("type") != "Module") {
+    if(parameters.getType() != "Module") {
         return this->steps.build(parameters);
     }
     std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>();
@@ -94,15 +92,14 @@ std::shared_ptr<Evolution::Module> File::EvolutionLoader::buildStep(JsonParamete
 
 void File::EvolutionLoader::buildComponent(JsonParameters& parameters, Evolution::EvolutionData& data) const
 {
-    const std::string type = parameters.getString("type");
+    const std::string& type = parameters.getType();
     const bool isTemplate = (type == "MetricMapTemplate");
-    const bool isGenerator = (type == "GenotypeGenerator");
 
     // The type selects the factory: it must be registered in one factory only.
     const int nbFactories = this->selectors.has(type) + this->mutators.has(type) + this->reproducers.has(type) + this->assigners.has(type)
-                            + isTemplate + isGenerator;
+                            + isTemplate;
     if(nbFactories > 1) {
-        throw parameters.error("type", "the component type '" + type + "' is registered in several factories");
+        throw std::runtime_error(parameters.getLocation() + ": the component type '" + type + "' is registered in several factories");
     }
 
     if(this->selectors.has(type)) {
@@ -126,21 +123,16 @@ void File::EvolutionLoader::buildComponent(JsonParameters& parameters, Evolution
         const std::shared_ptr<Metrics::MetricMapTemplate> metricTemplate = this->createMetricMapTemplate(parameters);
         this->checkNameIsFree(name, data, parameters);
         data.set<Metrics::MetricMapTemplate>(name, metricTemplate);
-    } else if(isGenerator) {
-        const std::string name = parameters.getString("name");
-        const std::shared_ptr<GraphBased::GenotypeGenerator> generator = this->createGenotypeGenerator(parameters, data);
-        this->checkNameIsFree(name, data, parameters);
-        data.set<GraphBased::GenotypeGenerator>(name, generator);
     } else {
         std::string known;
         for(const std::vector<std::string>& types:
             {this->selectors.types(), this->mutators.types(), this->reproducers.types(), this->assigners.types(),
-             std::vector<std::string>{"MetricMapTemplate", "GenotypeGenerator"}}) {
+             std::vector<std::string>{"MetricMapTemplate"}}) {
             for(const std::string& name: types) {
                 known += (known.empty() ? "" : ", ") + name;
             }
         }
-        throw parameters.error("type", "unknown component type '" + type + "' (known: " + known + ")");
+        throw std::runtime_error(parameters.getLocation() + ": unknown component type '" + type + "' (known: " + known + ")");
     }
 }
 
@@ -152,17 +144,6 @@ std::shared_ptr<Metrics::MetricMapTemplate> File::EvolutionLoader::createMetricM
     }
     parameters.checkAllRead();
     return metricTemplate;
-}
-
-std::shared_ptr<GraphBased::GenotypeGenerator> File::EvolutionLoader::createGenotypeGenerator(JsonParameters& parameters, const Evolution::EvolutionData& data) const
-{
-    const std::string representationName = parameters.getString("representation");
-    parameters.checkAllRead();
-    if(!data.has(representationName)) {
-        throw parameters.error("representation", "no component named '" + representationName + "'");
-    }
-    const std::shared_ptr<const Representations::Representation> representation = data.get<const Representations::Representation>(representationName);
-    return std::make_shared<GraphBased::GenotypeGenerator>(representation->getGenotypeConstraint());
 }
 
 void File::EvolutionLoader::checkNameIsFree(const std::string& name, const Evolution::EvolutionData& data, const JsonParameters& parameters) const

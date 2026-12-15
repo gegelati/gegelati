@@ -3,20 +3,6 @@
 #include <stdexcept>
 
 
-Evolution::EvaluateStep::EvaluateStep(std::vector<std::string> evaluated, std::string metrics, std::string problem,
-                                      std::string metricTemplate, size_t nbIterations, Evaluation::Mode mode,
-                                      size_t nbThreads, std::string name)
-    : Module(std::move(name)), evaluated{std::move(evaluated)}, metrics{std::move(metrics)}, problem{std::move(problem)},
-      metricTemplate{std::move(metricTemplate)}, nbIterations{nbIterations}, mode{mode}, nbThreads{nbThreads}
-{
-    for(const std::string& key: this->evaluated) {
-        this->require(key);
-    }
-    this->require(this->problem);
-    this->require(this->metricTemplate);
-    this->provide(this->metrics);
-}
-
 std::string Evolution::EvaluateStep::details() const
 {
     return std::to_string(this->nbIterations) + " iterations, " + std::to_string(this->nbThreads) + " thread(s)";

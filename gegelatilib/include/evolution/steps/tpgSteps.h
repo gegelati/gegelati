@@ -56,7 +56,15 @@ namespace Evolution {
              * \param[in] name name of the step.
              */
             MutateVerticesStep(std::string individuals, std::string roots, std::string generator,
-                               std::string mutator, size_t nbThreads = 1, std::string name = "MutateVertices");
+                               std::string mutator, size_t nbThreads = 1, std::string name = "MutateVertices")
+                : Module(std::move(name)), individuals{std::move(individuals)}, roots{std::move(roots)}, generator{std::move(generator)}, mutator{std::move(mutator)},
+                  nbThreads{nbThreads}
+            {
+                this->require(this->individuals);
+                this->require(this->roots);
+                this->require(this->generator);
+                this->require(this->mutator);
+            }
 
             /// Inherited from Module
             virtual std::string details() const override;
@@ -108,7 +116,22 @@ namespace Evolution {
              * \param[in] name name of the step.
              */
             UpdateGeneratorStep(std::string generator, std::string representation, std::string memberRepresentation, std::string memberMutator,
-                                std::string archive = "", std::string vertices = "", double teamDestinationProbability = 0.005, std::string name = "UpdateGenerator");
+                                std::string archive = "", std::string vertices = "", double teamDestinationProbability = 0.005, std::string name = "UpdateGenerator")
+                : Module(std::move(name)), generator{std::move(generator)}, representation{std::move(representation)},
+                  memberRepresentation{std::move(memberRepresentation)}, memberMutator{std::move(memberMutator)}, archive{std::move(archive)}, vertices{std::move(vertices)},
+                  teamDestinationProbability{teamDestinationProbability}
+            {
+                this->require(this->representation);
+                this->require(this->memberRepresentation);
+                this->require(this->memberMutator);
+                if(!this->archive.empty()) {
+                    this->require(this->archive);
+                }
+                if(!this->vertices.empty()) {
+                    this->require(this->vertices);
+                }
+                this->provide(this->generator);
+            }
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;

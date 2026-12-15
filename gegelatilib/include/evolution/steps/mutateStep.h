@@ -40,7 +40,13 @@ namespace Evolution {
              * \param[in] name name of the step.
              */
             MutateStep(std::string individuals, std::string mutator, std::string generator,
-                       size_t nbThreads = 1, std::string name = "Mutate");
+                       size_t nbThreads = 1, std::string name = "Mutate")
+                : Module(std::move(name)), individuals{std::move(individuals)}, mutator{std::move(mutator)}, generator{std::move(generator)}, nbThreads{nbThreads}
+            {
+                this->require(this->individuals);
+                this->require(this->mutator);
+                this->require(this->generator);
+            }
 
             /// Return the name of the mutated individuals.
             const std::string& getIndividuals() const { return this->individuals; }

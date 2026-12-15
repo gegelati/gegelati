@@ -99,11 +99,7 @@ bool File::JsonParameters::getBool(const std::string& key, bool defaultValue)
 
 File::JsonParameters File::JsonParameters::getObject(const std::string& key)
 {
-    const Json::Value& value = this->read(key);
-    if(!value.isObject()) {
-        throw this->error(key, "expected an object");
-    }
-    return JsonParameters(value, this->path(key));
+    return readTyped(this->read(key), this->path(key));
 }
 
 std::vector<File::JsonParameters> File::JsonParameters::getObjects(const std::string& key)
@@ -114,11 +110,7 @@ std::vector<File::JsonParameters> File::JsonParameters::getObjects(const std::st
     }
     std::vector<JsonParameters> objects;
     for(Json::ArrayIndex i = 0; i < value.size(); i++) {
-        const std::string itemPath = this->path(key) + "[" + std::to_string(i) + "]";
-        if(!value[i].isObject()) {
-            throw std::runtime_error(itemPath + ": expected an object");
-        }
-        objects.emplace_back(value[i], itemPath);
+        objects.push_back(readTyped(value[i], this->path(key) + "[" + std::to_string(i) + "]"));
     }
     return objects;
 }
@@ -146,6 +138,19 @@ std::runtime_error File::JsonParameters::error(const std::string& key, const std
 std::string File::JsonParameters::path(const std::string& key) const
 {
     return this->location.empty() ? key : this->location + "." + key;
+}
+
+File::JsonParameters File::JsonParameters::readTyped(const Json::Value& value, const std::string& location)
+{
+    static const Json::Value noSettings(Json::objectValue);
+    if(value.isString()) {
+        return JsonParameters(noSettings, location + "." + value.asString(), value.asString());
+    }
+    if(!value.isObject() || value.size() != 1) {
+        throw std::runtime_error(location + ": expected {\"Type\": {settings}}, or \"Type\" without settings");
+    }
+    const std::string type = value.getMemberNames().front();
+    return JsonParameters(value[type], location + "." + type, type);
 }
 
 const Json::Value& File::JsonParameters::read(const std::string& key)

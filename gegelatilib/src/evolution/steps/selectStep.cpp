@@ -3,21 +3,6 @@
 #include <stdexcept>
 
 
-Evolution::SelectStep::SelectStep(std::vector<std::string> candidates, std::string fitness, std::string selector, size_t nbSelected, std::string selected, std::string name)
-    : Module(std::move(name)), candidates{std::move(candidates)}, fitness{std::move(fitness)}, selector{std::move(selector)}, nbSelected{nbSelected},
-      selected{std::move(selected)}
-{
-    this->require(this->fitness);
-    this->require(this->selector);
-    for(const std::string& key: this->candidates) {
-        this->require(key);
-    }
-    this->provide(this->selected);
-    if(this->candidates.empty()) {
-        throw std::runtime_error("Evolution::SelectStep: the candidates cannot be empty");
-    }
-}
-
 std::string Evolution::SelectStep::details() const
 {
     return std::to_string(this->nbSelected) + " selected";

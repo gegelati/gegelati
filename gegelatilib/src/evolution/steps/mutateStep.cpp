@@ -2,15 +2,6 @@
 
 #include <stdexcept>
 
-Evolution::MutateStep::MutateStep(std::string individuals, std::string mutator, std::string generator,
-                                  size_t nbThreads, std::string name)
-    : Module(std::move(name)), individuals{std::move(individuals)}, mutator{std::move(mutator)}, generator{std::move(generator)}, nbThreads{nbThreads}
-{
-    this->require(this->individuals);
-    this->require(this->mutator);
-    this->require(this->generator);
-}
-
 std::string Evolution::MutateStep::details() const
 {
     return std::to_string(this->nbThreads) + " thread(s)";

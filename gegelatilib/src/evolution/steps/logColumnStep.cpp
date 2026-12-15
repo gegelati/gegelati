@@ -9,14 +9,6 @@
 
 #include "individual.h"
 
-Evolution::LogColumnStep::LogColumnStep(std::string name, std::function<double(const EvolutionData&)> value, int precision, std::set<std::string> required)
-    : Module(std::move(name)), value{std::move(value)}, precision{precision}
-{
-    for(const std::string& data: required) {
-        this->require(data);
-    }
-}
-
 std::string Evolution::LogColumnStep::format(double value, int precision)
 {
     if(std::isnan(value)) {

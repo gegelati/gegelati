@@ -18,17 +18,6 @@
 #include "representations/TPG.h"
 #include "evolution/originTPGEvolutionConfig.h"
 
-Evolution::MutateVerticesStep::MutateVerticesStep(std::string individuals, std::string roots, std::string generator,
-                                                  std::string mutator, size_t nbThreads, std::string name)
-    : Module(std::move(name)), individuals{std::move(individuals)}, roots{std::move(roots)}, generator{std::move(generator)}, mutator{std::move(mutator)},
-      nbThreads{nbThreads}
-{
-    this->require(this->individuals);
-    this->require(this->roots);
-    this->require(this->generator);
-    this->require(this->mutator);
-}
-
 std::string Evolution::MutateVerticesStep::details() const
 {
     return std::to_string(this->nbThreads) + " thread(s)";
@@ -50,24 +39,6 @@ void Evolution::MutateVerticesStep::apply(EvolutionData& data)
     transfer->setPotentialNodes(std::make_shared<const std::vector<std::shared_ptr<const Individual>>>(rootList.begin(), rootList.end()));
     Mutation::mutateIndividualsInParallel(*transfer, mutatedIndividuals, usedGenerator, data.rng, this->nbThreads);
     transfer->setPotentialNodes(nullptr);
-}
-
-Evolution::UpdateGeneratorStep::UpdateGeneratorStep(std::string generator, std::string representation, std::string memberRepresentation,
-                                                    std::string memberMutator, std::string archive, std::string vertices, double teamDestinationProbability, std::string name)
-    : Module(std::move(name)), generator{std::move(generator)}, representation{std::move(representation)},
-      memberRepresentation{std::move(memberRepresentation)}, memberMutator{std::move(memberMutator)}, archive{std::move(archive)}, vertices{std::move(vertices)},
-      teamDestinationProbability{teamDestinationProbability}
-{
-    this->require(this->representation);
-    this->require(this->memberRepresentation);
-    this->require(this->memberMutator);
-    if(!this->archive.empty()) {
-        this->require(this->archive);
-    }
-    if(!this->vertices.empty()) {
-        this->require(this->vertices);
-    }
-    this->provide(this->generator);
 }
 
 

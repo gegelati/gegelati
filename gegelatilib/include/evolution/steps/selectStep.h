@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -48,7 +49,20 @@ namespace Evolution {
              * \param[in] name name of the step (e.g. "ParentSelection").
              * \throw std::runtime_error if there is no candidates.
              */
-            SelectStep(std::vector<std::string> candidates, std::string fitness, std::string selector, size_t nbSelected, std::string selected, std::string name = "Select");
+            SelectStep(std::vector<std::string> candidates, std::string fitness, std::string selector, size_t nbSelected, std::string selected, std::string name = "Select")
+                : Module(std::move(name)), candidates{std::move(candidates)}, fitness{std::move(fitness)}, selector{std::move(selector)}, nbSelected{nbSelected},
+                  selected{std::move(selected)}
+            {
+                this->require(this->fitness);
+                this->require(this->selector);
+                for(const std::string& key: this->candidates) {
+                    this->require(key);
+                }
+                this->provide(this->selected);
+                if(this->candidates.empty()) {
+                    throw std::runtime_error("Evolution::SelectStep: the candidates cannot be empty");
+                }
+            }
 
             /// Inherited from Module
             virtual std::string details() const override;

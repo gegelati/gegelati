@@ -5,6 +5,7 @@
 #include <string>
 
 #include "evolution/steps/assignFitnessStep.h"
+#include "evolution/steps/createGeneratorStep.h"
 #include "evolution/steps/evaluateStep.h"
 #include "evolution/steps/exportStep.h"
 #include "evolution/steps/initPopulationStep.h"
@@ -25,6 +26,10 @@ void Evolution::StepFactory::registerDefaultTypes()
         return std::make_unique<Module>(parameters.getString("name", "Steps"));
     });
 
+    this->add("CreateGenerator", [](File::JsonParameters& parameters) {
+        return std::make_unique<CreateGeneratorStep>(
+            parameters.getString("generator"), parameters.getString("representation"), parameters.getString("name", "CreateGenerator"));
+    });
     this->add("InitPopulation", [](File::JsonParameters& parameters) {
         return std::make_unique<InitPopulationStep>(
             parameters.getString("individuals"), parameters.getString("representation"), parameters.getSize("size"),
