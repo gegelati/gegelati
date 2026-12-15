@@ -53,20 +53,24 @@ namespace File {
         virtual ~Factory() = default;
 
         /**
-         * \brief Register a type.
+         * \brief Add a type to the types the factory can build.
          *
-         * \param[in] type the type, as written in the file.
-         * \param[in] builder the function building the objects of the type.
-         * \throw std::runtime_error if the builder is null or if the type is already registered.
+         * Nothing is built here: the builder is only stored under the name of the type. It is called later by build, each time an object of
+         * this type is found in the file.
+         *
+         * \param[in] type the name of the type, as written in the file (e.g. "TournamentSelector").
+         * \param[in] builder the function reading the settings of an object of this type and returning the object.
+         * \throw std::runtime_error if the builder is null or if the type was already added.
          */
         void add(const std::string& type, Builder builder)
         {
             if(builder == nullptr) {
                 throw std::runtime_error("File::Factory::add: the builder of the " + this->kind + " type '" + type + "' is null");
             }
-            if(!this->builders.emplace(type, std::move(builder)).second) {
+            if(this->has(type)) {
                 throw std::runtime_error("File::Factory::add: the " + this->kind + " type '" + type + "' is already registered");
             }
+            this->builders[type] = builder;
         }
 
         /**
