@@ -1,6 +1,7 @@
 #ifndef EVOLUTION_LOG_MODULE_H
 #define EVOLUTION_LOG_MODULE_H
 
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -35,6 +36,9 @@ namespace Evolution {
             /// Stream receiving the log.
             std::ostream* output;
 
+            /// File receiving the log when the module writes to a file (see the constructor with a path), null otherwise.
+            std::unique_ptr<std::ofstream> file;
+
             /// Separator of the values, empty to align them in columns of columnWidth characters.
             std::string separator;
 
@@ -53,6 +57,14 @@ namespace Evolution {
             /// Write the header, then the row of the initial state (the initialization of the module).
             void writeInitialRows(EvolutionData& data);
 
+            /**
+             * \brief Open the file receiving the log, which then replaces the output.
+             *
+             * \param[in] path path of the file, overwritten.
+             * \throw std::runtime_error if the file cannot be opened.
+             */
+            void openFile(const std::string& path);
+
         public:
             /**
              * \brief Constructor, without columns.
@@ -62,6 +74,20 @@ namespace Evolution {
              * \param[in] name name of the module.
              */
             LogModule(std::ostream& output, std::string separator = "", std::string name = "Log");
+
+            /**
+             * \brief Constructor writing the log to a file, without columns.
+             *
+             * \param[in] path path of the file, overwritten, opened by the constructor and owned by the module.
+             * \param[in] separator separator of the values (e.g. "," or ";" for a CSV), empty to align the values in columns.
+             * \param[in] name name of the module.
+             * \throw std::runtime_error if the file cannot be opened.
+             */
+            LogModule(const std::string& path, std::string separator = "", std::string name = "Log")
+                : LogModule(std::cout, std::move(separator), std::move(name))
+            {
+                this->openFile(path);
+            }
 
             /**
              * \brief Set the width of the columns, used when there is no separator.

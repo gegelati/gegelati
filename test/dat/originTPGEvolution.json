@@ -1,0 +1,55 @@
+// The evolution of Evolution::OriginTPGEvolutionConfig with its defaults: an archive of 50 inputs, updated at each generation,
+// and the protection of the aggregated vertices. No validation, no test.
+// The problem "ReinforcementProblem", the representation "TPG" and the representation of the members "LGP" are set in C++ in the data of the module the file is loaded into.
+{
+    "components": [
+        // The archive samples the inputs measured by the training evaluations.
+        {"type": "MetricMapTemplate", "name": "trainingMetricTemplate", "metrics": [
+            {"type": "RewardsMetric"},
+            {"type": "SampledInputMetric", "probability": 0.05, "maxInputs": 50}
+        ]},
+        {"type": "DefaultAssigner", "metric": {"type": "RewardsMetric"}},
+        {"type": "RandomSelector", "replacement": true},
+        {"type": "TruncationSelector"},
+        {"type": "Replicator"},
+        {"type": "NodeTransferMutation", "pMutateNode": 0.1, "pAddNode": 0.7, "pRemoveNode": 0.7},
+        {"type": "PointMutator", "name": "MemberMutator", "pMutateNode": 0.2, "pAddNode": 0.5, "pRemoveNode": 0.5, "pSwapNodes": 0.5}
+        // No generator: the UpdateGenerator steps build it.
+    ],
+    "module": {
+        "type": "Module",
+        "name": "Evolution",
+        "initialization": [
+            {"type": "CreateArchive", "archive": "memberArchive", "representation": "TPG"},
+            {"type": "UpdateGenerator", "generator": "generator", "representation": "TPG", "memberRepresentation": "LGP",
+             "memberMutator": "MemberMutator", "archive": "memberArchive"},
+            {"type": "InitPopulation", "individuals": "Population", "representation": "TPG", "size": 10,
+             "mutator": "NodeTransferMutation", "generator": "generator"},
+            {"type": "Evaluate", "name": "InitialEvaluation", "evaluated": ["Population"], "metrics": "trainingMetrics",
+             "problem": "ReinforcementProblem", "metricTemplate": "trainingMetricTemplate", "nbIterations": 2},
+            {"type": "AssignFitness", "name": "TrainingFitness", "metrics": "trainingMetrics", "fitness": "trainingFitness", "assigner": "DefaultAssigner"},
+            {"type": "ProtectAggregated", "roots": "Population", "protectedVertices": "protectedVertices", "aggregators": "aggregators"},
+            {"type": "UpdateArchive", "roots": "Population", "metrics": "trainingMetrics",
+             "inputMetric": {"type": "SampledInputMetric", "probability": 0.05, "maxInputs": 50},
+             "archive": "memberArchive", "memberRepresentation": "LGP", "archiveSize": 50, "isArchiveFixed": false}
+        ],
+        "steps": [
+            {"type": "Select", "name": "ParentSelection", "candidates": ["Population"], "fitness": "trainingFitness", "selector": "RandomSelector",
+             "nbSelected": 10, "selected": "Parents"},
+            {"type": "Reproduce", "name": "Reproduction", "parents": "Parents", "reproducer": "Replicator", "nbOffspring": 10, "offspring": "Offspring"},
+            {"type": "UpdateGenerator", "generator": "generator", "representation": "TPG", "memberRepresentation": "LGP",
+             "memberMutator": "MemberMutator", "archive": "memberArchive", "vertices": "Population"},
+            {"type": "MutateVertices", "name": "Mutation", "individuals": "Offspring", "roots": "Population", "generator": "generator",
+             "mutator": "NodeTransferMutation"},
+            {"type": "Evaluate", "name": "TrainingEvaluation", "evaluated": ["Population", "Offspring"], "metrics": "trainingMetrics",
+             "problem": "ReinforcementProblem", "metricTemplate": "trainingMetricTemplate", "nbIterations": 2},
+            {"type": "AssignFitness", "name": "TrainingFitness", "metrics": "trainingMetrics", "fitness": "trainingFitness", "assigner": "DefaultAssigner"},
+            {"type": "Select", "name": "SurvivorSelection", "candidates": ["Population", "Offspring"], "fitness": "trainingFitness",
+             "selector": "TruncationSelector", "nbSelected": 10, "selected": "Population"},
+            {"type": "ProtectAggregated", "roots": "Population", "protectedVertices": "protectedVertices", "aggregators": "aggregators"},
+            {"type": "UpdateArchive", "roots": "Population", "metrics": "trainingMetrics",
+             "inputMetric": {"type": "SampledInputMetric", "probability": 0.05, "maxInputs": 50},
+             "archive": "memberArchive", "memberRepresentation": "LGP", "archiveSize": 50, "isArchiveFixed": false}
+        ]
+    }
+}

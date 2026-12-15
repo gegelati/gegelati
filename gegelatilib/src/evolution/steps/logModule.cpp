@@ -1,6 +1,7 @@
 #include "evolution/steps/logModule.h"
 
 #include <iomanip>
+#include <stdexcept>
 
 #include "evolution/steps/lambdaStep.h"
 
@@ -9,6 +10,15 @@ Evolution::LogModule::LogModule(std::ostream& output, std::string separator, std
 {
     // The initialization writes the header, then the row of the initial state.
     this->initialization = std::make_shared<LambdaStep>("WriteHeader", [this](EvolutionData& data) { this->writeInitialRows(data); });
+}
+
+void Evolution::LogModule::openFile(const std::string& path)
+{
+    this->file = std::make_unique<std::ofstream>(path);
+    if(!*this->file) {
+        throw std::runtime_error("Evolution::LogModule: cannot open " + path);
+    }
+    this->output = this->file.get();
 }
 
 void Evolution::LogModule::writeInitialRows(EvolutionData& data)

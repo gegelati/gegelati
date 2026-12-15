@@ -1,0 +1,48 @@
+// The evolution of Evolution::BasicEvolutionConfig, with validation every 2 generations and a test of the best individual.
+// The problem "ReinforcementProblem" and the representation "LGP" are set in C++ in the data of the module the file is loaded into.
+{
+    "components": [
+        {"type": "MetricMapTemplate", "name": "trainingMetricTemplate", "metrics": [{"type": "RewardsMetric"}]},
+        {"type": "MetricMapTemplate", "name": "validationMetricTemplate", "metrics": [{"type": "RewardsMetric"}]},
+        {"type": "DefaultAssigner", "metric": {"type": "RewardsMetric"}},
+        {"type": "RandomSelector", "replacement": true},
+        {"type": "TruncationSelector"},
+        {"type": "Replicator"},
+        {"type": "PointMutator", "pMutateNode": 0.2, "pAddNode": 0.5, "pRemoveNode": 0.5, "pSwapNodes": 0.5},
+        {"type": "GenotypeGenerator", "name": "generator", "representation": "LGP"}
+    ],
+    "module": {
+        "type": "Module",
+        "name": "Evolution",
+        "initialization": [
+            {"type": "InitPopulation", "name": "InitPopulation", "individuals": "Population", "representation": "LGP", "size": 10,
+             "mutator": "PointMutator", "generator": "generator"},
+            {"type": "Evaluate", "name": "InitialEvaluation", "evaluated": ["Population"], "metrics": "trainingMetrics",
+             "problem": "ReinforcementProblem", "metricTemplate": "trainingMetricTemplate", "nbIterations": 2},
+            {"type": "AssignFitness", "name": "TrainingFitness", "metrics": "trainingMetrics", "fitness": "trainingFitness", "assigner": "DefaultAssigner"},
+            {"type": "Module", "name": "Validation", "steps": [
+                {"type": "Evaluate", "name": "ValidationEvaluation", "evaluated": ["Population"], "metrics": "validationMetrics",
+                 "problem": "ReinforcementProblem", "metricTemplate": "validationMetricTemplate", "nbIterations": 2, "mode": "VALIDATION"},
+                {"type": "AssignFitness", "name": "ValidationFitness", "metrics": "validationMetrics", "fitness": "validationFitness", "assigner": "DefaultAssigner"}
+            ]}
+        ],
+        "steps": [
+            {"type": "Select", "name": "ParentSelection", "candidates": ["Population"], "fitness": "trainingFitness", "selector": "RandomSelector",
+             "nbSelected": 10, "selected": "Parents"},
+            {"type": "Reproduce", "name": "Reproduction", "parents": "Parents", "reproducer": "Replicator", "nbOffspring": 10, "offspring": "Offspring"},
+            {"type": "Mutate", "name": "Mutation", "individuals": "Offspring", "mutator": "PointMutator", "generator": "generator"},
+            {"type": "Evaluate", "name": "TrainingEvaluation", "evaluated": ["Population", "Offspring"], "metrics": "trainingMetrics",
+             "problem": "ReinforcementProblem", "metricTemplate": "trainingMetricTemplate", "nbIterations": 2},
+            {"type": "AssignFitness", "name": "TrainingFitness", "metrics": "trainingMetrics", "fitness": "trainingFitness", "assigner": "DefaultAssigner"},
+            {"type": "Select", "name": "SurvivorSelection", "candidates": ["Population", "Offspring"], "fitness": "trainingFitness",
+             "selector": "TruncationSelector", "nbSelected": 10, "selected": "Population"},
+            {"type": "Module", "name": "Validation", "period": 2, "steps": [
+                {"type": "Evaluate", "name": "ValidationEvaluation", "evaluated": ["Population"], "metrics": "validationMetrics",
+                 "problem": "ReinforcementProblem", "metricTemplate": "validationMetricTemplate", "nbIterations": 2, "mode": "VALIDATION"},
+                {"type": "AssignFitness", "name": "ValidationFitness", "metrics": "validationMetrics", "fitness": "validationFitness", "assigner": "DefaultAssigner"}
+            ]},
+            {"type": "TestBest", "name": "TestBest", "individuals": "Population", "fitness": "trainingFitness", "problem": "ReinforcementProblem",
+             "nbIterations": 3, "render": false, "score": "testScore"}
+        ]
+    }
+}

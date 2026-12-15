@@ -137,24 +137,6 @@ namespace Evolution {
         /// Inherited from BasicEvolutionConfig, adds the number of vertices and of members of the graphs of the population.
         virtual std::shared_ptr<LogModule> buildLogModule() const override;
 
-
-        /**
-         * \brief Return the number of vertices of the graphs of a population (see getAllVertices).
-         *
-         * \param[in] data the data of the evolution.
-         * \param[in] roots name of the roots of the graphs, the individuals of the population.
-         */
-        static double getNbVertices(const EvolutionData& data, const std::string& roots);
-
-        /**
-         * \brief Return the number of members used by the graphs of a population (see getMembersOf).
-         *
-         * \param[in] data the data of the evolution.
-         * \param[in] roots name of the roots of the graphs, the individuals of the population.
-         * \param[in] memberRepresentation name of the representation of the members, a component of the data.
-         */
-        static double getNbMembers(const EvolutionData& data, const std::string& roots, const std::string& memberRepresentation);
-
       protected:
         /// Generator made by the last build, to tell it apart from a generator set by the user, which is ignored with a warning.
         std::shared_ptr<GraphBased::GenotypeGenerator> defaultGenerator = nullptr;

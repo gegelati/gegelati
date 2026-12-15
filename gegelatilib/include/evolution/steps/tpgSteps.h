@@ -12,6 +12,7 @@
 #include "individual.h"
 #include "metrics/metricMap.h"
 #include "evolution/module.h"
+#include "evolution/steps/logColumnStep.h"
 #include "mutation/mutator.h"
 #include "mutation/nodeTransferMutation.h"
 #include "representations/TPG.h"
@@ -123,20 +124,21 @@ namespace Evolution {
             /// Name of the created archive, an Evaluation::DataSet.
             std::string archive;
 
-            /// Requirements of the inputs stored in the archive.
-            std::vector<Dimensions::Requirement> inputRequirements;
+            /// Name of the representation whose inputs are stored in the archive, a Representations::Representation.
+            std::string representation;
 
         public:
             /**
              * \brief Constructor.
              *
              * \param[in] archive name of the created archive, an Evaluation::DataSet.
-             * \param[in] inputRequirements requirements of the inputs stored in the archive.
+             * \param[in] representation name of the representation whose inputs are stored in the archive (e.g. the TPG).
              * \param[in] name name of the step.
              */
-            CreateArchiveStep(std::string archive, std::vector<Dimensions::Requirement> inputRequirements, std::string name = "CreateArchive")
-                : Module(std::move(name)), archive{std::move(archive)}, inputRequirements{std::move(inputRequirements)}
+            CreateArchiveStep(std::string archive, std::string representation, std::string name = "CreateArchive")
+                : Module(std::move(name)), archive{std::move(archive)}, representation{std::move(representation)}
             {
+                this->require(this->representation);
                 this->provide(this->archive);
             }
 
@@ -263,6 +265,57 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+    };
+
+    /// Column of a log showing the number of vertices of the graphs of a list of roots (see getAllVertices).
+    class NbVerticesColumn : public LogColumnStep {
+        protected:
+            /// Name of the roots, a list of individuals.
+            std::string roots;
+
+        public:
+            /**
+             * \brief Constructor.
+             *
+             * \param[in] roots name of the roots, a list of individuals (e.g. the individuals of a population).
+             * \param[in] name heading of the column.
+             * \param[in] precision number of digits after the decimal point.
+             */
+            explicit NbVerticesColumn(std::string roots, std::string name = "NbVertex", int precision = 0)
+                : LogColumnStep(std::move(name), precision, std::set<std::string>{roots}), roots{std::move(roots)}
+            {
+            }
+
+            /// Inherited from LogColumnStep
+            virtual double computeValue(const EvolutionData& data) override;
+    };
+
+    /// Column of a log showing the number of members of the graphs of a list of roots: their vertices of the member representation (see getMembersOf).
+    class NbMembersColumn : public LogColumnStep {
+        protected:
+            /// Name of the roots, a list of individuals.
+            std::string roots;
+
+            /// Name of the representation of the members.
+            std::string memberRepresentation;
+
+        public:
+            /**
+             * \brief Constructor.
+             *
+             * \param[in] roots name of the roots, a list of individuals (e.g. the individuals of a population).
+             * \param[in] memberRepresentation name of the representation of the members.
+             * \param[in] name heading of the column.
+             * \param[in] precision number of digits after the decimal point.
+             */
+            NbMembersColumn(std::string roots, std::string memberRepresentation, std::string name = "NbMember", int precision = 0)
+                : LogColumnStep(std::move(name), precision, std::set<std::string>{roots, memberRepresentation}), roots{std::move(roots)},
+                  memberRepresentation{std::move(memberRepresentation)}
+            {
+            }
+
+            /// Inherited from LogColumnStep
+            virtual double computeValue(const EvolutionData& data) override;
     };
 
 }; // namespace Evolution

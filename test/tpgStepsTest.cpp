@@ -219,8 +219,9 @@ TEST_F(TPGStepsTest, protectAggregatedChains)
 
 TEST_F(TPGStepsTest, archiveIsADataOfThePopulation)
 {
-    Evolution::CreateArchiveStep create(archiveKey, {Dimensions::Requirement(Data::DataType::type<int>({2}))});
+    Evolution::CreateArchiveStep create(archiveKey, memberRep->getName());
     Evolution::UpdateArchiveStep update(roots.population, roots.trainingMetrics, Metrics::InputMetric::staticHash(), archiveKey, memberRep->getName(), 10, false);
+    EXPECT_EQ(create.requiredData(), (std::set<std::string>{memberRep->getName()}));
     EXPECT_EQ(create.providedData(), (std::set<std::string>{archiveKey}));
     EXPECT_EQ(update.requiredData().count(archiveKey), 1U);
 

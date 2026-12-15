@@ -90,7 +90,7 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     // The archive is created first, then the generator of the vertices, pointing to actions only, before the vertices.
     if(withArchive) {
         initModule.insertBefore(this->names.initPopulationStep, std::make_shared<CreateArchiveStep>(
-            this->tpgNames.archive, this->representation->getDimensionFlow().getInputDimensions(), this->tpgNames.createArchiveStep));
+            this->tpgNames.archive, this->representation->getName(), this->tpgNames.createArchiveStep));
     }
     initModule.insertBefore(this->names.initPopulationStep, std::make_shared<UpdateGeneratorStep>(
         this->names.generator, this->representation->getName(), this->memberRepresentation->getName(),
@@ -156,30 +156,13 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
     return evolutionModule;
 }
 
-double Evolution::OriginTPGEvolutionConfig::getNbVertices(const EvolutionData& data, const std::string& roots)
-{
-    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(roots);
-    return static_cast<double>(getAllVertices(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end())).size());
-}
-
-double Evolution::OriginTPGEvolutionConfig::getNbMembers(const EvolutionData& data, const std::string& roots, const std::string& memberRepresentation)
-{
-    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(roots);
-    const Representations::Representation& members = *data.get<const Representations::Representation>(memberRepresentation);
-    return static_cast<double>(getMembersOf(getAllVertices(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end())), members).size());
-}
-
 std::shared_ptr<Evolution::LogModule> Evolution::OriginTPGEvolutionConfig::buildLogModule() const
 {
     std::shared_ptr<LogModule> log = BasicEvolutionConfig::buildLogModule();
 
     // The number of vertices and of members of the graphs of the population, after its size.
-    const std::string roots = this->names.population;
-    const std::string memberRepresentation = this->memberRepresentation->getName();
-    log->insertAfter("Pop_Size", std::make_shared<LogColumnStep>("NbVertex",
-        [roots](const EvolutionData& data) { return getNbVertices(data, roots); }, 0, std::set<std::string>{roots}));
-    log->insertAfter("NbVertex", std::make_shared<LogColumnStep>("NbMember",
-        [roots, memberRepresentation](const EvolutionData& data) { return getNbMembers(data, roots, memberRepresentation); }, 0, std::set<std::string>{roots, memberRepresentation}));
+    log->insertAfter("Pop_Size", std::make_shared<NbVerticesColumn>(this->names.population));
+    log->insertAfter("NbVertex", std::make_shared<NbMembersColumn>(this->names.population, this->memberRepresentation->getName()));
     return log;
 }
 

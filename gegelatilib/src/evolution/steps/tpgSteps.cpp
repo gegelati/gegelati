@@ -119,9 +119,11 @@ void Evolution::UpdateGeneratorStep::apply(EvolutionData& data)
 
 void Evolution::CreateArchiveStep::apply(EvolutionData& data)
 {
-    // Create an empty archive. Each answer of the archive is an array with the answer of each member.
+    // Create an empty archive of the inputs of the representation. Each answer of the archive is an array with the answer of each member.
+    const std::vector<Dimensions::Requirement> inputRequirements
+        = data.get<const Representations::Representation>(this->representation)->getDimensionFlow().getInputDimensions();
     std::shared_ptr<Evaluation::DataSet> createdArchive
-        = std::make_shared<Evaluation::DataSet>(this->inputRequirements, Dimensions::Requirement(Data::DataType::type<double>({1})));
+        = std::make_shared<Evaluation::DataSet>(inputRequirements, Dimensions::Requirement(Data::DataType::type<double>({1})));
 
     // Store it.
     data.set(this->archive, std::move(createdArchive));
@@ -293,4 +295,17 @@ void Evolution::ProtectAggregatedStep::apply(EvolutionData& data)
 
     // Store the new roots.
     data.set(this->roots, std::move(remaining));
+}
+
+double Evolution::NbVerticesColumn::computeValue(const EvolutionData& data)
+{
+    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
+    return static_cast<double>(getAllVertices(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end())).size());
+}
+
+double Evolution::NbMembersColumn::computeValue(const EvolutionData& data)
+{
+    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->roots);
+    const Representations::Representation& members = *data.get<const Representations::Representation>(this->memberRepresentation);
+    return static_cast<double>(getMembersOf(getAllVertices(std::vector<std::shared_ptr<const Individual>>(list.begin(), list.end())), members).size());
 }
