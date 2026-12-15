@@ -6,22 +6,39 @@
 
 #include "representations/representation.h"
 
-void File::EvolutionLoader::loadComponents(const std::string& path, Evolution::Module& module) const
+std::shared_ptr<Evolution::Module> File::EvolutionLoader::load(const std::string& path, std::shared_ptr<Evolution::Module> module) const
 {
-    this->loadFile(path, module, true, false);
+    this->loadComponents(path, module->getData());
+    return this->loadModule(path, module);
 }
 
-std::shared_ptr<Evolution::Module> File::EvolutionLoader::loadModule(const std::string& path, Evolution::Module& module) const
+void File::EvolutionLoader::loadComponents(const std::string& path, Evolution::EvolutionData& data) const
 {
-    return this->loadFile(path, module, false, true);
+    const Json::Value file = this->readFile(path);
+    JsonParameters parameters(file, path);
+    if(!parameters.has("components")) {
+        return;
+    }
+    for(JsonParameters& component: parameters.getObjects("components")) {
+        this->buildComponent(component, data);
+    }
 }
 
-std::shared_ptr<Evolution::Module> File::EvolutionLoader::load(const std::string& path, Evolution::Module& module) const
+std::shared_ptr<Evolution::Module> File::EvolutionLoader::loadModule(const std::string& path, std::shared_ptr<Evolution::Module> module) const
 {
-    return this->loadFile(path, module, true, true);
+    const Json::Value file = this->readFile(path);
+    JsonParameters parameters = JsonParameters(file, path).getObject("module");
+    if(parameters.getString("type") != "Module") {
+        throw parameters.error("type", "expected 'Module'");
+    }
+    module->clear();
+    this->loadSteps(parameters, *module);
+    // The whole module is built: the step time columns of the logs get their steps.
+    this->logColumns.addStepTimes(*module);
+    return module;
 }
 
-std::shared_ptr<Evolution::Module> File::EvolutionLoader::loadFile(const std::string& path, Evolution::Module& module, bool readComponents, bool readModule) const
+Json::Value File::EvolutionLoader::readFile(const std::string& path) const
 {
     std::ifstream stream(path);
     if(!stream) {
@@ -31,50 +48,38 @@ std::shared_ptr<Evolution::Module> File::EvolutionLoader::loadFile(const std::st
     Json::CharReaderBuilder builder;
     builder["rejectDupKeys"] = true;
     builder["failIfExtra"] = true;
-    Json::Value root;
+    Json::Value file;
     std::string parseErrors;
-    if(!Json::parseFromStream(builder, stream, &root, &parseErrors)) {
+    if(!Json::parseFromStream(builder, stream, &file, &parseErrors)) {
         throw std::runtime_error("File::EvolutionLoader: " + path + ": " + parseErrors);
     }
-
-    try {
-        JsonParameters file(root, "");
-        // The section not read is ignored, any other key is an error.
-        for(const std::string& key: root.getMemberNames()) {
-            if(key != "components" && key != "module") {
-                throw std::runtime_error("the file: unknown setting '" + key + "'");
-            }
-        }
-
-        // Everything is built aside, then added to the module only if the whole file loads. The components are built on a copy of the
-        // data of the module, in order: a component can refer to the data of the module and to the components built before.
-        Evolution::EvolutionData components;
-        components.mergeWith(module.getData());
-        // loadComponents needs the components, load reads them if the file has some.
-        if(readComponents && (!readModule || file.has("components"))) {
-            for(JsonParameters& component: file.getObjects("components")) {
-                this->buildComponent(component, components);
-            }
-        }
-        std::shared_ptr<Evolution::Module> loaded = nullptr;
-        if(readModule) {
-            JsonParameters moduleParameters = file.getObject("module");
-            loaded = this->buildStep(moduleParameters);
-            // The whole module is built: the step time columns of the logs get their steps.
-            this->logColumns.addStepTimes(*loaded);
-            if(module.has(loaded->name())) {
-                throw std::runtime_error("module: the module '" + module.name() + "' already has a step named '" + loaded->name() + "'");
-            }
-        }
-
-        module.getData().mergeWith(components);
-        if(loaded != nullptr) {
-            module.addSubModule(loaded);
-        }
-        return loaded;
-    } catch(const std::exception& e) {
-        throw std::runtime_error("File::EvolutionLoader: " + path + ": " + e.what());
+    if(!file.isObject()) {
+        throw std::runtime_error("File::EvolutionLoader: " + path + ": the file: expected an object");
     }
+    for(const std::string& key: file.getMemberNames()) {
+        if(key != "components" && key != "module") {
+            throw std::runtime_error("File::EvolutionLoader: " + path + ": the file: unknown setting '" + key + "'");
+        }
+    }
+    return file;
+}
+
+void File::EvolutionLoader::loadSteps(JsonParameters& parameters, Evolution::Module& module) const
+{
+    module.setName(parameters.getString("name", module.name()));
+    module.setPeriod(parameters.getSize("period", module.getPeriod()));
+    if(parameters.has("initialization")) {
+        Evolution::Module& initialization = module.setInitialization();
+        for(JsonParameters& step: parameters.getObjects("initialization")) {
+            initialization.addSubModule(this->buildStep(step));
+        }
+    }
+    if(parameters.has("steps")) {
+        for(JsonParameters& step: parameters.getObjects("steps")) {
+            module.addSubModule(this->buildStep(step));
+        }
+    }
+    parameters.checkAllRead();
 }
 
 std::shared_ptr<Evolution::Module> File::EvolutionLoader::buildStep(JsonParameters& parameters) const
@@ -82,37 +87,12 @@ std::shared_ptr<Evolution::Module> File::EvolutionLoader::buildStep(JsonParamete
     if(parameters.getString("type") != "Module") {
         return this->steps.build(parameters);
     }
-
-    // Step 1: read the steps of the module, before the factory checks that every setting was read.
-    const bool hasInitialization = parameters.has("initialization");
-    std::vector<JsonParameters> initializationSteps;
-    if(hasInitialization) {
-        initializationSteps = parameters.getObjects("initialization");
-    }
-    std::vector<JsonParameters> moduleSteps;
-    if(parameters.has("steps")) {
-        moduleSteps = parameters.getObjects("steps");
-    }
-
-    // Step 2: build the module, empty.
-    std::shared_ptr<Evolution::Module> module = this->steps.build(parameters);
-
-    // Step 3: build its initialization and its steps, one by one.
-    if(hasInitialization) {
-        this->buildSteps(initializationSteps, module->setInitialization());
-    }
-    this->buildSteps(moduleSteps, *module);
+    std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>();
+    this->loadSteps(parameters, *module);
     return module;
 }
 
-void File::EvolutionLoader::buildSteps(std::vector<JsonParameters>& stepList, Evolution::Module& module) const
-{
-    for(JsonParameters& step: stepList) {
-        module.addSubModule(this->buildStep(step));
-    }
-}
-
-void File::EvolutionLoader::buildComponent(JsonParameters& parameters, Evolution::EvolutionData& components) const
+void File::EvolutionLoader::buildComponent(JsonParameters& parameters, Evolution::EvolutionData& data) const
 {
     const std::string type = parameters.getString("type");
     const bool isTemplate = (type == "MetricMapTemplate");
@@ -127,30 +107,30 @@ void File::EvolutionLoader::buildComponent(JsonParameters& parameters, Evolution
 
     if(this->selectors.has(type)) {
         const std::shared_ptr<Selection::Selector> selector = this->selectors.build(parameters);
-        this->checkNameIsFree(selector->getName(), components, parameters);
-        components.set<Selection::Selector>(selector->getName(), selector);
+        this->checkNameIsFree(selector->getName(), data, parameters);
+        data.set<Selection::Selector>(selector->getName(), selector);
     } else if(this->mutators.has(type)) {
         const std::shared_ptr<Mutation::Mutator> mutator = this->mutators.build(parameters);
-        this->checkNameIsFree(mutator->getName(), components, parameters);
-        components.set<Mutation::Mutator>(mutator->getName(), mutator);
+        this->checkNameIsFree(mutator->getName(), data, parameters);
+        data.set<Mutation::Mutator>(mutator->getName(), mutator);
     } else if(this->reproducers.has(type)) {
         const std::shared_ptr<Reproduction::Reproducer> reproducer = this->reproducers.build(parameters);
-        this->checkNameIsFree(reproducer->getName(), components, parameters);
-        components.set<Reproduction::Reproducer>(reproducer->getName(), reproducer);
+        this->checkNameIsFree(reproducer->getName(), data, parameters);
+        data.set<Reproduction::Reproducer>(reproducer->getName(), reproducer);
     } else if(this->assigners.has(type)) {
         const std::shared_ptr<FitnessAssignment::Assigner> assigner = this->assigners.build(parameters);
-        this->checkNameIsFree(assigner->getName(), components, parameters);
-        components.set<FitnessAssignment::Assigner>(assigner->getName(), assigner);
+        this->checkNameIsFree(assigner->getName(), data, parameters);
+        data.set<FitnessAssignment::Assigner>(assigner->getName(), assigner);
     } else if(isTemplate) {
         const std::string name = parameters.getString("name");
         const std::shared_ptr<Metrics::MetricMapTemplate> metricTemplate = this->createMetricMapTemplate(parameters);
-        this->checkNameIsFree(name, components, parameters);
-        components.set<Metrics::MetricMapTemplate>(name, metricTemplate);
+        this->checkNameIsFree(name, data, parameters);
+        data.set<Metrics::MetricMapTemplate>(name, metricTemplate);
     } else if(isGenerator) {
         const std::string name = parameters.getString("name");
-        const std::shared_ptr<GraphBased::GenotypeGenerator> generator = this->createGenotypeGenerator(parameters, components);
-        this->checkNameIsFree(name, components, parameters);
-        components.set<GraphBased::GenotypeGenerator>(name, generator);
+        const std::shared_ptr<GraphBased::GenotypeGenerator> generator = this->createGenotypeGenerator(parameters, data);
+        this->checkNameIsFree(name, data, parameters);
+        data.set<GraphBased::GenotypeGenerator>(name, generator);
     } else {
         std::string known;
         for(const std::vector<std::string>& types:
@@ -174,20 +154,20 @@ std::shared_ptr<Metrics::MetricMapTemplate> File::EvolutionLoader::createMetricM
     return metricTemplate;
 }
 
-std::shared_ptr<GraphBased::GenotypeGenerator> File::EvolutionLoader::createGenotypeGenerator(JsonParameters& parameters, const Evolution::EvolutionData& components) const
+std::shared_ptr<GraphBased::GenotypeGenerator> File::EvolutionLoader::createGenotypeGenerator(JsonParameters& parameters, const Evolution::EvolutionData& data) const
 {
     const std::string representationName = parameters.getString("representation");
     parameters.checkAllRead();
-    if(!components.has(representationName)) {
+    if(!data.has(representationName)) {
         throw parameters.error("representation", "no component named '" + representationName + "'");
     }
-    const std::shared_ptr<const Representations::Representation> representation = components.get<const Representations::Representation>(representationName);
+    const std::shared_ptr<const Representations::Representation> representation = data.get<const Representations::Representation>(representationName);
     return std::make_shared<GraphBased::GenotypeGenerator>(representation->getGenotypeConstraint());
 }
 
-void File::EvolutionLoader::checkNameIsFree(const std::string& name, const Evolution::EvolutionData& components, const JsonParameters& parameters) const
+void File::EvolutionLoader::checkNameIsFree(const std::string& name, const Evolution::EvolutionData& data, const JsonParameters& parameters) const
 {
-    if(components.has(name)) {
+    if(data.has(name)) {
         throw std::runtime_error(parameters.getLocation() + ": another component is named '" + name + "'");
     }
 }

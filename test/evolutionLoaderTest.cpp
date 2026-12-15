@@ -94,7 +94,7 @@ class EvolutionLoaderTest : public ::testing::Test
     }
 
     // Load a file holding the text into a module, and return the error, empty if it loads.
-    std::string loadErrorInto(const std::string& text, Evolution::Module& module)
+    std::string loadErrorInto(const std::string& text, std::shared_ptr<Evolution::Module> module)
     {
         try {
             loader.load(writeFile(text), module);
@@ -107,7 +107,7 @@ class EvolutionLoaderTest : public ::testing::Test
     // Load a file holding the text into a new module, and return the error, empty if it loads.
     std::string loadError(const std::string& text)
     {
-        return loadErrorInto(text, *makeRoot());
+        return loadErrorInto(text, makeRoot());
     }
 };
 
@@ -127,10 +127,8 @@ TEST_F(EvolutionLoaderTest, LoadsTheBasicEvolution)
     config.logOutput = nullptr;
     std::shared_ptr<Evolution::Module> expected = config.buildModule();
 
-    std::shared_ptr<Evolution::Module> loaded;
-    ASSERT_NO_THROW(loaded = loader.load(TESTS_DAT_PATH "basicEvolution.json", *root));
-    EXPECT_EQ(loaded->summary(), expected->summary());
-    EXPECT_EQ(root->find("Evolution"), loaded) << "Added to the steps of the root";
+    ASSERT_NO_THROW(loader.load(TESTS_DAT_PATH "basicEvolution.json", root));
+    EXPECT_EQ(root->summary(), expected->summary()) << "Loaded in the root itself, not in a step of the root";
 
     // Same seed, same evolution.
     CounterReset::counterReset();
@@ -157,7 +155,7 @@ TEST_F(EvolutionLoaderTest, ComponentsAndMetrics)
             {"type": "DefaultAssigner", "name": "Rewards", "metric": {"type": "RewardsMetric"}},
             {"type": "TournamentSelector", "sizeTournament": 3}
         ]
-    })"), *root);
+    })"), root->getData());
     EXPECT_EQ(root->size(), 0U) << "No step loaded";
 
     const Evolution::EvolutionData& data = root->getData();
@@ -193,9 +191,8 @@ TEST_F(EvolutionLoaderTest, LoadsTheTPGEvolution)
     config.logOutput = nullptr;
     std::shared_ptr<Evolution::Module> expected = config.buildModule();
 
-    std::shared_ptr<Evolution::Module> loaded;
-    ASSERT_NO_THROW(loaded = loader.load(TESTS_DAT_PATH "originTPGEvolution.json", *tpgRoot));
-    EXPECT_EQ(loaded->summary(), expected->summary());
+    ASSERT_NO_THROW(loader.load(TESTS_DAT_PATH "originTPGEvolution.json", tpgRoot));
+    EXPECT_EQ(tpgRoot->summary(), expected->summary());
 
     // Same seed, same evolution.
     CounterReset::counterReset();
@@ -209,7 +206,7 @@ TEST_F(EvolutionLoaderTest, LoadsTheTPGEvolution)
 
     // The archive reads the inputs of its representation when it runs: the step requires the representation.
     std::shared_ptr<Evolution::Module> archive = loader.loadModule(
-        writeFile(R"({"module": {"type": "Module", "initialization": [{"type": "CreateArchive", "archive": "a", "representation": "Graph"}]}})"), *root);
+        writeFile(R"({"module": {"type": "Module", "initialization": [{"type": "CreateArchive", "archive": "a", "representation": "Graph"}]}})"));
     EXPECT_EQ(archive->getInitialization()->find("CreateArchive")->requiredData(), (std::set<std::string>{"Graph"}));
 }
 
@@ -217,7 +214,7 @@ TEST_F(EvolutionLoaderTest, Log)
 {
     // The columns of the log of a TPG evolution, validated and tested.
     std::shared_ptr<Evolution::Module> log = loader.loadModule(writeFile(R"({
-        "module": {"type": "Log", "columns": [
+        "module": {"type": "Module", "steps": [{"type": "Log", "columns": [
             {"type": "Generation"},
             {"type": "PopulationSize", "population": "Population"},
             {"type": "NbVertices", "roots": "Population"},
@@ -231,8 +228,8 @@ TEST_F(EvolutionLoaderTest, Log)
             {"type": "TestScore", "score": "testScore"},
             {"type": "GenerationTime"},
             {"type": "TotalTime"}
-        ]}
-    })"), *root);
+        ]}]}
+    })"))->find("Log");
 
     Evolution::OriginTPGEvolutionConfig config;
     config.memberRepresentation = lgpRep;
@@ -242,16 +239,16 @@ TEST_F(EvolutionLoaderTest, Log)
 
     // The default log, with the validation and test columns, has the columns of the log of BasicLogConfig.
     std::shared_ptr<Evolution::Module> basicLog = loader.loadModule(writeFile(R"({
-        "module": {"type": "BasicLog", "name": "Basic", "validationFitness": "validationFitness", "testScore": "testScore"}
-    })"), *root);
+        "module": {"type": "Module", "steps": [{"type": "BasicLog", "name": "Basic", "validationFitness": "validationFitness", "testScore": "testScore"}]}
+    })"))->find("Basic");
     Evolution::BasicLogConfig basicConfig;
     basicConfig.name = "Basic";
     basicConfig.validationFitness = "validationFitness";
     basicConfig.testScore = "testScore";
     EXPECT_EQ(basicLog->summary(), basicConfig.buildModule()->summary());
 
-    EXPECT_NE(loadError(R"({"module": {"type": "Log", "columns": [{"type": "Fitness"}]}})")
-                  .find("module.columns[0].type: unknown log column type 'Fitness'"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [{"type": "Log", "columns": [{"type": "Fitness"}]}]}})")
+                  .find("module.steps[0].columns[0].type: unknown log column type 'Fitness'"), std::string::npos);
 }
 
 TEST_F(EvolutionLoaderTest, LogFileAndExport)
@@ -259,9 +256,9 @@ TEST_F(EvolutionLoaderTest, LogFileAndExport)
     // A log written to a file, with a separator.
     const std::filesystem::path logPath = std::filesystem::temp_directory_path() / "evolutionLoaderTest_LogFile.csv";
     writtenFiles.push_back(logPath);
-    std::shared_ptr<Evolution::Module> module = loader.loadModule(writeFile(R"({"module": {"type": "Module", "steps": [
+    loader.loadModule(writeFile(R"({"module": {"type": "Module", "steps": [
         {"type": "Log", "output": ")" + logPath.generic_string() + R"(", "separator": ";", "columns": [{"type": "Generation"}, {"type": "Generation", "name": "Again"}]}
-    ]}})"), *root);
+    ]}})"), root);
     root->evolve(2);
     std::ifstream logFile(logPath);
     std::string line;
@@ -275,14 +272,13 @@ TEST_F(EvolutionLoaderTest, LogFileAndExport)
     std::shared_ptr<Evolution::Module> exports = loader.loadModule(writeFile(R"({"module": {"type": "Module", "name": "Exports", "steps": [
         {"type": "Export", "individuals": "Population", "path": "best", "bestFitness": "trainingFitness"},
         {"type": "Export", "name": "ExportAll", "individuals": "Population", "path": "all", "oneFilePerGeneration": true}
-    ]}})"), *makeRoot());
+    ]}})"));
     EXPECT_EQ(exports->find("Export")->requiredData(), (std::set<std::string>{"Population", "trainingFitness"}));
     EXPECT_EQ(exports->find("ExportAll")->requiredData(), (std::set<std::string>{"Population"}));
 
-    EXPECT_NE(loadError(R"({"module": {"type": "BasicLog", "output": "/no/such/folder/log.csv"}})").find("cannot open /no/such/folder/log.csv"), std::string::npos);
+    EXPECT_NE(loadError(R"({"module": {"type": "Module", "steps": [{"type": "BasicLog", "output": "/no/such/folder/log.csv"}]}})").find("cannot open /no/such/folder/log.csv"), std::string::npos);
 
     // The log closes its file.
-    module.reset();
     root.reset();
 }
 
@@ -295,7 +291,7 @@ TEST_F(EvolutionLoaderTest, StepTimes)
             {"type": "Module", "name": "Second", "steps": [{"type": "Module", "name": "Nested"}]},
             {"type": "BasicLog", "stepTimes": true}
         ]}
-    })"), *root);
+    })"));
 
     // Same module in C++, timed by BasicLogConfig::addStepTimeColumns.
     std::shared_ptr<Evolution::Module> expected = std::make_shared<Evolution::Module>("Evolution");
@@ -322,7 +318,7 @@ TEST_F(EvolutionLoaderTest, StepTimes)
                 {"type": "TotalTime"}
             ]}
         ]}
-    })"), *root);
+    })"));
     const std::shared_ptr<Evolution::LogModule> customLog = custom->find<Evolution::LogModule>("Log");
     std::vector<std::string> names;
     for(const std::shared_ptr<Evolution::Module>& column: customLog->getSteps()) {
@@ -353,12 +349,12 @@ TEST_F(EvolutionLoaderTest, UserTypes)
         << "A type is registered once";
     EXPECT_TRUE(loader.mutators.has("StrongMutator"));
 
-    std::shared_ptr<Evolution::Module> module = loader.load(writeFile(R"({
+    loader.load(writeFile(R"({
         "components": [{"type": "StrongMutator"}],
         "module": {"type": "Module", "steps": [{"type": "Count", "counter": "Counter", "period": 2}]}
-    })"), *root);
+    })"), root);
     EXPECT_NE(root->getData().get<Mutation::Mutator>("StrongMutator"), nullptr) << "Stored as a Mutator";
-    EXPECT_EQ(module->find("Count")->getPeriod(), 2U);
+    EXPECT_EQ(root->find("Count")->getPeriod(), 2U);
 
     // Generations 2 and 4.
     EXPECT_EQ(*root->evolve(5).get<int>("Counter"), 2);
@@ -404,7 +400,7 @@ TEST_F(EvolutionLoaderTest, SettingErrors)
     // The error gives the file.
     const std::string path = writeFile(R"({"components": [{"type": "Tournament"}], "module": {"type": "Module"}})");
     try {
-        loader.load(path, *root);
+        loader.load(path, root);
         FAIL() << "Unknown type";
     } catch(const std::runtime_error& e) {
         EXPECT_NE(std::string(e.what()).find(path), std::string::npos) << e.what();
@@ -426,7 +422,7 @@ TEST_F(EvolutionLoaderTest, ComponentNamesAreUnique)
 
 TEST_F(EvolutionLoaderTest, FileErrors)
 {
-    EXPECT_THROW(loader.load(TESTS_DAT_PATH "noSuchFile.json", *root), std::runtime_error);
+    EXPECT_THROW(loader.load(TESTS_DAT_PATH "noSuchFile.json", root), std::runtime_error);
     EXPECT_NE(loadError(R"({"module": {"type": "Module"})"), "") << "Not valid JSON";
     EXPECT_NE(loadError(R"({"module": {"type": "Module"}} {})"), "") << "Text after the document";
     EXPECT_NE(loadError(R"({"module": {"type": "Module", "type": "Module"}})"), "") << "Key written twice";
@@ -436,32 +432,79 @@ TEST_F(EvolutionLoaderTest, FileErrors)
 TEST_F(EvolutionLoaderTest, LoadsTheSectionsSeparately)
 {
     // The components then the module of the same file, each method ignoring the other section.
-    loader.loadComponents(TESTS_DAT_PATH "basicEvolution.json", *root);
+    loader.loadComponents(TESTS_DAT_PATH "basicEvolution.json", root->getData());
     EXPECT_TRUE(root->getData().has("trainingMetricTemplate"));
     EXPECT_EQ(root->size(), 0U);
-    std::shared_ptr<Evolution::Module> loaded = loader.loadModule(TESTS_DAT_PATH "basicEvolution.json", *root);
+    loader.loadModule(TESTS_DAT_PATH "basicEvolution.json", root);
 
     std::shared_ptr<Evolution::Module> whole = makeRoot();
-    EXPECT_EQ(loaded->summary(), loader.load(TESTS_DAT_PATH "basicEvolution.json", *whole)->summary());
+    loader.load(TESTS_DAT_PATH "basicEvolution.json", whole);
+    EXPECT_EQ(root->summary(), whole->summary());
     EXPECT_EQ(root->getData().dataNames(), whole->getData().dataNames());
 
-    // Each method needs its section.
+    // The module is required, the components are optional.
     const std::string components = writeFile(R"({"components": [{"type": "Replicator"}]})");
     const std::string module = writeFile(R"({"module": {"type": "Module", "name": "Other"}})");
-    EXPECT_THROW(loader.loadModule(components, *makeRoot()), std::runtime_error);
-    EXPECT_THROW(loader.loadComponents(module, *makeRoot()), std::runtime_error);
-    EXPECT_THROW(loader.load(components, *makeRoot()), std::runtime_error) << "load needs the module";
-    EXPECT_NO_THROW(loader.load(module, *makeRoot())) << "and reads the components if any";
+    EXPECT_THROW(loader.loadModule(components, makeRoot()), std::runtime_error);
+    EXPECT_NO_THROW(loader.loadComponents(module, root->getData())) << "The components are optional";
+    EXPECT_THROW(loader.load(components, makeRoot()), std::runtime_error) << "load needs the module";
+    EXPECT_NO_THROW(loader.load(module, makeRoot())) << "and reads the components if any";
 
-    // The components are already in the module, and its steps already have the name of the module of the file.
-    EXPECT_THROW(loader.loadComponents(TESTS_DAT_PATH "basicEvolution.json", *root), std::runtime_error);
-    EXPECT_THROW(loader.loadModule(TESTS_DAT_PATH "basicEvolution.json", *root), std::runtime_error);
+    // The components are already in the module.
+    EXPECT_THROW(loader.loadComponents(TESTS_DAT_PATH "basicEvolution.json", root->getData()), std::runtime_error);
+}
 
-    // A failed load changes nothing: the components of the file are not stored.
-    std::shared_ptr<Evolution::Module> other = makeRoot();
-    const std::set<std::string> names = other->getData().dataNames();
-    EXPECT_NE(loadErrorInto(R"({"components": [{"type": "Replicator"}], "module": {"type": "Mutation"}})", *other), "");
-    EXPECT_EQ(other->getData().dataNames(), names);
-    EXPECT_EQ(other->size(), 0U);
+TEST_F(EvolutionLoaderTest, LoadOverridesTheModule)
+{
+    const std::string first = writeFile(R"({
+        "components": [{"type": "TruncationSelector"}],
+        "module": {"type": "Module", "name": "First", "period": 2,
+                   "initialization": [{"type": "Module", "name": "Init"}], "steps": [{"type": "Module", "name": "A"}, {"type": "Module", "name": "B"}]}
+    })");
+    loader.load(first, root);
+    EXPECT_EQ(root->name(), "First");
+    EXPECT_EQ(root->getPeriod(), 2U);
+    EXPECT_EQ(root->size(), 2U);
+    ASSERT_NE(root->getInitialization(), nullptr);
+    root->evolve(1);
+
+    // The steps and the initialization are replaced, the data are kept.
+    loader.load(writeFile(R"({
+        "components": [{"type": "Replicator"}],
+        "module": {"type": "Module", "steps": [{"type": "Module", "name": "B"}]}
+    })"), root);
+    EXPECT_EQ(root->size(), 1U);
+    EXPECT_TRUE(root->has("B"));
+    EXPECT_EQ(root->getInitialization(), nullptr);
+    EXPECT_EQ(root->name(), "First") << "Not given by the file";
+    EXPECT_EQ(root->getPeriod(), 2U) << "Not given by the file";
+    EXPECT_TRUE(root->getData().has("TruncationSelector"));
+    EXPECT_TRUE(root->getData().has("Replicator"));
+    EXPECT_EQ(root->getData().get<Evaluation::Problem>(problem->getName()), problem);
+    EXPECT_THROW(root->runGenerations(1), std::runtime_error) << "The new steps are not initialized";
+
+    EXPECT_NE(loadErrorInto(R"({"module": {"type": "BasicLog"}})", root).find("module.type: expected 'Module'"), std::string::npos);
+}
+
+TEST_F(EvolutionLoaderTest, LoadsANewModule)
+{
+    const std::string path = writeFile(R"({
+        "components": [{"type": "TruncationSelector"}],
+        "module": {"type": "Module", "name": "New", "steps": [{"type": "Module", "name": "A"}]}
+    })");
+
+    std::shared_ptr<Evolution::Module> module = loader.loadModule(path);
+    EXPECT_EQ(module->name(), "New");
+    EXPECT_TRUE(module->has("A"));
+    EXPECT_FALSE(module->getData().has("TruncationSelector"));
+
+    std::shared_ptr<Evolution::Module> whole = loader.load(path);
+    EXPECT_TRUE(whole->has("A"));
+    EXPECT_TRUE(whole->getData().has("TruncationSelector"));
+
+    // The new module is added explicitly, with its components.
+    root->addSubModule(whole);
+    EXPECT_EQ(root->find("New"), whole);
+    EXPECT_TRUE(root->getData().has("TruncationSelector"));
 }
 

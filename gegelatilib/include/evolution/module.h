@@ -226,6 +226,15 @@ namespace Evolution {
             Module& remove(const std::string& removed);
 
             /**
+             * \brief Remove all the steps of this module and its initialization, e.g. to fill it again. Its data, its name and its period are kept.
+             *
+             * The module must be initialized again by evolve before running more generations.
+             *
+             * \return the module, to chain calls.
+             */
+            Module& clear();
+
+            /**
              * \brief Return the step of this module with a name, the nested modules not searched.
              *
              * \param[in] name name of the step.

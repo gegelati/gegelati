@@ -47,7 +47,8 @@ namespace File {
      *
      * The file is loaded into a module, whose data hold what the file cannot build, set in C++ before: the problem, the representations
      * (an LGP needs its instructions), a novelty assigner and its descriptor... The file refers to them by their names in the data.
-     * The components of the file are stored in the data of the module, and the module of the file is added to its steps.
+     * The file overrides the steps and the initialization of the module. Its components are added to the data of the module, in which their
+     * names must be free.
      * Lambda steps are added to the loaded module (see Evolution::Module::insertAfter).
      *
      * \code
@@ -56,8 +57,8 @@ namespace File {
      * root->getData().set<const Representations::Representation>("LGP", representation);
      *
      * File::EvolutionLoader loader;
-     * loader.loadComponents("components.json", *root);
-     * std::shared_ptr<Evolution::Module> evolution = loader.loadModule("evolution.json", *root);
+     * loader.load("evolution.json", root);
+     * root->addSubModule(loader.loadModule("log.json")); // Without a module given, a new one is returned.
      * root->evolve(100, seed);
      * \endcode
      *
@@ -105,86 +106,80 @@ namespace File {
         virtual ~EvolutionLoader() = default;
 
         /**
-         * \brief Build the components of a file and store them in the data of a module.
+         * \brief Build the components of a file and store them in some data.
          *
-         * The section "module" of the file, if any, is ignored. Nothing is stored if the file cannot be loaded.
+         * The section "module" of the file is ignored. Nothing is stored if the file has no section "components".
          *
          * \param[in] path path of the JSON file.
-         * \param[in,out] module the module receiving the components.
-         * \throw std::runtime_error if the file cannot be read, if it is not valid JSON, if it has no section "components", if an object
-         * of the file is wrong (unknown type, missing, unknown or wrong setting), or if a component has the name of a data of the module.
-         * The error gives the path of the file and the location of the object, e.g. "components[3]".
+         * \param[in,out] data the data receiving the components, e.g. the data of a module.
+         * \throw std::runtime_error if the file cannot be read, if an object of the file is wrong, or if a
+         * component has the name of a data already stored. The error gives the location of the object, after its path, e.g. "components[3]".
          */
-        void loadComponents(const std::string& path, Evolution::Module& module) const;
+        void loadComponents(const std::string& path, Evolution::EvolutionData& data) const;
 
         /**
-         * \brief Build the module of a file and add it to the steps of a module.
+         * \brief Load the module of a file into a module, replacing its steps and its initialization.
          *
-         * The section "components" of the file, if any, is ignored. Nothing is added if the file cannot be loaded.
-         * The data required by the steps are checked when the module evolves (see Evolution::Module::evolve).
+         * The name and the period are replaced if the file gives them. The section "components" of the file, if any, is ignored.
+         * The module may be partially loaded if an error is thrown.
          *
          * \param[in] path path of the JSON file.
-         * \param[in,out] module the module receiving the module of the file, whose data hold the components.
-         * \return the module of the file, e.g. to add lambda steps.
-         * \throw std::runtime_error if the file cannot be read, if it is not valid JSON, if it has no section "module", if an object
-         * of the file is wrong (unknown type, missing, unknown or wrong setting), or if the module already has a step with the name of the
-         * module of the file. The error gives the path of the file and the location of the object, e.g. "module.steps[3]".
+         * \param[in] module the module to fill, a new one by default.
+         * \return the module.
+         * \throw std::runtime_error if the file cannot be read, if it has no section "module" of type "Module", or if an object of the file
+         * is wrong. The error gives the location of the object, after its path, e.g. "module.steps[3]".
          */
-        std::shared_ptr<Evolution::Module> loadModule(const std::string& path, Evolution::Module& module) const;
+        std::shared_ptr<Evolution::Module> loadModule(const std::string& path, std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>()) const;
 
         /**
-         * \brief Load the components of a file, if it has some, then its module into a module, see loadComponents and loadModule.
-         *
-         * Nothing is stored or added if the file cannot be loaded.
+         * \brief Load the components of a file, if it has some, into the data of a module, then its module, see loadComponents and loadModule.
          *
          * \param[in] path path of the JSON file.
-         * \param[in,out] module the module receiving the components and the module of the file.
-         * \return the module of the file.
+         * \param[in] module the module to fill, a new one by default.
+         * \return the module.
          * \throw std::runtime_error if the file cannot be loaded, see loadComponents and loadModule.
          */
-        std::shared_ptr<Evolution::Module> load(const std::string& path, Evolution::Module& module) const;
+        std::shared_ptr<Evolution::Module> load(const std::string& path, std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>()) const;
 
       private:
         /**
-         * \brief Load the sections of a file into a module, see load.
+         * \brief Read a JSON file and check its sections.
          *
          * \param[in] path path of the JSON file.
-         * \param[in,out] module the module receiving the sections.
-         * \param[in] readComponents indicates if the section "components" is loaded (required if the module is not read), ignored otherwise.
-         * \param[in] readModule indicates if the section "module" is loaded, ignored otherwise.
-         * \return the module of the file, null if not read.
+         * \return the content of the file.
+         * \throw std::runtime_error if the file cannot be read, if it is not valid JSON, or if it has an unknown section.
          */
-        std::shared_ptr<Evolution::Module> loadFile(const std::string& path, Evolution::Module& module, bool readComponents, bool readModule) const;
+        Json::Value readFile(const std::string& path) const;
 
         /**
-         * \brief Build a component with the factory of its type, and store it in the components.
+         * \brief Build a component with the factory of its type, and store it in the data.
          *
          * \param[in] parameters the settings, with the type of the component.
-         * \param[in,out] components the data with the components already built, receiving the new one.
+         * \param[in,out] data the data receiving the component.
          * \throw std::runtime_error if the type is unknown or registered in several factories, if a setting is missing, unknown or wrong,
          * or if a data has its name.
          */
-        void buildComponent(JsonParameters& parameters, Evolution::EvolutionData& components) const;
+        void buildComponent(JsonParameters& parameters, Evolution::EvolutionData& data) const;
+
+        /**
+         * \brief Set the name, the period, the initialization and the steps of a module without steps from its settings.
+         *
+         * \param[in] parameters the settings of the module, its type already read.
+         * \param[in,out] module the filled module.
+         * \throw std::runtime_error if a step cannot be built, or if a setting is unknown or wrong.
+         */
+        void loadSteps(JsonParameters& parameters, Evolution::Module& module) const;
 
         /**
          * \brief Build a step with the step factory, called once per step of the file.
          *
-         * A step of type "Module" is built empty by the factory, then its initialization and its steps are built here, one by one.
+         * A step of type "Module" is built here, with the steps it holds (see loadSteps).
          *
          * \param[in] parameters the settings, with the type of the step.
          * \return the step.
          * \throw std::runtime_error if the type is unknown, if a setting is missing, unknown or wrong, or if the builder returns null.
          */
         std::shared_ptr<Evolution::Module> buildStep(JsonParameters& parameters) const;
-
-        /**
-         * \brief Build a list of steps and add them to a module.
-         *
-         * \param[in] stepList the settings of the steps.
-         * \param[in,out] module the module receiving the steps (e.g. the initialization of a module).
-         * \throw std::runtime_error if a step cannot be built.
-         */
-        void buildSteps(std::vector<JsonParameters>& stepList, Evolution::Module& module) const;
 
         /**
          * \brief Create a MetricMapTemplate from its settings: metrics (list of metrics).
@@ -199,21 +194,21 @@ namespace File {
          * \brief Create a GenotypeGenerator from its settings: representation (name of a representation in the data).
          *
          * \param[in] parameters the settings of the generator, its name already read.
-         * \param[in] components the data with the components already built.
+         * \param[in] data the data holding the representation.
          * \return the generator.
          * \throw std::runtime_error if the representation is not in the data, or if a setting is missing, unknown or wrong.
          */
-        std::shared_ptr<GraphBased::GenotypeGenerator> createGenotypeGenerator(JsonParameters& parameters, const Evolution::EvolutionData& components) const;
+        std::shared_ptr<GraphBased::GenotypeGenerator> createGenotypeGenerator(JsonParameters& parameters, const Evolution::EvolutionData& data) const;
 
         /**
          * \brief Check that no data has the name of a new component.
          *
          * \param[in] name name of the component.
-         * \param[in] components the data with the components already built.
+         * \param[in] data the data receiving the component.
          * \param[in] parameters the settings of the component, for the location of the error.
          * \throw std::runtime_error if a data has the name.
          */
-        void checkNameIsFree(const std::string& name, const Evolution::EvolutionData& components, const JsonParameters& parameters) const;
+        void checkNameIsFree(const std::string& name, const Evolution::EvolutionData& data, const JsonParameters& parameters) const;
     };
 
 }; // namespace File

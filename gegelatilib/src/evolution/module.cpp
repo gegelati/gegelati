@@ -150,6 +150,14 @@ Evolution::Module& Evolution::Module::remove(const std::string& removed)
     return *this;
 }
 
+Evolution::Module& Evolution::Module::clear()
+{
+    this->steps.clear();
+    this->initialization = nullptr;
+    this->initialized = false;
+    return *this;
+}
+
 std::set<std::string> Evolution::Module::requiredData() const
 {
     if(this->steps.empty()) {
