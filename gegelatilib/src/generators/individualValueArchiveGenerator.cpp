@@ -1,6 +1,8 @@
 #include "generators/individualValueArchiveGenerator.h"
 
-#include <set>
+#include <algorithm>
+#include <numeric>
+#include <vector>
 
 #include "individual.h"
 
@@ -19,21 +21,16 @@ Data::DataValue Generators::IndividualValueArchiveGenerator::mutate(const Data::
         this->representation->detectIntronNodes(*genotype);
 
         // Answers of the archive equal, so far, to the answers of the mutated genotype.
-        std::set<size_t> remainingAnswers;
-        for(size_t idxAnswer = 0; idxAnswer < nbAnswers; idxAnswer++) {
-            remainingAnswers.insert(idxAnswer);
-        }
+        std::vector<size_t> remainingAnswers(nbAnswers);
+        std::iota(remainingAnswers.begin(), remainingAnswers.end(), 0);
 
         for(size_t idxInput = 0; idxInput < this->archive->size() && !remainingAnswers.empty(); idxInput++) {
             double currentOutput = this->representation->execute(*genotype, this->archive->getInputsAt(idxInput)).getScalar<double>();
             auto archiveOutputs = this->archive->getOutputAt(idxInput).getData<double>();
-            for(auto it = remainingAnswers.begin(); it != remainingAnswers.end();) {
-                if(currentOutput == archiveOutputs[*it]) {
-                    it++;
-                } else {
-                    it = remainingAnswers.erase(it);
-                }
-            }
+            remainingAnswers.erase(
+                std::remove_if(remainingAnswers.begin(), remainingAnswers.end(),
+                               [&](size_t idxAnswer) { return currentOutput != archiveOutputs[idxAnswer]; }),
+                remainingAnswers.end());
         }
 
         isUnique = remainingAnswers.empty();
