@@ -50,6 +50,7 @@ void Program::ProgramExecutionEngine::executeCurrentLine()
 
     double result = instruction.execute(operands);
 
+    // Output registers
     this->registers.setDataAt(typeid(double), line.getDestinationIndex(),
                               result);
 }
