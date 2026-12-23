@@ -133,7 +133,7 @@ TEST_F(SampledInputMetricTest, probabilityOfRecording) {
 }
 
 TEST_F(SampledInputMetricTest, drawsSeededWithTheHash) {
-    // The same evaluation records the same inputs.
+    // The same evaluation of an individual records the same inputs.
     Metrics::SampledInputMetric first(0.5, 0);
     Metrics::SampledInputMetric second(0.5, 0);
     extractSteps(first, 42, 200);
@@ -156,6 +156,28 @@ TEST_F(SampledInputMetricTest, drawsSeededWithTheHash) {
     std::unique_ptr<Metrics::Metric> clone = first.cloneEmptyPtr();
     extractSteps(*clone, 42, 200);
     EXPECT_EQ(recordedSteps(dynamic_cast<const Metrics::InputMetric&>(*clone)), recordedSteps(first));
+}
+
+TEST_F(SampledInputMetricTest, drawsSeededWithTheIndividual) {
+    const std::shared_ptr<const Individual> firstIndividual = individual;
+    auto rep = std::make_shared<Representations::FakeRepresentation>(problem->getInputDimensions(), problem->getOutputDimension());
+    const std::shared_ptr<Individual> otherIndividual = std::make_shared<Individual>(
+        rep, GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0})));
+    ASSERT_NE(otherIndividual->getIndividualID(), firstIndividual->getIndividualID());
+
+    // Two individuals record different inputs of the same evaluation.
+    Metrics::SampledInputMetric first(0.5, 0);
+    extractSteps(first, 42, 200);
+    individual = otherIndividual;
+    Metrics::SampledInputMetric other(0.5, 0);
+    extractSteps(other, 42, 200);
+    EXPECT_NE(recordedSteps(other), recordedSteps(first));
+
+    // Only the ID matters: with the same one, the same inputs are recorded.
+    otherIndividual->setIndividualID(firstIndividual->getIndividualID());
+    Metrics::SampledInputMetric sameID(0.5, 0);
+    extractSteps(sameID, 42, 200);
+    EXPECT_EQ(recordedSteps(sameID), recordedSteps(first));
 }
 
 TEST_F(SampledInputMetricTest, drawsSeededWithTheSeed) {

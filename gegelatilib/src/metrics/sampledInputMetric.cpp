@@ -2,6 +2,7 @@
 
 #include <typeindex>
 
+#include "individual.h"
 #include "util/hash.h"
 
 std::unique_ptr<Metrics::Metric> Metrics::SampledInputMetric::cloneEmptyPtr() const
@@ -11,10 +12,12 @@ std::unique_ptr<Metrics::Metric> Metrics::SampledInputMetric::cloneEmptyPtr() co
 
 void Metrics::SampledInputMetric::extractBeforeExecution(const uint64_t& hash, const Individual& individual, const std::vector<Data::DataValue>& inputs, const Evaluation::Problem& problem)
 {
-    // The draws of an evaluation depend on its hash and on the seed. The seed 0 leaves the hash as it is; the other seeds are
-    // spread over all the bits (multiplied by the golden ratio), so that two seeds do not give the same draws on nearby hashes.
+    // The draws of an evaluation depend on its hash, on the individual and on the seed. Individuals evaluated on the same inputs (e.g. the
+    // samples of a prediction problem) thus record different ones. The seed 0 changes nothing; the other seeds are spread over all the
+    // bits (multiplied by the golden ratio), so that two seeds do not give the same draws on nearby hashes.
     if(!this->isSeeded) {
-        this->rng.setSeed(hash ^ (this->seed * 0x9E3779B97F4A7C15ULL));
+        Util::Hash<uint64_t> hasher;
+        this->rng.setSeed(hash ^ hasher(individual.getIndividualID()) ^ (this->seed * 0x9E3779B97F4A7C15ULL));
         this->isSeeded = true;
     }
 
