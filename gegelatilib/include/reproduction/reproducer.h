@@ -34,7 +34,9 @@
 
         /**
          * \brief Create offspring from parents.
-         * 
+         *
+         * The parents of each offspring must be set with Individual::setParentIDs.
+         *
          * \param[in] parents the parents reproduced
          * \param[in] nbOffspring the number of offspring created.
          * \param[in] rng Random Number Generator.

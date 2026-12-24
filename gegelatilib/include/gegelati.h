@@ -54,6 +54,7 @@
 #include <constraints/unconstrainedData.h>
 
 // Generators
+#include <generators/closestRelativeGenerator.h>
 #include <generators/dataValueGenerator.h>
 #include <generators/individualValueArchiveGenerator.h>
 #include <generators/individualValueGenerator.h>
@@ -102,6 +103,7 @@
 #include <evolution/steps/selectStep.h>
 #include <evolution/steps/testBestStep.h>
 #include <evolution/steps/tpgSteps.h>
+#include <evolution/steps/updateLineageStep.h>
 #include <evolution/steps/updatePotentialNodesStep.h>
 
 // File
@@ -174,6 +176,7 @@
 #include <util/genericComparator.h>
 #include <util/hash.h>
 #include <util/individualUtils.h>
+#include <util/lineage.h>
 #include <util/stopwatch.h>
 #include <util/timestamp.h>
 

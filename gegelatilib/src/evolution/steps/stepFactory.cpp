@@ -17,6 +17,7 @@
 #include "evolution/steps/selectStep.h"
 #include "evolution/steps/testBestStep.h"
 #include "evolution/steps/tpgSteps.h"
+#include "evolution/steps/updateLineageStep.h"
 #include "evolution/steps/updatePotentialNodesStep.h"
 
 // The settings are named as the parameters of the C++ constructors, with the same defaults.
@@ -66,7 +67,12 @@ void Evolution::StepFactory::registerDefaultTypes()
         return std::make_unique<UpdatePotentialNodesStep>(
             parameters.getString("individuals"), parameters.getString("mutator"), parameters.getString("name", "UpdatePotentialNodes"));
     });
-    this->add("TestBest", [](File::JsonParameters& parameters) {
+    this->add("UpdateLineage", [](File::JsonParameters& parameters) {
+        return std::make_unique<UpdateLineageStep>(
+            parameters.getString("lineage"), parameters.getStrings("individuals"), parameters.getString("representation"),
+            parameters.getString("name", "UpdateLineage"));
+    });
+    this->add("TestBest",[](File::JsonParameters& parameters) {
         return std::make_unique<TestBestStep>(
             parameters.getString("individuals"), parameters.getString("fitness"), parameters.getString("problem"),
             parameters.getSize("nbIterations"), parameters.getBool("render"), parameters.getString("score"),

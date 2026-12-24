@@ -5,6 +5,7 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <vector>
  
 #include "graphBased/genotype.h"
 #include "representations/representation.h"
@@ -28,6 +29,9 @@ protected:
 
     /// Unique ID of the individual.
     uint64_t individualID;
+
+    /// IDs of the individuals this one was reproduced from, empty if it was not reproduced.
+    std::vector<uint64_t> parentIDs;
 
     /// \brief Define if the genotype is valid for the representation
     bool valid = false;
@@ -90,6 +94,18 @@ public:
      * \param[in] newID the new integer ID to set to the Individual.
      */
     virtual void setIndividualID(size_t newID);
+
+    /**
+     * \brief Get the IDs of the individuals this one was reproduced from, empty if it was not reproduced.
+     */
+    virtual const std::vector<uint64_t>& getParentIDs() const;
+
+    /**
+     * \brief Set the parents of the individual. It is done by the reproducer creating it: a clone or a new genotype does not change them.
+     *
+     * \param[in] parentIDs the IDs of the individuals this one was reproduced from.
+     */
+    virtual void setParentIDs(std::vector<uint64_t> parentIDs);
 
     // Disable copying to avoid accidental copies (use references or pointers instead).
     Individual(const Individual&) = delete;

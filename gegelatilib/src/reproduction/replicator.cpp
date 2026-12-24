@@ -11,7 +11,9 @@ std::vector<std::shared_ptr<Individual>> Reproduction::Replicator::reproduce(
     std::vector<std::shared_ptr<Individual>> offspring;
     offspring.reserve(nbOffspring);
     for(size_t idx = 0; idx < nbOffspring; idx++) {
-        offspring.push_back(parents.at(rng.uniformSample<size_t>(0, parents.size() - 1)).get()->cloneSharedPtr());
+        const Individual& parent = *parents.at(rng.uniformSample<size_t>(0, parents.size() - 1));
+        offspring.push_back(parent.cloneSharedPtr());
+        offspring.back()->setParentIDs({parent.getIndividualID()});
     }
     return offspring;
 }

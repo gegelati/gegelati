@@ -40,6 +40,7 @@ TEST(ReplicationTest, reproduce)
         bool isIndiv1 = (genotypeCreated == genotype1);
         bool isIndiv2 = (genotypeCreated == genotype2);
         ASSERT_TRUE(isIndiv1 || isIndiv2) << "Should be one of the two";
+        ASSERT_EQ((*it)->getParentIDs(), (std::vector<uint64_t>{parents.at(isIndiv1 ? 0 : 1)->getIndividualID()}));
         nbIndiv1 += isIndiv1;
         nbIndiv2 += isIndiv2;
     }

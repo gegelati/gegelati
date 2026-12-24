@@ -7,6 +7,7 @@
 #include "evolution/originTPGEvolutionConfig.h"
 #include "evolution/steps/mutateStep.h"
 #include "evolution/steps/tpgSteps.h"
+#include "evolution/steps/updateLineageStep.h"
 #include "evolution/steps/updatePotentialNodesStep.h"
 #include "generators/listUniformGenerator.h"
 #include "generators/numericUniformGenerator.h"
@@ -21,6 +22,7 @@
 
 #include "learn/fakeRepresentation.h"
 #include "util/counterReset.h"
+#include "util/lineage.h"
 
 namespace {
     // Node bidding with the member for a destination which is either an action or a vertex.
@@ -436,6 +438,34 @@ TEST_F(TPGStepsTest, updateGeneratorStepWithMemberGenerator)
             ASSERT_EQ(mutated.getScalar<std::shared_ptr<const Individual>>()->getGenotype().getNodeGroup(0).getSize(), 4U);
         }
     }
+}
+
+TEST_F(TPGStepsTest, updateLineageStep)
+{
+    Evolution::UpdateLineageStep update("Lineage", {"Members", roots.population}, memberRep->getName());
+    EXPECT_EQ(update.requiredData(), (std::set<std::string>{"Members", roots.population, memberRep->getName()}));
+    EXPECT_EQ(update.providedData(), (std::set<std::string>{"Lineage"}));
+
+    // The member is used by a root, but it is not in the population of members anymore.
+    const std::shared_ptr<Individual> child = std::make_shared<Individual>(memberRep);
+    child->setParentIDs({member->getIndividualID()});
+    Evolution::EvolutionData data = makeData({makeLeaf(rep, member)});
+    data.set(memberRep->getName(), std::shared_ptr<const Representations::Representation>(memberRep));
+    data.set("Members", std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{child}));
+    update.apply(data);
+    const std::shared_ptr<Util::Lineage> lineage = data.get<Util::Lineage>("Lineage");
+    EXPECT_EQ(lineage->getDistances(member->getIndividualID()).at(child->getIndividualID()), 1);
+
+    // The child died, the member is still used. The root is not in the family tree, which is updated in place.
+    data.set("Members", std::make_shared<std::vector<std::shared_ptr<Individual>>>());
+    update.apply(data);
+    EXPECT_EQ(data.get<Util::Lineage>("Lineage"), lineage);
+    EXPECT_EQ(lineage->getDistances(member->getIndividualID()).size(), 1U);
+
+    // No root uses the member anymore.
+    setRoots(data, {});
+    update.apply(data);
+    EXPECT_THROW(lineage->getDistances(member->getIndividualID()), std::out_of_range);
 }
 
 TEST_F(TPGStepsTest, transferWithoutPotentialNodes)

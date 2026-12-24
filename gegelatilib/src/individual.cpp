@@ -35,8 +35,17 @@ void Individual::setIndividualID(size_t newID)
     if (newID >= INDIVIDUAL_COUNTER_ID) {
         INDIVIDUAL_COUNTER_ID = newID + 1;
     }
-}        
+}
 
+const std::vector<uint64_t>& Individual::getParentIDs() const
+{
+    return this->parentIDs;
+}
+
+void Individual::setParentIDs(std::vector<uint64_t> parentIDs)
+{
+    this->parentIDs = std::move(parentIDs);
+}
 
 
 
