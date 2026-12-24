@@ -605,7 +605,7 @@ TEST_F(EvolutionAlgorithmTest, originTPGSettingsAreChecked) {
     EXPECT_EQ(stepNames(*evolutionModule->getInitialization()),
         (std::vector<std::string>{"CreateArchive", "UpdateGenerator", "InitPopulation", "InitialEvaluation", "TrainingFitness", "ProtectAggregated", "UpdateArchive"}));
     EXPECT_EQ(stepNames(*evolutionModule),
-        (std::vector<std::string>{"ParentSelection", "Reproduction", "UpdateGenerator", "UpdatePotentialNodes", "Mutation", "TrainingEvaluation", "TrainingFitness", "SurvivorSelection",
+        (std::vector<std::string>{"ParentSelection", "Reproduction", "UpdateGenerator", "UpdatePotentialNodes", "Mutation", "ConcatCandidates", "TrainingEvaluation", "TrainingFitness", "SurvivorSelection",
                                   "ProtectAggregated", "UpdateArchive", "Log"}));
     evolutionModule->evolve(3, 4);
 

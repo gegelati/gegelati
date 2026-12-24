@@ -7,6 +7,7 @@
 #include "evolution/steps/assignFitnessStep.h"
 #include "evolution/steps/evaluateStep.h"
 #include "evolution/steps/initPopulationStep.h"
+#include "evolution/steps/concatIndividualsStep.h"
 #include "evolution/steps/mutateStep.h"
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
@@ -169,7 +170,7 @@ std::shared_ptr<Evolution::Module> Evolution::BasicEvolutionConfig::makeValidati
 
     std::shared_ptr<Module> validation = std::make_shared<Module>(name);
     validation->addSubModule(std::make_shared<EvaluateStep>(
-        std::vector<std::string>{this->names.population}, this->names.validationMetrics, problemName,
+        this->names.population, this->names.validationMetrics, problemName,
         this->names.validationMetricTemplate, this->nbValidationIterations, Evaluation::Mode::VALIDATION, this->nbThreads,
         this->names.validationEvaluationStep));
     validation->addSubModule(std::make_shared<AssignFitnessStep>(
@@ -195,7 +196,7 @@ std::shared_ptr<Evolution::Module> Evolution::BasicEvolutionConfig::buildModule(
         this->names.generator, this->names.initPopulationStep));
 
     initModule.addSubModule(std::make_shared<EvaluateStep>(
-        std::vector<std::string>{this->names.population},
+        this->names.population,
         this->names.trainingMetrics, this->problem->getName(), this->names.trainingMetricTemplate,
         this->nbTrainingIterations, Evaluation::Mode::TRAINING, this->nbThreads, this->names.initialEvaluationStep));
 
@@ -219,7 +220,7 @@ std::shared_ptr<Evolution::Module> Evolution::BasicEvolutionConfig::buildModule(
 
     // Parent selection
     evolutionModule->addSubModule(std::make_shared<SelectStep>(
-        std::vector<std::string>{this->names.population}, parentFitnessName,
+        this->names.population, parentFitnessName,
         this->parentSelection->getName(), this->nbOffspring,
         this->names.parents, this->names.parentSelectionStep));
 
@@ -231,9 +232,13 @@ std::shared_ptr<Evolution::Module> Evolution::BasicEvolutionConfig::buildModule(
     evolutionModule->addSubModule(std::make_shared<MutateStep>(
         this->names.offspring, this->mutation->getName(), this->names.generator, this->nbThreads, this->names.mutationStep));
 
+    // Concatenation of the population and its offspring
+    evolutionModule->addSubModule(std::make_shared<ConcatIndividualsStep>(
+        std::vector<std::string>{this->names.population, this->names.offspring}, this->names.candidates, false, this->names.concatCandidatesStep));
+
     // Evaluation
     evolutionModule->addSubModule(std::make_shared<EvaluateStep>(
-        std::vector<std::string>{this->names.population, this->names.offspring},
+        this->names.candidates,
         this->names.trainingMetrics, this->problem->getName(), this->names.trainingMetricTemplate, this->nbTrainingIterations,
         Evaluation::Mode::TRAINING, this->nbThreads, this->names.trainingEvaluationStep));
 
@@ -243,7 +248,7 @@ std::shared_ptr<Evolution::Module> Evolution::BasicEvolutionConfig::buildModule(
 
     // Surviving selection
     evolutionModule->addSubModule(std::make_shared<SelectStep>(
-        std::vector<std::string>{this->names.population, this->names.offspring},
+        this->names.candidates,
         this->names.trainingFitness, this->survivingSelection->getName(), this->sizePopulation,
         this->names.population, this->names.survivorSelectionStep));
 

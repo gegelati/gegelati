@@ -19,6 +19,7 @@
 #include "evolution/steps/evaluateStep.h"
 #include "evolution/steps/initPopulationStep.h"
 #include "evolution/steps/lambdaStep.h"
+#include "evolution/steps/concatIndividualsStep.h"
 #include "evolution/steps/mutateStep.h"
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
@@ -131,7 +132,7 @@ class ModuleTest : public ::testing::Test
     // Evaluate the individuals of a population and compute their fitness, see initPopulation.
     void evaluatePopulation(Evolution::EvolutionData& data, const Evolution::BasicEvolutionConfig::Names& population) const
     {
-        Evolution::EvaluateStep({population.population}, population.trainingMetrics, problem->getName(), metricTemplateKey, 2).apply(data);
+        Evolution::EvaluateStep(population.population, population.trainingMetrics, problem->getName(), metricTemplateKey, 2).apply(data);
         Evolution::AssignFitnessStep(population.trainingMetrics, population.trainingFitness, assignerKey).apply(data);
     }
 };
@@ -170,7 +171,7 @@ TEST_F(ModuleTest, summary)
     const std::string summary = evolutionModule->summary();
     // Each step with its numeric parameters only.
     for(const std::string& text: {"InitPopulation (10 individuals)", "InitialEvaluation (3 iterations, 1 thread(s))", "ParentSelection (10 selected)",
-                                  "Reproduction (10 offspring)", "Mutation (1 thread(s))", "TrainingEvaluation (3 iterations, 1 thread(s))",
+                                  "Reproduction (10 offspring)", "Mutation (1 thread(s))", "ConcatCandidates", "TrainingEvaluation (3 iterations, 1 thread(s))",
                                   "SurvivorSelection (10 selected)", "ValidationEvaluation (2 iterations, 1 thread(s))", "ValidationFitness"}) {
         EXPECT_NE(summary.find(text), std::string::npos) << text << "\n" << summary;
     }
@@ -248,7 +249,7 @@ TEST_F(ModuleTest, insertSecondMutation)
     (*evolutionModule)
         .insertAfter("Mutation", secondMutation)
         .insertAfter("SecondMutation", std::make_shared<Evolution::LambdaStep>("Count", [&nbCalls](Evolution::EvolutionData&) { nbCalls++; }));
-    ASSERT_EQ(evolutionModule->size(), 8) << "The preset is one step holding the steps of a generation";
+    ASSERT_EQ(evolutionModule->size(), 9) << "The preset is one step holding the steps of a generation";
 
     Evolution::EvolutionData& data = evolutionModule->evolve(5, 4);
     EXPECT_EQ(nbCalls, 5U);
@@ -414,29 +415,60 @@ TEST_F(ModuleTest, selectionIsGeneric)
     auto c = std::make_shared<Individual>(lgpRep);
     auto other = std::make_shared<Individual>(lgpRep);
     const std::string listA("A");
-    const std::string listB("B");
+    const std::string candidates("Candidates");
     const std::string fitness("Fitness");
     const std::string selected("Selected");
     data.set(listA, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{c, a}));
-    data.set(listB, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{b}));
+    data.set(candidates, std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{c, a, b}));
     data.set(fitness, std::make_shared<std::map<uint64_t, double>>(std::map<uint64_t, double>{
         {a->getIndividualID(), 3.0}, {b->getIndividualID(), 2.0}, {c->getIndividualID(), 1.0}, {other->getIndividualID(), 10.0}}));
     data.set("TruncationSelector", std::shared_ptr<Selection::Selector>(std::make_shared<Selection::TruncationSelector>()));
     data.set("RandomSelector", std::shared_ptr<Selection::Selector>(std::make_shared<Selection::RandomSelector>(true)));
 
     // The best candidates are kept once each, ordered by ID: the fitness of non candidates is ignored.
-    Evolution::SelectStep best({listA, listB}, fitness, "TruncationSelector", 2, selected, "Best");
+    Evolution::SelectStep best(candidates, fitness, "TruncationSelector", 2, selected, "Best");
     EXPECT_EQ(best.name(), "Best");
-    EXPECT_EQ(best.requiredData(), (std::set<std::string>{listA, listB, fitness, "TruncationSelector"}));
+    EXPECT_EQ(best.requiredData(), (std::set<std::string>{candidates, fitness, "TruncationSelector"}));
     best.apply(data);
     EXPECT_EQ(*data.get<std::vector<std::shared_ptr<Individual>>>(selected), (std::vector<std::shared_ptr<Individual>>{a, b}));
 
-    // A selection can replace one of its candidate lists, and keep duplicates.
-    Evolution::SelectStep withDuplicates({listA}, fitness, "RandomSelector", 5, listA);
+    // A selection can replace its candidates, and keep duplicates.
+    Evolution::SelectStep withDuplicates(listA, fitness, "RandomSelector", 5, listA);
     EXPECT_EQ(withDuplicates.name(), "Select");
     withDuplicates.apply(data);
     EXPECT_EQ(data.get<std::vector<std::shared_ptr<Individual>>>(listA)->size(), 5U);
-    EXPECT_THROW(Evolution::SelectStep({}, fitness, "TruncationSelector", 2, selected), std::runtime_error);
+}
+
+TEST_F(ModuleTest, concatIndividualsStep)
+{
+    Evolution::EvolutionData data;
+    auto a = std::make_shared<Individual>(lgpRep);
+    auto b = std::make_shared<Individual>(lgpRep);
+    auto c = std::make_shared<Individual>(lgpRep);
+    data.set("A", std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{c, a}));
+    data.set("B", std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{b, a}));
+
+    // The order of the lists and the duplicates are kept, and the concatenated lists do not change.
+    Evolution::ConcatIndividualsStep concat({"A", "B"}, "Result");
+    EXPECT_EQ(concat.name(), "ConcatIndividuals");
+    EXPECT_EQ(concat.requiredData(), (std::set<std::string>{"A", "B"}));
+    EXPECT_EQ(concat.providedData(), (std::set<std::string>{"Result"}));
+    concat.apply(data);
+    EXPECT_EQ(*data.get<std::vector<std::shared_ptr<Individual>>>("Result"), (std::vector<std::shared_ptr<Individual>>{c, a, b, a}));
+    EXPECT_EQ(*data.get<std::vector<std::shared_ptr<Individual>>>("A"), (std::vector<std::shared_ptr<Individual>>{c, a}));
+    EXPECT_EQ(*data.get<std::vector<std::shared_ptr<Individual>>>("B"), (std::vector<std::shared_ptr<Individual>>{b, a}));
+
+    // Each individual is kept once, at its first position, even if it is several times in the same list.
+    data.set("Twice", std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{b, b}));
+    Evolution::ConcatIndividualsStep({"A", "Twice", "B"}, "Unique", true).apply(data);
+    EXPECT_EQ(*data.get<std::vector<std::shared_ptr<Individual>>>("Unique"), (std::vector<std::shared_ptr<Individual>>{c, a, b}));
+
+    // The result can replace one of the concatenated lists.
+    Evolution::ConcatIndividualsStep({"B", "A"}, "A").apply(data);
+    EXPECT_EQ(*data.get<std::vector<std::shared_ptr<Individual>>>("A"), (std::vector<std::shared_ptr<Individual>>{b, a, c, a}));
+
+    EXPECT_THROW(Evolution::ConcatIndividualsStep({"A", "Unknown"}, "Result").apply(data), std::runtime_error);
+    EXPECT_THROW(Evolution::ConcatIndividualsStep(std::vector<std::string>{}, "Result"), std::runtime_error);
 }
 
 TEST_F(ModuleTest, loggerColumns)
@@ -561,8 +593,8 @@ TEST_F(ModuleTest, stepsOfThePreset)
     const Evolution::BasicEvolutionConfig::Names population;
     const auto evaluation = evolutionModule->find<Evolution::EvaluateStep>("TrainingEvaluation");
     EXPECT_EQ(evaluation->getNbIterations(), 3U);
-    EXPECT_EQ(evaluation->getEvaluated(), (std::vector<std::string>{population.population, population.offspring}));
-    EXPECT_EQ(evolutionModule->getInitialization()->find<Evolution::EvaluateStep>("InitialEvaluation")->getEvaluated(), (std::vector<std::string>{population.population}));
+    EXPECT_EQ(evaluation->getEvaluated(), population.candidates);
+    EXPECT_EQ(evolutionModule->getInitialization()->find<Evolution::EvaluateStep>("InitialEvaluation")->getEvaluated(), population.population);
     EXPECT_EQ(evaluation->getMetrics(), (population.trainingMetrics));
     EXPECT_EQ(evaluation->getMetricTemplate(), (population.trainingMetricTemplate));
     EXPECT_TRUE(evolutionModule->getInitialization()->has("TrainingFitness"));
@@ -685,19 +717,21 @@ namespace {
         const std::string prefix = population.population + ".";
         auto assign = std::make_shared<Evolution::AssignFitnessStep>(population.trainingMetrics, population.trainingFitness, "DefaultAssigner", prefix + "Fitness");
         init.addSubModule(std::make_shared<Evolution::InitPopulationStep>(population.population, representation, size, "PointMutator", population.generator, prefix + "Init"));
-        init.addSubModule(std::make_shared<Evolution::EvaluateStep>(std::vector<std::string>{population.population}, population.trainingMetrics, problem, "RewardsTemplate", 2,
+        init.addSubModule(std::make_shared<Evolution::EvaluateStep>(population.population, population.trainingMetrics, problem, "RewardsTemplate", 2,
                                                                     Evaluation::Mode::TRAINING, 1, prefix + "Evaluation"));
         init.addSubModule(assign);
 
-        evolutionModule.addSubModule(std::make_shared<Evolution::SelectStep>(std::vector<std::string>{population.population}, population.trainingFitness,
+        evolutionModule.addSubModule(std::make_shared<Evolution::SelectStep>(population.population, population.trainingFitness,
                                                                              "RandomSelector", nbOffspring, population.parents, prefix + "ParentSelection"));
         evolutionModule.addSubModule(std::make_shared<Evolution::ReproduceStep>(population.parents, "Replicator", nbOffspring, population.offspring, prefix + "Reproduction"));
         evolutionModule.addSubModule(std::make_shared<Evolution::MutateStep>(population.offspring, "PointMutator", population.generator, 1, prefix + "Mutation"));
-        evolutionModule.addSubModule(std::make_shared<Evolution::EvaluateStep>(std::vector<std::string>{population.population, population.offspring},
+        evolutionModule.addSubModule(std::make_shared<Evolution::ConcatIndividualsStep>(std::vector<std::string>{population.population, population.offspring},
+                                                                            population.candidates, false, prefix + "ConcatCandidates"));
+        evolutionModule.addSubModule(std::make_shared<Evolution::EvaluateStep>(population.candidates,
                                                                                population.trainingMetrics, problem, "RewardsTemplate", 2, Evaluation::Mode::TRAINING, 1,
                                                                                prefix + "Evaluation"));
         evolutionModule.addSubModule(assign);
-        evolutionModule.addSubModule(std::make_shared<Evolution::SelectStep>(std::vector<std::string>{population.population, population.offspring},
+        evolutionModule.addSubModule(std::make_shared<Evolution::SelectStep>(population.candidates,
                                                                              population.trainingFitness, "TruncationSelector", size, population.population,
                                                                              prefix + "SurvivorSelection"));
         return assign;
@@ -712,6 +746,7 @@ TEST_F(ModuleTest, twoPopulations)
     populationA.population = "A";
     populationA.parents = "A.parents";
     populationA.offspring = "A.offspring";
+    populationA.candidates = "A.candidates";
     populationA.trainingMetrics = "A.trainingMetrics";
     populationA.trainingFitness = "A.trainingFitness";
     populationA.generator = "A.generator";
@@ -719,6 +754,7 @@ TEST_F(ModuleTest, twoPopulations)
     populationB.population = "B";
     populationB.parents = "B.parents";
     populationB.offspring = "B.offspring";
+    populationB.candidates = "B.candidates";
     populationB.trainingMetrics = "B.trainingMetrics";
     populationB.trainingFitness = "B.trainingFitness";
     populationB.generator = "B.generator";
@@ -771,6 +807,7 @@ TEST_F(ModuleTest, presetsShareARoot)
     first.names.population = "First";
     first.names.parents = "First.parents";
     first.names.offspring = "First.offspring";
+    first.names.candidates = "First.candidates";
     first.names.trainingMetrics = "First.trainingMetrics";
     first.names.trainingFitness = "First.trainingFitness";
     first.names.generator = "First.generator";
@@ -781,6 +818,7 @@ TEST_F(ModuleTest, presetsShareARoot)
     second.names.population = "Second";
     second.names.parents = "Second.parents";
     second.names.offspring = "Second.offspring";
+    second.names.candidates = "Second.candidates";
     second.names.trainingMetrics = "Second.trainingMetrics";
     second.names.trainingFitness = "Second.trainingFitness";
     second.names.generator = "Second.generator";
@@ -839,6 +877,7 @@ TEST_F(ModuleTest, evolutionAddedLater)
     first.names.population = "First";
     first.names.parents = "First.parents";
     first.names.offspring = "First.offspring";
+    first.names.candidates = "First.candidates";
     first.names.trainingMetrics = "First.trainingMetrics";
     first.names.trainingFitness = "First.trainingFitness";
     first.names.generator = "First.generator";
@@ -857,6 +896,7 @@ TEST_F(ModuleTest, evolutionAddedLater)
     second.names.population = "Second";
     second.names.parents = "Second.parents";
     second.names.offspring = "Second.offspring";
+    second.names.candidates = "Second.candidates";
     second.names.trainingMetrics = "Second.trainingMetrics";
     second.names.trainingFitness = "Second.trainingFitness";
     second.names.generator = "Second.generator";
@@ -1039,14 +1079,15 @@ TEST_F(ModuleTest, evaluateStep)
     const auto offspring = population.offspring;
     const auto metrics = population.trainingMetrics;
 
-    Evolution::EvaluateStep step({population.population, offspring}, metrics, problem->getName(), metricTemplateKey, 2, Evaluation::Mode::VALIDATION, 3);
+    Evolution::ConcatIndividualsStep({population.population, offspring}, population.candidates).apply(data);
+    Evolution::EvaluateStep step(population.candidates, metrics, problem->getName(), metricTemplateKey, 2, Evaluation::Mode::VALIDATION, 3);
     EXPECT_EQ(step.name(), "Evaluate");
-    EXPECT_EQ(step.requiredData(), (std::set<std::string>{population.population, offspring, problem->getName(), metricTemplateKey}));
+    EXPECT_EQ(step.requiredData(), (std::set<std::string>{population.candidates, problem->getName(), metricTemplateKey}));
     EXPECT_EQ(step.providedData(), (std::set<std::string>{metrics}));
     EXPECT_EQ(step.details(), "2 iterations, 3 thread(s)");
     ASSERT_NO_THROW(step.apply(data));
 
-    // Metrics of the individuals of both lists, constant and mutable, indexed by ID.
+    // Metrics of the individuals of both concatenated lists, indexed by ID.
     const std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>& results = *data.get<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>(metrics);
     EXPECT_EQ(results.size(), 15U);
     for(std::string& list: std::vector<std::string>{population.population, offspring}) {
@@ -1262,6 +1303,7 @@ TEST_F(ModuleTest, presetRunEveryOtherGeneration)
     first.names.population = "First";
     first.names.parents = "First.parents";
     first.names.offspring = "First.offspring";
+    first.names.candidates = "First.candidates";
     first.names.trainingMetrics = "First.trainingMetrics";
     first.names.trainingFitness = "First.trainingFitness";
     first.names.generator = "First.generator";
@@ -1271,6 +1313,7 @@ TEST_F(ModuleTest, presetRunEveryOtherGeneration)
     second.names.population = "Second";
     second.names.parents = "Second.parents";
     second.names.offspring = "Second.offspring";
+    second.names.candidates = "Second.candidates";
     second.names.trainingMetrics = "Second.trainingMetrics";
     second.names.trainingFitness = "Second.trainingFitness";
     second.names.generator = "Second.generator";
@@ -1370,7 +1413,7 @@ TEST_F(ModuleTest, componentsCanBeNamed)
     EXPECT_EQ(streamed.str(), "Small / AverageOutputs") << "Streaming an object writes its name, not its details";
 
     // The steps read the components by their names.
-    Evolution::SelectStep small({"A"}, "fitness", "Small", 2, "B");
+    Evolution::SelectStep small("A", "fitness", "Small", 2, "B");
     EXPECT_EQ(small.requiredData().count("Small"), 1U);
 }
 
@@ -1461,6 +1504,7 @@ TEST_F(ModuleTest, namesAreSettings)
     evolution.names.population = "Pool";
     evolution.names.parents = "Pool.parents";
     evolution.names.offspring = "Pool.offspring";
+    evolution.names.candidates = "Pool.candidates";
     evolution.names.trainingMetrics = "Pool.trainingMetrics";
     evolution.names.trainingFitness = "Pool.trainingFitness";
     evolution.names.generator = "Pool.generator";

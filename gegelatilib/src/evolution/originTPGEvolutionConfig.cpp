@@ -116,7 +116,7 @@ std::shared_ptr<Evolution::Module> Evolution::OriginTPGEvolutionConfig::buildMod
         data.set(this->tpgNames.archiveMetricTemplate, std::move(archiveMetricTemplate));
 
         initModule.replace(this->names.initialEvaluationStep, std::make_shared<EvaluateStep>(
-            std::vector<std::string>{this->names.population},
+            this->names.population,
             this->names.trainingMetrics, this->problem->getName(), this->tpgNames.archiveMetricTemplate,
             this->nbTrainingIterations, Evaluation::Mode::TRAINING, this->nbThreads, this->names.initialEvaluationStep));
     }

@@ -397,8 +397,11 @@ TEST_F(EvolutionLoaderTest, SettingErrors)
                   .find("components[0].RandomSelector.replacement: expected true or false"), std::string::npos);
     EXPECT_NE(loadError(R"({"components": [{"DefaultAssigner": {"metric": {"SampledInputMetric": {"probability": 0.5}}}}], "module": {}})")
                   .find("components[0].DefaultAssigner.metric.SampledInputMetric.maxInputs: missing setting"), std::string::npos);
-    EXPECT_NE(loadError(R"({"module": {"steps": [{"Evaluate": {"evaluated": ["Population"], "metrics": "m", "problem": "p",
+    EXPECT_NE(loadError(R"({"module": {"steps": [{"Evaluate": {"evaluated": "Population", "metrics": "m", "problem": "p",
                   "metricTemplate": "t", "nbIterations": 1, "mode": "train"}}]}})").find("module.steps[0].Evaluate.mode: expected TRAINING, VALIDATION or TESTING"), std::string::npos);
+
+    EXPECT_NE(loadError(R"({"module": {"steps": [{"ConcatIndividuals": {"lists": ["A", "B"], "result": "C", "unique": "yes"}}]}})")
+                  .find("module.steps[0].ConcatIndividuals.unique: expected true or false"), std::string::npos);
 
     // The error gives the file.
     const std::string path = writeFile(R"({"components": ["Tournament"], "module": {}})");

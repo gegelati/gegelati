@@ -280,6 +280,7 @@ TEST_F(PopulationDotImporterTest, evolutionContinuedAfterImport)
     cutData.set(cutConfig.names.population, std::make_shared<std::vector<std::shared_ptr<Individual>>>(File::PopulationDotImporter::read(file, representations)));
 
     // The fitness of the population is by ID: the imported population is evaluated again, with the evaluations of the 10th generation.
+    cutEvolution->find(cutConfig.names.concatCandidatesStep)->apply(cutData);
     cutEvolution->find(cutConfig.names.trainingEvaluationStep)->apply(cutData);
     cutEvolution->find(cutConfig.names.trainingFitnessStep)->apply(cutData);
 

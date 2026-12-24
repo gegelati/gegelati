@@ -12,11 +12,8 @@ void Evolution::SelectStep::apply(EvolutionData& data)
 {
     // Get the data: the candidates indexed by ID, their fitness, and the selector.
     std::unordered_map<uint64_t, std::shared_ptr<Individual>> index;
-    for(const std::string& candidate: this->candidates) {
-        const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(candidate);
-        for(const std::shared_ptr<Individual>& individual: individuals) {
-            index.emplace(individual->getIndividualID(), individual);
-        }
+    for(const std::shared_ptr<Individual>& individual: *data.get<std::vector<std::shared_ptr<Individual>>>(this->candidates)) {
+        index.emplace(individual->getIndividualID(), individual);
     }
     const std::map<uint64_t, double>& fitnessValues = *data.get<std::map<uint64_t, double>>(this->fitness);
     Selection::Selector& usedSelector = *data.get<Selection::Selector>(this->selector);

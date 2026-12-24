@@ -38,7 +38,7 @@ namespace Evolution {
      * \endcode
      *
      * Initialization steps: InitPopulation, InitialEvaluation, TrainingFitness (then InitValidation).
-     * Generation steps: (ParentFitness), ParentSelection, Reproduction, Mutation, TrainingEvaluation, TrainingFitness,
+     * Generation steps: (ParentFitness), ParentSelection, Reproduction, Mutation, ConcatCandidates, TrainingEvaluation, TrainingFitness,
      * SurvivorSelection, then Validation (ValidationEvaluation and ValidationFitness) if validation iterations are requested,
      * TestBest if addTest, and Log.
      * The steps of the generation are a module named by names.evolution, whose initialization is the initialization steps
@@ -75,6 +75,9 @@ namespace Evolution {
 
             /// Data: the offspring created at each generation.
             std::string offspring = "Offspring";
+
+            /// Data: the population and its offspring, concatenated to be evaluated together, and among which the survivors are selected.
+            std::string candidates = "Candidates";
 
             /// Data: the metrics of the training evaluations.
             std::string trainingMetrics = "trainingMetrics";
@@ -127,10 +130,13 @@ namespace Evolution {
             /// Step mutating the offspring.
             std::string mutationStep = "Mutation";
 
-            /// Step evaluating the individuals and the offspring in training mode.
+            /// Step concatenating the population and the offspring into the candidates.
+            std::string concatCandidatesStep = "ConcatCandidates";
+
+            /// Step evaluating the candidates in training mode.
             std::string trainingEvaluationStep = "TrainingEvaluation";
 
-            /// Step selecting the survivors.
+            /// Step selecting the survivors among the candidates.
             std::string survivorSelectionStep = "SurvivorSelection";
 
             /// Step evaluating the individuals in validation mode.

@@ -19,8 +19,8 @@ namespace Evolution {
      */
     class EvaluateStep : public Module {
         protected:
-            /// Names of the lists of evaluated individuals.
-            std::vector<std::string> evaluated;
+            /// Name of the evaluated individuals, a list of individuals.
+            std::string evaluated;
 
             /// Name of the measured metrics.
             std::string metrics;
@@ -44,7 +44,7 @@ namespace Evolution {
             /**
              * \brief Constructor.
              *
-             * \param[in] evaluated names of the lists of evaluated individuals (list of individuals or list of mutable individuals).
+             * \param[in] evaluated name of the evaluated individuals, a list of individuals (see ConcatIndividualsStep to evaluate several lists).
              * \param[in] metrics name of the measured metrics, a metrics map.
              * \param[in] problem name of the problem in which the individuals are evaluated, stored in the data as an Evaluation::Problem.
              * \param[in] metricTemplate name of the metrics measured during the evaluations, stored in the data as a Metrics::MetricMapTemplate.
@@ -53,22 +53,20 @@ namespace Evolution {
              * \param[in] nbThreads maximum number of threads evaluating the individuals (see Evaluation::evaluateIndividuals).
              * \param[in] name name of the step (e.g. "ValidationEvaluation").
              */
-            EvaluateStep(std::vector<std::string> evaluated, std::string metrics, std::string problem,
+            EvaluateStep(std::string evaluated, std::string metrics, std::string problem,
                          std::string metricTemplate, size_t nbIterations,
                          Evaluation::Mode mode = Evaluation::Mode::TRAINING, size_t nbThreads = 1, std::string name = "Evaluate")
                 : Module(std::move(name)), evaluated{std::move(evaluated)}, metrics{std::move(metrics)}, problem{std::move(problem)},
                   metricTemplate{std::move(metricTemplate)}, nbIterations{nbIterations}, mode{mode}, nbThreads{nbThreads}
             {
-                for(const std::string& key: this->evaluated) {
-                    this->require(key);
-                }
+                this->require(this->evaluated);
                 this->require(this->problem);
                 this->require(this->metricTemplate);
                 this->provide(this->metrics);
             }
 
-            /// Return the names of the lists of evaluated individuals.
-            const std::vector<std::string>& getEvaluated() const { return this->evaluated; }
+            /// Return the name of the evaluated individuals.
+            const std::string& getEvaluated() const { return this->evaluated; }
 
             /// Return the name of the measured metrics.
             const std::string& getMetrics() const { return this->metrics; }

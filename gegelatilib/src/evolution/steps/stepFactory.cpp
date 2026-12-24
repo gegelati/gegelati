@@ -12,6 +12,7 @@
 #include "evolution/steps/logColumnFactory.h"
 #include "evolution/steps/logColumnStep.h"
 #include "evolution/steps/logModule.h"
+#include "evolution/steps/concatIndividualsStep.h"
 #include "evolution/steps/mutateStep.h"
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
@@ -39,7 +40,7 @@ void Evolution::StepFactory::registerDefaultTypes()
     });
     this->add("Evaluate", [](File::JsonParameters& parameters) {
         return std::make_unique<EvaluateStep>(
-            parameters.getStrings("evaluated"), parameters.getString("metrics"), parameters.getString("problem"),
+            parameters.getString("evaluated"), parameters.getString("metrics"), parameters.getString("problem"),
             parameters.getString("metricTemplate"), parameters.getSize("nbIterations"), readMode(parameters),
             parameters.getSize("nbThreads", 1), parameters.getString("name", "Evaluate"));
     });
@@ -50,7 +51,7 @@ void Evolution::StepFactory::registerDefaultTypes()
     });
     this->add("Select", [](File::JsonParameters& parameters) {
         return std::make_unique<SelectStep>(
-            parameters.getStrings("candidates"), parameters.getString("fitness"), parameters.getString("selector"),
+            parameters.getString("candidates"), parameters.getString("fitness"), parameters.getString("selector"),
             parameters.getSize("nbSelected"), parameters.getString("selected"), parameters.getString("name", "Select"));
     });
     this->add("Reproduce", [](File::JsonParameters& parameters) {
@@ -63,13 +64,18 @@ void Evolution::StepFactory::registerDefaultTypes()
             parameters.getString("individuals"), parameters.getString("mutator"), parameters.getString("generator"),
             parameters.getSize("nbThreads", 1), parameters.getString("name", "Mutate"));
     });
+    this->add("ConcatIndividuals", [](File::JsonParameters& parameters) {
+        return std::make_unique<ConcatIndividualsStep>(
+            parameters.getStrings("lists"), parameters.getString("result"), parameters.getBool("unique", false),
+            parameters.getString("name", "ConcatIndividuals"));
+    });
     this->add("UpdatePotentialNodes", [](File::JsonParameters& parameters) {
         return std::make_unique<UpdatePotentialNodesStep>(
             parameters.getString("individuals"), parameters.getString("mutator"), parameters.getString("name", "UpdatePotentialNodes"));
     });
     this->add("UpdateLineage", [](File::JsonParameters& parameters) {
         return std::make_unique<UpdateLineageStep>(
-            parameters.getString("lineage"), parameters.getStrings("individuals"), parameters.getString("representation"),
+            parameters.getString("lineage"), parameters.getString("individuals"), parameters.getString("representation"),
             parameters.getString("name", "UpdateLineage"));
     });
     this->add("TestBest",[](File::JsonParameters& parameters) {

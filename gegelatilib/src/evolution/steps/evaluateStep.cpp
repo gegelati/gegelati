@@ -10,12 +10,9 @@ std::string Evolution::EvaluateStep::details() const
 
 void Evolution::EvaluateStep::apply(EvolutionData& data)
 {
-    // Get the data. The evaluated lists are evaluated together, as individuals that cannot be modified.
-    std::vector<std::shared_ptr<const Individual>> individuals;
-    for(const std::string& key: this->evaluated) {
-        const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(key);
-        individuals.insert(individuals.end(), list.begin(), list.end());
-    }
+    // Get the data. The individuals are evaluated as individuals that cannot be modified.
+    const std::vector<std::shared_ptr<Individual>>& list = *data.get<std::vector<std::shared_ptr<Individual>>>(this->evaluated);
+    const std::vector<std::shared_ptr<const Individual>> individuals(list.begin(), list.end());
     Evaluation::Problem& usedProblem = *data.get<Evaluation::Problem>(this->problem);
     const std::shared_ptr<Metrics::MetricMapTemplate> usedTemplate = data.get<Metrics::MetricMapTemplate>(this->metricTemplate);
 

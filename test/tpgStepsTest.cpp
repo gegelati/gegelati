@@ -5,6 +5,7 @@
 #include "evolution/basicEvolutionConfig.h"
 #include "evolution/module.h"
 #include "evolution/originTPGEvolutionConfig.h"
+#include "evolution/steps/concatIndividualsStep.h"
 #include "evolution/steps/mutateStep.h"
 #include "evolution/steps/tpgSteps.h"
 #include "evolution/steps/updateLineageStep.h"
@@ -442,8 +443,10 @@ TEST_F(TPGStepsTest, updateGeneratorStepWithMemberGenerator)
 
 TEST_F(TPGStepsTest, updateLineageStep)
 {
-    Evolution::UpdateLineageStep update("Lineage", {"Members", roots.population}, memberRep->getName());
-    EXPECT_EQ(update.requiredData(), (std::set<std::string>{"Members", roots.population, memberRep->getName()}));
+    // The living individuals are the members and the roots.
+    Evolution::ConcatIndividualsStep concat({"Members", roots.population}, "Living");
+    Evolution::UpdateLineageStep update("Lineage", "Living", memberRep->getName());
+    EXPECT_EQ(update.requiredData(), (std::set<std::string>{"Living", memberRep->getName()}));
     EXPECT_EQ(update.providedData(), (std::set<std::string>{"Lineage"}));
 
     // The member is used by a root, but it is not in the population of members anymore.
@@ -452,18 +455,21 @@ TEST_F(TPGStepsTest, updateLineageStep)
     Evolution::EvolutionData data = makeData({makeLeaf(rep, member)});
     data.set(memberRep->getName(), std::shared_ptr<const Representations::Representation>(memberRep));
     data.set("Members", std::make_shared<std::vector<std::shared_ptr<Individual>>>(std::vector<std::shared_ptr<Individual>>{child}));
+    concat.apply(data);
     update.apply(data);
     const std::shared_ptr<Util::Lineage> lineage = data.get<Util::Lineage>("Lineage");
     EXPECT_EQ(lineage->getDistances(member->getIndividualID()).at(child->getIndividualID()), 1);
 
     // The child died, the member is still used. The root is not in the family tree, which is updated in place.
     data.set("Members", std::make_shared<std::vector<std::shared_ptr<Individual>>>());
+    concat.apply(data);
     update.apply(data);
     EXPECT_EQ(data.get<Util::Lineage>("Lineage"), lineage);
     EXPECT_EQ(lineage->getDistances(member->getIndividualID()).size(), 1U);
 
     // No root uses the member anymore.
     setRoots(data, {});
+    concat.apply(data);
     update.apply(data);
     EXPECT_THROW(lineage->getDistances(member->getIndividualID()), std::out_of_range);
 }
