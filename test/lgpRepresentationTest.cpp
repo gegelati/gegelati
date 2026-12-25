@@ -45,6 +45,7 @@
 #include "representations/LGP.h"
 #include "activationFunctions/argMax.h"
 #include "activationFunctions/tanh.h"
+#include "generators/numericGaussianGenerator.h"
 #include "graphBased/genotypeGenerator.h"
 #include "mutation/pointMutator.h"
 
@@ -325,6 +326,31 @@ TEST_F(LGPRepresentationTest, evolutionOfTheWeights)
         ASSERT_TRUE(representation.isValid(*mutated));
         EXPECT_TRUE(mutated->getNodeGroup(1) != genotype->getNodeGroup(1));
         genotype = std::move(mutated);
+    }
+}
+
+TEST_F(LGPRepresentationTest, gaussianMutationOfTheWeights)
+{
+    // The instructions keep their default generator, the weights have a Gaussian one.
+    const Representations::LGP representation({inputType}, Data::DataType::type<double>({2}), set, Data::DataType::type<double>({1}), 2, 5, "LGP", "#922DB4", 4);
+    const std::unique_ptr<GraphBased::GenotypeGenerator> naive = representation.getGenotypeConstraint().makeGenerator();
+    GraphBased::NodeGenerator weights;
+    weights.addGenerator(Generators::NumericGaussianGenerator<double>(-1.0, 1.0, 0.001));
+    GraphBased::GenotypeGenerator generator;
+    generator.addNodeGenerator(naive->getNodeGeneratorAt(0), naive->getMutationRangeAt(0));
+    generator.addFixRangeNodeGenerator(weights, 4);
+
+    const Mutation::PointMutator mutator(1.0, 0.5, 0.5, 0.0);
+    RNG::RNG rng;
+    const std::unique_ptr<GraphBased::Genotype> genotype = mutator.initRandomGenotype(generator, rng);
+    const std::unique_ptr<GraphBased::Genotype> mutated = mutator.mutateGenotype(*genotype, generator, rng);
+    ASSERT_TRUE(representation.isValid(*genotype));
+    ASSERT_TRUE(representation.isValid(*mutated));
+    for(size_t idx = 0; idx < 4; idx++) {
+        const double before = genotype->getNodeGroup(1).getNode(idx).getValue(0).getScalar<double>();
+        const double after = mutated->getNodeGroup(1).getNode(idx).getValue(0).getScalar<double>();
+        EXPECT_NE(after, before);
+        EXPECT_NEAR(after, before, 0.01) << "The weight is adjusted, not drawn again";
     }
 }
 

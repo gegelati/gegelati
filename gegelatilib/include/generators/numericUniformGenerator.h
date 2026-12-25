@@ -10,7 +10,7 @@ namespace Generators {
      */
     template <typename T>
     class NumericUniformGenerator : public DataValueGenerator {
-        private:
+        protected:
             /// \brief Lowest value generated.
             T min;
             /// \brief Highest value generated.

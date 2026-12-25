@@ -1,3 +1,4 @@
+#include <cmath>
 #include <gtest/gtest.h>
 
 #include <memory>
@@ -10,6 +11,7 @@
 #include "generators/individualValueGenerator.h"
 #include "generators/listUniformGenerator.h"
 #include "generators/multiGenerator.h"
+#include "generators/numericGaussianGenerator.h"
 #include "generators/numericUniformGenerator.h"
 #include "graphBased/genotypeConstraint.h"
 #include "graphBased/nodeConstraint.h"
@@ -38,6 +40,47 @@ TEST(NumericUniformGeneratorTest, initializeMutateAndClone)
 
     const double sampled = Generators::NumericUniformGenerator<double>(1.5, 3.5).initialize(rng).getScalar<double>();
     EXPECT_TRUE(sampled >= 1.5 && sampled <= 3.5) << sampled;
+}
+
+TEST(NumericGaussianGeneratorTest, mutatesByGaussianChanges)
+{
+    RNG::RNG rng;
+    const Generators::NumericGaussianGenerator<double> generator(-10.0, 10.0, 0.1);
+    const std::unique_ptr<Generators::DataValueGenerator> clone = generator.cloneUniquePtr();
+    const Data::DataValue current = Data::DataValue::scalar<double>(2.0);
+
+    // The changes have the requested mean and standard deviation, also with a clone.
+    for(const Generators::DataValueGenerator* tested: std::vector<const Generators::DataValueGenerator*>{&generator, clone.get()}) {
+        const size_t nbSamples = 20000;
+        double sum = 0.0;
+        double sumSquares = 0.0;
+        for(size_t idx = 0; idx < nbSamples; idx++) {
+            const double change = tested->mutate(current, rng).getScalar<double>() - 2.0;
+            sum += change;
+            sumSquares += change * change;
+        }
+        EXPECT_NEAR(sum / nbSamples, 0.0, 0.005);
+        EXPECT_NEAR(std::sqrt(sumSquares / nbSamples), 0.1, 0.005);
+    }
+    EXPECT_EQ(current.getScalar<double>(), 2.0) << "The current value is not modified";
+}
+
+TEST(NumericGaussianGeneratorTest, staysInTheBounds)
+{
+    RNG::RNG rng;
+    const Generators::NumericGaussianGenerator<float> generator(-1.0f, 1.0f, 5.0f);
+    bool isMaxReached = false;
+    for(size_t idx = 0; idx < 200; idx++) {
+        const float created = generator.initialize(rng).getScalar<float>();
+        ASSERT_TRUE(created >= -1.0f && created <= 1.0f) << created;
+        const float mutated = generator.mutate(Data::DataValue::scalar<float>(created), rng).getScalar<float>();
+        ASSERT_TRUE(mutated >= -1.0f && mutated <= 1.0f) << mutated;
+        isMaxReached = isMaxReached || mutated == 1.0f;
+    }
+    EXPECT_TRUE(isMaxReached) << "A value out of the bounds is replaced by the nearest bound";
+
+    EXPECT_THROW(Generators::NumericGaussianGenerator<double>(-1.0, 1.0, 0.0), std::invalid_argument);
+    EXPECT_THROW(Generators::NumericGaussianGenerator<double>(-1.0, 1.0, -0.1), std::invalid_argument);
 }
 
 TEST(ListUniformGeneratorTest, initializeAndClone)

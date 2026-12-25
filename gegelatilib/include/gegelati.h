@@ -60,6 +60,7 @@
 #include <generators/individualValueGenerator.h>
 #include <generators/listUniformGenerator.h>
 #include <generators/multiGenerator.h>
+#include <generators/numericGaussianGenerator.h>
 #include <generators/numericUniformGenerator.h>
 
 // Activation functions

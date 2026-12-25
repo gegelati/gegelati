@@ -35,6 +35,9 @@
 
 #include "rng/rng.h"
 
+#include <cmath>
+#include <limits>
+
 void RNG::RNG::setSeed(uint64_t seed)
 {
     this->engine->seed(seed);
@@ -56,4 +59,13 @@ double RNG::RNG::getDouble(double min, double max)
 {
     uniform_real_distribution<double> distribution(min, max);
     return distribution(*this->engine);
+}
+
+double RNG::RNG::getGaussian(double mean, double standardDeviation)
+{
+    // The first number cannot be zero: its logarithm would be infinite.
+    const double pi = 3.14159265358979323846;
+    const double radius = std::sqrt(-2.0 * std::log(this->getDouble(std::numeric_limits<double>::min(), 1.0)));
+    const double angle = 2.0 * pi * this->getDouble(0.0, 1.0);
+    return mean + standardDeviation * radius * std::cos(angle);
 }

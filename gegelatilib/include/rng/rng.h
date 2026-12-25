@@ -47,7 +47,8 @@ namespace RNG {
      * used in the TPG framework.
      *
      * This class currently provides a wrapper around the mt19937_64 engine
-     * and all methods generating random numbers adopt a uniform distribution.
+     * and all methods generating random numbers adopt a uniform distribution,
+     * except getGaussian.
      */
     class RNG
     {
@@ -110,6 +111,16 @@ namespace RNG {
          * \return an uniformely selected value between min and max includes.
          */
         double getDouble(double min, double max);
+
+        /**
+         * \brief Get a pseudo random double number following a Gaussian distribution.
+         *
+         * Computed from two uniform numbers (Box-Muller transform), because the numbers given by std::normal_distribution depend on the compiler.
+         *
+         * \param[in] mean the mean of the distribution.
+         * \param[in] standardDeviation the standard deviation of the distribution.
+         */
+        double getGaussian(double mean, double standardDeviation);
 
         /**
          * \brief Get a pseudo random number between two bounds (included).
