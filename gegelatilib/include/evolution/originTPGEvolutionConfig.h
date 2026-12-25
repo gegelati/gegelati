@@ -85,7 +85,7 @@ namespace Evolution {
         /// Probability that the destination of a new or mutated node is a team rather than an action (see UpdateGeneratorStep).
         double teamDestinationProbability = 0.005;
 
-        /// Mutator of the members, PointMutator(0.2, 0.5, 0.5) named "MemberMutator" if null.
+        /// Mutator of the members, PointMutator(0.2, 0.5, 0.5, 0.5) named "MemberMutator" if null.
         std::shared_ptr<Mutation::Mutator> memberMutation = nullptr;
 
         /// Generator of the genotypes of the members, the naive generator of the constraint of their representation if null.

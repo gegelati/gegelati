@@ -94,6 +94,9 @@ namespace Evolution {
 
             /// Inherited from Module, computes the value of the column.
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the number of digits after the decimal point, zero for counts.
+            int getPrecision() const { return this->precision; }
     };
 
     /// Column of a log showing the current generation.
@@ -172,6 +175,9 @@ namespace Evolution {
 
             /// Inherited from LogColumnStep
             virtual double computeValue(const EvolutionData& data) override;
+
+            /// Return the name of the individuals of the population.
+            const std::string& getPopulation() const { return this->population; }
     };
 
     /// Base of the columns of a log showing a statistic of the fitness of a population, not a number if it was not computed during the generation.
@@ -204,6 +210,13 @@ namespace Evolution {
              * \return the fitness values, empty if the fitness was not computed during the current generation.
              */
             std::vector<double> getFitnessValues(const EvolutionData& data) const;
+
+        public:
+            /// Return the name of the individuals of the population.
+            const std::string& getPopulation() const { return this->population; }
+
+            /// Return the name of the fitness of the individuals.
+            const std::string& getFitness() const { return this->fitness; }
     };
 
     /// Column of a log showing the minimum fitness of a population.
@@ -287,6 +300,9 @@ namespace Evolution {
 
             /// Inherited from LogColumnStep
             virtual double computeValue(const EvolutionData& data) override;
+
+            /// Return the name of the test score.
+            const std::string& getScore() const { return this->score; }
     };
 
     /**
@@ -341,9 +357,6 @@ namespace Evolution {
 
             /// Return the name of the timed step, empty for all the steps of the module holding the log.
             const std::string& getStep() const { return this->step; }
-
-            /// Return the number of digits after the decimal point.
-            int getPrecision() const { return this->precision; }
 
             /// Return the timed step, null if not given yet or if it does not exist anymore.
             std::shared_ptr<const Module> getTimed() const { return this->timed.lock(); }

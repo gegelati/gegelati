@@ -49,6 +49,18 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the exported individuals.
+            const std::string& getIndividuals() const { return this->individuals; }
+
+            /// Return the path of the file, without extension.
+            const std::string& getFilePath() const { return this->filePath; }
+
+            /// Return true if a file is written for each generation.
+            bool hasOneFilePerGeneration() const { return this->oneFilePerGeneration; }
+
+            /// Return the name of the fitness ranking the individuals to only export the best one, none to export them all.
+            const std::optional<std::string>& getBestFitness() const { return this->bestFitness; }
     };
 
 }; // namespace Evolution

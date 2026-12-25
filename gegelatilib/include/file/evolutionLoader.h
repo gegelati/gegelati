@@ -1,6 +1,7 @@
 #ifndef FILE_EVOLUTION_LOADER_H
 #define FILE_EVOLUTION_LOADER_H
 
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -10,7 +11,9 @@
 #include "evolution/module.h"
 #include "evolution/steps/logColumnFactory.h"
 #include "evolution/steps/stepFactory.h"
-#include "file/jsonParameters.h"
+#include "file/configNode.h"
+#include "file/factory.h"
+#include "file/parameters.h"
 #include "fitnessAssignment/assignerFactory.h"
 #include "metrics/metricFactory.h"
 #include "metrics/metricMap.h"
@@ -21,28 +24,45 @@
 namespace File {
 
     /**
-     * \brief Load into a module the components and the steps of an evolution described by a JSON file.
+     * \brief Load into a module the components and the steps of an evolution described by a YAML file.
      *
-     * A file has one or two sections: "components", the list of the components built from the file (selectors, mutators, assigners,
-     * metric templates...), and "module", the module of the evolution: its steps, in order, and its initialization.
-     * A step of type "Module" holds other steps, so modules nest. Each object is written {"Type": {settings}}, the type selecting its builder,
-     * and the settings of the builder, named as the parameters of the C++ constructors. A parameter with a default value in C++ is
-     * optional, with the same default. Every step accepts a "period" (see Evolution::Module::setPeriod). Comments are allowed.
+     * The file has one or two sections: "components", the list of the components built from the file (selectors, mutators, assigners, metric
+     * templates...), and "module", the module of the evolution: its steps, in order, and its initialization. A step of type "Module" holds other
+     * steps, so modules nest. Almost every setting has a default value, so this is a complete evolution:
      *
      * \code
-     * {
-     *     "components": [
-     *         {"MetricMapTemplate": {"name": "trainingMetricTemplate", "metrics": ["RewardsMetric"]}},
-     *         {"DefaultAssigner": {"metric": "RewardsMetric"}},
-     *         "TruncationSelector"
-     *     ],
-     *     "module": {
-     *         "name": "Evolution",
-     *         "initialization": [{"InitPopulation": {"individuals": "Population", ...}}],
-     *         "steps": [{"Select": {"candidates": ["Population", "Offspring"], ...}}]
-     *     }
-     * }
+     * components:
+     *   - MetricMapTemplate
+     *   - DefaultAssigner
+     *   - RandomSelector
+     *   - TruncationSelector
+     *   - Replicator
+     *   - PointMutator
+     * module:
+     *   initialization:
+     *     - CreateGenerator
+     *     - InitPopulation
+     *     - InitialEvaluation
+     *     - AssignFitness
+     *   steps:
+     *     - ParentSelection: {selector: RandomSelector}
+     *     - Reproduce
+     *     - Mutate
+     *     - ConcatIndividuals
+     *     - Evaluate
+     *     - AssignFitness
+     *     - SurvivorSelection: {selector: TruncationSelector}
+     *     - BasicLog
      * \endcode
+     *
+     * By default, the steps exchange the data of Evolution::BasicEvolutionConfig (Population, Parents, Offspring, Candidates...), and use the only
+     * component of the kind they need. If there are several of them, as the selectors here, the name must be given.
+     *
+     * Each object is written "Type: {settings}", the type selecting its builder, and the settings of the builder, named as the parameters of the C++
+     * constructors. Every step accepts a "period" (see Evolution::Module::setPeriod).
+     *
+     * To know what is really run, load can export the complete configuration: the file with the default value of every setting absent from it,
+     * marked "# default". It can be loaded again. To export a module built or changed in C++, see EvolutionExporter.
      *
      * The file is loaded into a module, whose data hold what the file cannot build, set in C++ before: the problem, the representations
      * (an LGP needs its instructions), a novelty assigner and its descriptor... The file refers to them by their names in the data.
@@ -56,8 +76,8 @@ namespace File {
      * root->getData().set<const Representations::Representation>("LGP", representation);
      *
      * File::EvolutionLoader loader;
-     * loader.load("evolution.json", root);
-     * root->addSubModule(loader.loadModule("log.json")); // Without a module given, a new one is returned.
+     * loader.load("evolution.yaml", root);
+     * root->addSubModule(loader.loadModule("log.yaml")); // Without a module given, a new one is returned.
      * root->evolve(100, seed);
      * \endcode
      *
@@ -65,7 +85,7 @@ namespace File {
      * of the library (see e.g. Selection::SelectorFactory). New types are registered in the factories:
      *
      * \code
-     * loader.selectors.add("MySelector", [](File::JsonParameters& parameters) {
+     * loader.selectors.add("MySelector", [](File::Parameters& parameters) {
      *     return std::make_unique<MySelector>(parameters.getSize("size"));
      * });
      * \endcode
@@ -73,7 +93,7 @@ namespace File {
      * The type of a component selects the factory building it, so a type is registered in one factory only. Components are stored under their
      * name, the default name of their class if not given (e.g. "TruncationSelector"), and the steps read them by name. One component of another
      * kind is built by the loader:
-     * - MetricMapTemplate: name, metrics (list of metrics). Two metrics with the same hash are measured once (see Metrics::Metric::hash).
+     * - MetricMapTemplate: name = "trainingMetricTemplate", metrics (list of metrics, the one of the problem by default). Two metrics with the same hash are measured once (see Metrics::Metric::hash).
      *
      * Metrics are not components: a template lists its metrics, and an assigner describes the metric it reads, which is built to get its hash.
      */
@@ -108,7 +128,7 @@ namespace File {
          *
          * The section "module" of the file is ignored. Nothing is stored if the file has no section "components".
          *
-         * \param[in] path path of the JSON file.
+         * \param[in] path path of the YAML file.
          * \param[in,out] data the data receiving the components, e.g. the data of a module.
          * \throw std::runtime_error if the file cannot be read, if an object of the file is wrong, or if a
          * component has the name of a data already stored. The error gives the location of the object, after its path, e.g. "components[3].Replicator".
@@ -121,7 +141,7 @@ namespace File {
          * The name and the period are replaced if the file gives them. The section "components" of the file, if any, is ignored.
          * The module may be partially loaded if an error is thrown.
          *
-         * \param[in] path path of the JSON file.
+         * \param[in] path path of the YAML file.
          * \param[in] module the module to fill, a new one by default.
          * \return the module.
          * \throw std::runtime_error if the file cannot be read, if it has no section "module", or if an object of the file
@@ -132,22 +152,38 @@ namespace File {
         /**
          * \brief Load the components of a file, if it has some, into the data of a module, then its module, see loadComponents and loadModule.
          *
-         * \param[in] path path of the JSON file.
+         * The complete configuration can be exported, with the default value of every setting absent from the file. The objects set in C++ are only
+         * exported by name, and the changes made to the module after the load are not exported (see EvolutionExporter for them).
+         *
+         * \code
+         * loader.load("evolution.yaml", root, "results/evolution_complete.yaml");
+         * \endcode
+         *
+         * \param[in] path path of the YAML file.
          * \param[in] module the module to fill, a new one by default.
+         * \param[in] exportPath path of the exported file, replaced if it exists, empty to export nothing.
          * \return the module.
-         * \throw std::runtime_error if the file cannot be loaded, see loadComponents and loadModule.
+         * \throw std::runtime_error if the file cannot be loaded, see loadComponents and loadModule, if the export cannot be written, or if it would
+         * replace the loaded file.
          */
-        std::shared_ptr<Evolution::Module> load(const std::string& path, std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>()) const;
+        std::shared_ptr<Evolution::Module> load(const std::string& path, std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>(),
+                                                const std::string& exportPath = "") const;
 
       private:
         /**
-         * \brief Read a JSON file and check its sections.
+         * \brief Read a YAML file and check its sections.
          *
-         * \param[in] path path of the JSON file.
+         * \param[in] path path of the YAML file.
          * \return the content of the file.
-         * \throw std::runtime_error if the file cannot be read, if it is not valid JSON, or if it has an unknown section.
+         * \throw std::runtime_error if the file cannot be read, if it is not valid YAML, or if it has an unknown section.
          */
-        Json::Value readFile(const std::string& path) const;
+        std::shared_ptr<ConfigNode> readFile(const std::string& path) const;
+
+        /// Build the components of a file already read, see the public loadComponents.
+        void loadComponents(const std::string& path, const std::shared_ptr<ConfigNode>& file, Evolution::EvolutionData& data) const;
+
+        /// Load the module of a file already read, see the public loadModule.
+        void loadModule(const std::string& path, const std::shared_ptr<ConfigNode>& file, Evolution::Module& module) const;
 
         /**
          * \brief Build a component with the factory of its type, and store it in the data.
@@ -157,7 +193,7 @@ namespace File {
          * \throw std::runtime_error if the type is unknown or registered in several factories, if a setting is missing, unknown or wrong,
          * or if a data has its name.
          */
-        void buildComponent(JsonParameters& parameters, Evolution::EvolutionData& data) const;
+        void buildComponent(Parameters& parameters, Evolution::EvolutionData& data) const;
 
         /**
          * \brief Set the name, the period, the initialization and the steps of a module without steps from its settings.
@@ -166,7 +202,7 @@ namespace File {
          * \param[in,out] module the filled module.
          * \throw std::runtime_error if a step cannot be built, or if a setting is unknown or wrong.
          */
-        void loadSteps(JsonParameters& parameters, Evolution::Module& module) const;
+        void loadSteps(Parameters& parameters, Evolution::Module& module) const;
 
         /**
          * \brief Build a step with the step factory, called once per step of the file.
@@ -177,16 +213,16 @@ namespace File {
          * \return the step.
          * \throw std::runtime_error if the type is unknown, if a setting is missing, unknown or wrong, or if the builder returns null.
          */
-        std::shared_ptr<Evolution::Module> buildStep(JsonParameters& parameters) const;
+        std::shared_ptr<Evolution::Module> buildStep(Parameters& parameters) const;
 
         /**
-         * \brief Create a MetricMapTemplate from its settings: metrics (list of metrics).
+         * \brief Create a MetricMapTemplate from its list of metrics, the default fitness metric of the problem if there is no list.
          *
-         * \param[in] parameters the settings of the template, its name already read.
+         * \param[in] parameters the settings of the template.
          * \return the template.
-         * \throw std::runtime_error if a metric cannot be built, or if a setting is missing, unknown or wrong.
+         * \throw std::runtime_error if the setting is missing, or if a metric cannot be built.
          */
-        std::shared_ptr<Metrics::MetricMapTemplate> createMetricMapTemplate(JsonParameters& parameters) const;
+        std::shared_ptr<Metrics::MetricMapTemplate> createMetricMapTemplate(Parameters& parameters) const;
 
         /**
          * \brief Check that no data has the name of a new component.
@@ -196,7 +232,7 @@ namespace File {
          * \param[in] parameters the settings of the component, for the location of the error.
          * \throw std::runtime_error if a data has the name.
          */
-        void checkNameIsFree(const std::string& name, const Evolution::EvolutionData& data, const JsonParameters& parameters) const;
+        void checkNameIsFree(const std::string& name, const Evolution::EvolutionData& data, const Parameters& parameters) const;
     };
 
 }; // namespace File

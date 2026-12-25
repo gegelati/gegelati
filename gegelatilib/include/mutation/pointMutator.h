@@ -54,6 +54,18 @@
         /// Inherited from Named, adds the probabilities of the mutations.
         virtual std::string getDetails() const override;
 
+        /// Return the probability of mutating a node.
+        double getPMutateNode() const { return this->pMutateNode; }
+
+        /// Return the probability of adding a node to the group if the generator allows it.
+        double getPAddNode() const { return this->pAddNode; }
+
+        /// Return the probability of removing a node to the group if the generator allows it.
+        double getPRemoveNode() const { return this->pRemoveNode; }
+
+        /// Return the probability of swapping two nodes of the same group.
+        double getPSwapNodes() const { return this->pSwapNodes; }
+
 
         /**
          * \brief Mutate a GPNode in place.

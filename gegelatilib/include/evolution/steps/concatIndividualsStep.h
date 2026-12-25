@@ -54,6 +54,15 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the names of the concatenated lists.
+            const std::vector<std::string>& getLists() const { return this->lists; }
+
+            /// Return the name of the resulting list of individuals.
+            const std::string& getResult() const { return this->result; }
+
+            /// Return true if each individual is kept only once.
+            bool isUnique() const { return this->unique; }
     };
 
 }; // namespace Evolution

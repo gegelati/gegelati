@@ -39,6 +39,12 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the individuals whose nodes can be transferred.
+            const std::string& getIndividuals() const { return this->individuals; }
+
+            /// Return the name of the updated mutation, a component of the data (Mutation::Mutator, a Mutation::NodeTransferMutation).
+            const std::string& getMutator() const { return this->mutator; }
     };
 
 }; // namespace Evolution

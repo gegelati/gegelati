@@ -46,6 +46,15 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the updated family tree, a Util::Lineage.
+            const std::string& getLineage() const { return this->lineage; }
+
+            /// Return the name of the living individuals, a list of individuals.
+            const std::string& getIndividuals() const { return this->individuals; }
+
+            /// Return the name of the representation of the individuals of the family tree, a component of the data (const Representations::Representation).
+            const std::string& getRepresentation() const { return this->representation; }
     };
 
 }; // namespace Evolution

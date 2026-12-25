@@ -21,121 +21,282 @@
 #include "evolution/steps/updateLineageStep.h"
 #include "evolution/steps/updatePotentialNodesStep.h"
 
-// The settings are named as the parameters of the C++ constructors, with the same defaults.
+// The settings are named as the parameters of the C++ constructors. By default, the names of the data are the ones of BasicEvolutionConfig and
+// OriginTPGEvolutionConfig, so that steps without settings follow each other, and a component is the only one of its kind (see getDataName).
+// The exporters do not write the name and the period: File::EvolutionExporter writes them for every step.
 void Evolution::StepFactory::registerDefaultTypes()
 {
     // A module holds steps, run in order, and an optional initialization, run once before. It is built empty: the loader builds its steps.
-    this->add("Module", [](File::JsonParameters& parameters) {
-        return std::make_unique<Module>(parameters.getString("name", "Steps"));
-    });
+    this->add<Module>("Module",
+        [](File::Parameters& parameters) {
+            return std::make_unique<Module>(parameters.getString("name", "Steps"));
+        },
+        [](const Module&, File::ExportedSettings&) {});
 
-    this->add("CreateGenerator", [](File::JsonParameters& parameters) {
-        return std::make_unique<CreateGeneratorStep>(
-            parameters.getString("generator"), parameters.getString("representation"), parameters.getString("name", "CreateGenerator"));
-    });
-    this->add("InitPopulation", [](File::JsonParameters& parameters) {
-        return std::make_unique<InitPopulationStep>(
-            parameters.getString("individuals"), parameters.getString("representation"), parameters.getSize("size"),
-            parameters.getString("mutator"), parameters.getString("generator"), parameters.getString("name", "InitPopulation"));
-    });
-    this->add("Evaluate", [](File::JsonParameters& parameters) {
+    this->add<CreateGeneratorStep>("CreateGenerator",
+        [](File::Parameters& parameters) {
+            return std::make_unique<CreateGeneratorStep>(
+                parameters.getString("generator", "generator"), parameters.getDataName<const Representations::Representation>("representation"), parameters.getString("name", "CreateGenerator"));
+        },
+        [](const CreateGeneratorStep& step, File::ExportedSettings& settings) {
+            settings.set("generator", step.getGenerator());
+            settings.set("representation", step.getRepresentation());
+        });
+    this->add<InitPopulationStep>("InitPopulation",
+        [](File::Parameters& parameters) {
+            return std::make_unique<InitPopulationStep>(
+                parameters.getString("individuals", "Population"), parameters.getDataName<const Representations::Representation>("representation"), parameters.getSize("size", 100),
+                parameters.getDataName<Mutation::Mutator>("mutator"), parameters.getString("generator", "generator"), parameters.getString("name", "InitPopulation"));
+        },
+        [](const InitPopulationStep& step, File::ExportedSettings& settings) {
+            settings.set("individuals", step.getIndividuals());
+            settings.set("representation", step.getRepresentation());
+            settings.set("size", step.getSize());
+            settings.set("mutator", step.getMutator());
+            settings.set("generator", step.getGenerator());
+        });
+    this->add<EvaluateStep>("Evaluate",
+        [](File::Parameters& parameters) {
+            return std::make_unique<EvaluateStep>(
+                parameters.getString("evaluated", "Candidates"), parameters.getString("metrics", "trainingMetrics"),
+                parameters.getDataName<Evaluation::Problem>("problem"), parameters.getDataName<Metrics::MetricMapTemplate>("metricTemplate"),
+                parameters.getSize("nbIterations", 1), readMode(parameters), parameters.getSize("nbThreads", 1),
+                parameters.getString("name", "Evaluate"));
+        },
+        [](const EvaluateStep& step, File::ExportedSettings& settings) {
+            settings.set("evaluated", step.getEvaluated());
+            settings.set("metrics", step.getMetrics());
+            settings.set("problem", step.getProblem());
+            settings.set("metricTemplate", step.getMetricTemplate());
+            settings.set("nbIterations", step.getNbIterations());
+            if(step.getMode() == Evaluation::Mode::TRAINING) {
+                settings.set("mode", std::string("TRAINING"));
+            } else if(step.getMode() == Evaluation::Mode::VALIDATION) {
+                settings.set("mode", std::string("VALIDATION"));
+            } else {
+                settings.set("mode", std::string("TESTING"));
+            }
+            settings.set("nbThreads", step.getNbThreads());
+        });
+    // An Evaluate of the population just created. Exported as an Evaluate, like every step built by several types.
+    this->add("InitialEvaluation", [](File::Parameters& parameters) {
         return std::make_unique<EvaluateStep>(
-            parameters.getString("evaluated"), parameters.getString("metrics"), parameters.getString("problem"),
-            parameters.getString("metricTemplate"), parameters.getSize("nbIterations"), readMode(parameters),
-            parameters.getSize("nbThreads", 1), parameters.getString("name", "Evaluate"));
+            parameters.getString("evaluated", "Population"), parameters.getString("metrics", "trainingMetrics"),
+            parameters.getDataName<Evaluation::Problem>("problem"), parameters.getDataName<Metrics::MetricMapTemplate>("metricTemplate"),
+            parameters.getSize("nbIterations", 1), readMode(parameters), parameters.getSize("nbThreads", 1),
+            parameters.getString("name", "InitialEvaluation"));
     });
-    this->add("AssignFitness", [](File::JsonParameters& parameters) {
-        return std::make_unique<AssignFitnessStep>(
-            parameters.getString("metrics"), parameters.getString("fitness"), parameters.getString("assigner"),
-            parameters.getString("name", "AssignFitness"));
-    });
-    this->add("Select", [](File::JsonParameters& parameters) {
+    this->add<AssignFitnessStep>("AssignFitness",
+        [](File::Parameters& parameters) {
+            return std::make_unique<AssignFitnessStep>(
+                parameters.getString("metrics", "trainingMetrics"), parameters.getString("fitness", "trainingFitness"), parameters.getDataName<FitnessAssignment::Assigner>("assigner"),
+                parameters.getString("name", "AssignFitness"));
+        },
+        [](const AssignFitnessStep& step, File::ExportedSettings& settings) {
+            settings.set("metrics", step.getMetrics());
+            settings.set("fitness", step.getFitness());
+            settings.set("assigner", step.getAssigner());
+        });
+    this->add<SelectStep>("Select",
+        [](File::Parameters& parameters) {
+            return std::make_unique<SelectStep>(
+                parameters.getString("candidates"), parameters.getString("fitness", "trainingFitness"), parameters.getDataName<Selection::Selector>("selector"),
+                parameters.getSize("nbSelected"), parameters.getString("selected"), parameters.getString("name", "Select"));
+        },
+        [](const SelectStep& step, File::ExportedSettings& settings) {
+            settings.set("candidates", step.getCandidates());
+            settings.set("fitness", step.getFitness());
+            settings.set("selector", step.getSelector());
+            settings.set("nbSelected", step.getNbSelected());
+            settings.set("selected", step.getSelected());
+        });
+    // The two selections of an evolution: a Select with the data and the name of its role. Exported as a Select.
+    this->add("ParentSelection", [](File::Parameters& parameters) {
         return std::make_unique<SelectStep>(
-            parameters.getString("candidates"), parameters.getString("fitness"), parameters.getString("selector"),
-            parameters.getSize("nbSelected"), parameters.getString("selected"), parameters.getString("name", "Select"));
+            parameters.getString("candidates", "Population"), parameters.getString("fitness", "trainingFitness"),
+            parameters.getDataName<Selection::Selector>("selector"), parameters.getSize("nbSelected", 100),
+            parameters.getString("selected", "Parents"), parameters.getString("name", "ParentSelection"));
     });
-    this->add("Reproduce", [](File::JsonParameters& parameters) {
-        return std::make_unique<ReproduceStep>(
-            parameters.getString("parents"), parameters.getString("reproducer"), parameters.getSize("nbOffspring"),
-            parameters.getString("offspring"), parameters.getString("name", "Reproduce"));
+    this->add("SurvivorSelection", [](File::Parameters& parameters) {
+        return std::make_unique<SelectStep>(
+            parameters.getString("candidates", "Candidates"), parameters.getString("fitness", "trainingFitness"),
+            parameters.getDataName<Selection::Selector>("selector"), parameters.getSize("nbSelected", 100),
+            parameters.getString("selected", "Population"), parameters.getString("name", "SurvivorSelection"));
     });
-    this->add("Mutate", [](File::JsonParameters& parameters) {
-        return std::make_unique<MutateStep>(
-            parameters.getString("individuals"), parameters.getString("mutator"), parameters.getString("generator"),
-            parameters.getSize("nbThreads", 1), parameters.getString("name", "Mutate"));
-    });
-    this->add("ConcatIndividuals", [](File::JsonParameters& parameters) {
-        return std::make_unique<ConcatIndividualsStep>(
-            parameters.getStrings("lists"), parameters.getString("result"), parameters.getBool("unique", false),
-            parameters.getString("name", "ConcatIndividuals"));
-    });
-    this->add("UpdatePotentialNodes", [](File::JsonParameters& parameters) {
-        return std::make_unique<UpdatePotentialNodesStep>(
-            parameters.getString("individuals"), parameters.getString("mutator"), parameters.getString("name", "UpdatePotentialNodes"));
-    });
-    this->add("UpdateLineage", [](File::JsonParameters& parameters) {
-        return std::make_unique<UpdateLineageStep>(
-            parameters.getString("lineage"), parameters.getString("individuals"), parameters.getString("representation"),
-            parameters.getString("name", "UpdateLineage"));
-    });
-    this->add("TestBest",[](File::JsonParameters& parameters) {
-        return std::make_unique<TestBestStep>(
-            parameters.getString("individuals"), parameters.getString("fitness"), parameters.getString("problem"),
-            parameters.getSize("nbIterations"), parameters.getBool("render"), parameters.getString("score"),
-            parameters.getString("name", "TestBest"));
-    });
+    this->add<ReproduceStep>("Reproduce",
+        [](File::Parameters& parameters) {
+            return std::make_unique<ReproduceStep>(
+                parameters.getString("parents", "Parents"), parameters.getDataName<Reproduction::Reproducer>("reproducer"), parameters.getSize("nbOffspring", 100),
+                parameters.getString("offspring", "Offspring"), parameters.getString("name", "Reproduce"));
+        },
+        [](const ReproduceStep& step, File::ExportedSettings& settings) {
+            settings.set("parents", step.getParents());
+            settings.set("reproducer", step.getReproducer());
+            settings.set("nbOffspring", step.getNbOffspring());
+            settings.set("offspring", step.getOffspring());
+        });
+    this->add<MutateStep>("Mutate",
+        [](File::Parameters& parameters) {
+            return std::make_unique<MutateStep>(
+                parameters.getString("individuals", "Offspring"), parameters.getDataName<Mutation::Mutator>("mutator"), parameters.getString("generator", "generator"),
+                parameters.getSize("nbThreads", 1), parameters.getString("name", "Mutate"));
+        },
+        [](const MutateStep& step, File::ExportedSettings& settings) {
+            settings.set("individuals", step.getIndividuals());
+            settings.set("mutator", step.getMutator());
+            settings.set("generator", step.getGenerator());
+            settings.set("nbThreads", step.getNbThreads());
+        });
+    this->add<ConcatIndividualsStep>("ConcatIndividuals",
+        [](File::Parameters& parameters) {
+            return std::make_unique<ConcatIndividualsStep>(
+                parameters.getStrings("lists", {"Population", "Offspring"}), parameters.getString("result", "Candidates"), parameters.getBool("unique", false),
+                parameters.getString("name", "ConcatIndividuals"));
+        },
+        [](const ConcatIndividualsStep& step, File::ExportedSettings& settings) {
+            settings.set("lists", step.getLists());
+            settings.set("result", step.getResult());
+            settings.set("unique", step.isUnique());
+        });
+    this->add<UpdatePotentialNodesStep>("UpdatePotentialNodes",
+        [](File::Parameters& parameters) {
+            return std::make_unique<UpdatePotentialNodesStep>(
+                parameters.getString("individuals", "Population"), parameters.getDataName<Mutation::Mutator>("mutator"), parameters.getString("name", "UpdatePotentialNodes"));
+        },
+        [](const UpdatePotentialNodesStep& step, File::ExportedSettings& settings) {
+            settings.set("individuals", step.getIndividuals());
+            settings.set("mutator", step.getMutator());
+        });
+    this->add<UpdateLineageStep>("UpdateLineage",
+        [](File::Parameters& parameters) {
+            return std::make_unique<UpdateLineageStep>(
+                parameters.getString("lineage", "Lineage"), parameters.getString("individuals", "Population"), parameters.getDataName<const Representations::Representation>("representation"),
+                parameters.getString("name", "UpdateLineage"));
+        },
+        [](const UpdateLineageStep& step, File::ExportedSettings& settings) {
+            settings.set("lineage", step.getLineage());
+            settings.set("individuals", step.getIndividuals());
+            settings.set("representation", step.getRepresentation());
+        });
+    this->add<TestBestStep>("TestBest",
+        [](File::Parameters& parameters) {
+            return std::make_unique<TestBestStep>(
+                parameters.getString("individuals", "Population"), parameters.getString("fitness", "trainingFitness"), parameters.getDataName<Evaluation::Problem>("problem"),
+                parameters.getSize("nbIterations", 1), parameters.getBool("render", false), parameters.getString("score", "testScore"),
+                parameters.getString("name", "TestBest"));
+        },
+        [](const TestBestStep& step, File::ExportedSettings& settings) {
+            settings.set("individuals", step.getIndividuals());
+            settings.set("fitness", step.getFitness());
+            settings.set("problem", step.getProblem());
+            settings.set("nbIterations", step.getNbIterations());
+            settings.set("render", step.isRendered());
+            settings.set("score", step.getScore());
+        });
 
     // Steps of the TPG evolution (see OriginTPGEvolutionConfig).
-    this->add("UpdateGenerator", [](File::JsonParameters& parameters) {
-        return std::make_unique<UpdateGeneratorStep>(
-            parameters.getString("generator"), parameters.getString("representation"), parameters.getString("memberRepresentation"),
-            parameters.getString("memberMutator"), parameters.getString("archive", ""), parameters.getString("vertices", ""),
-            parameters.getDouble("teamDestinationProbability", 0.005), parameters.getString("memberGenerator", ""),
-            parameters.getString("name", "UpdateGenerator"));
-    });
+    this->add<UpdateGeneratorStep>("UpdateGenerator",
+        [](File::Parameters& parameters) {
+            return std::make_unique<UpdateGeneratorStep>(
+                parameters.getString("generator", "generator"), parameters.getDataName<const Representations::Representation>("representation"), parameters.getString("memberRepresentation"),
+                parameters.getString("memberMutator"), parameters.getString("archive", ""), parameters.getString("vertices", ""),
+                parameters.getDouble("teamDestinationProbability", 0.005), parameters.getString("memberGenerator", ""),
+                parameters.getString("name", "UpdateGenerator"));
+        },
+        [](const UpdateGeneratorStep& step, File::ExportedSettings& settings) {
+            settings.set("generator", step.getGenerator());
+            settings.set("representation", step.getRepresentation());
+            settings.set("memberRepresentation", step.getMemberRepresentation());
+            settings.set("memberMutator", step.getMemberMutator());
+            settings.set("archive", step.getArchive());
+            settings.set("vertices", step.getVertices());
+            settings.set("teamDestinationProbability", step.getTeamDestinationProbability());
+            settings.set("memberGenerator", step.getMemberGenerator());
+        });
     // The archive stores the inputs of a representation of the data, e.g. set in C++ before the load.
-    this->add("CreateArchive", [](File::JsonParameters& parameters) {
-        return std::make_unique<CreateArchiveStep>(
-            parameters.getString("archive"), parameters.getString("representation"), parameters.getString("name", "CreateArchive"));
-    });
+    this->add<CreateArchiveStep>("CreateArchive",
+        [](File::Parameters& parameters) {
+            return std::make_unique<CreateArchiveStep>(
+                parameters.getString("archive", "memberArchive"), parameters.getDataName<const Representations::Representation>("representation"), parameters.getString("name", "CreateArchive"));
+        },
+        [](const CreateArchiveStep& step, File::ExportedSettings& settings) {
+            settings.set("archive", step.getArchive());
+            settings.set("representation", step.getRepresentation());
+        });
     // The metric of the inputs is built to get its hash.
-    this->add("UpdateArchive", [this](File::JsonParameters& parameters) {
-        File::JsonParameters inputMetric = parameters.getObject("inputMetric");
-        return std::make_unique<UpdateArchiveStep>(
-            parameters.getString("roots"), parameters.getString("metrics"), this->metrics.build(inputMetric)->hash(),
-            parameters.getString("archive"), parameters.getString("memberRepresentation"), parameters.getSize("archiveSize"),
-            parameters.getBool("isArchiveFixed"), parameters.getString("name", "UpdateArchive"));
-    });
-    this->add("ProtectAggregated", [](File::JsonParameters& parameters) {
-        return std::make_unique<ProtectAggregatedStep>(
-            parameters.getString("roots"), parameters.getString("protectedVertices"), parameters.getString("aggregators"),
-            parameters.getString("name", "ProtectAggregated"));
-    });
+    this->add<UpdateArchiveStep>("UpdateArchive",
+        [this](File::Parameters& parameters) {
+            parameters.addDefaultObject("inputMetric", "SampledInputMetric");
+            File::Parameters inputMetric = parameters.getObject("inputMetric");
+            return std::make_unique<UpdateArchiveStep>(
+                parameters.getString("roots", "Population"), parameters.getString("metrics", "trainingMetrics"), this->metrics.build(inputMetric)->hash(),
+                parameters.getString("archive", "memberArchive"), parameters.getString("memberRepresentation"), parameters.getSize("archiveSize", 50),
+                parameters.getBool("isArchiveFixed", false), parameters.getString("name", "UpdateArchive"));
+        },
+        [](const UpdateArchiveStep& step, File::ExportedSettings& settings) {
+            settings.set("roots", step.getRoots());
+            settings.set("metrics", step.getMetrics());
+            settings.setMetric("inputMetric", step.getInputMetric());
+            settings.set("archive", step.getArchive());
+            settings.set("memberRepresentation", step.getMemberRepresentation());
+            settings.set("archiveSize", step.getArchiveSize());
+            settings.set("isArchiveFixed", step.hasFixedArchive());
+        });
+    this->add<ProtectAggregatedStep>("ProtectAggregated",
+        [](File::Parameters& parameters) {
+            return std::make_unique<ProtectAggregatedStep>(
+                parameters.getString("roots", "Population"), parameters.getString("protectedVertices", "protectedVertices"), parameters.getString("aggregators", "aggregators"),
+                parameters.getString("name", "ProtectAggregated"));
+        },
+        [](const ProtectAggregatedStep& step, File::ExportedSettings& settings) {
+            settings.set("roots", step.getRoots());
+            settings.set("protectedVertices", step.getProtectedVertices());
+            settings.set("aggregators", step.getAggregators());
+        });
 
-    this->add("Export", [](File::JsonParameters& parameters) {
-        std::optional<std::string> bestFitness = std::nullopt;
-        if(parameters.has("bestFitness")) {
-            bestFitness = parameters.getString("bestFitness");
-        }
-        return std::make_unique<ExportStep>(
-            parameters.getString("individuals"), parameters.getString("path"), parameters.getBool("oneFilePerGeneration", false),
-            bestFitness, parameters.getString("name", "Export"));
-    });
+    this->add<ExportStep>("Export",
+        [](File::Parameters& parameters) {
+            std::optional<std::string> bestFitness = std::nullopt;
+            if(parameters.has("bestFitness")) {
+                bestFitness = parameters.getString("bestFitness");
+            }
+            return std::make_unique<ExportStep>(
+                parameters.getString("individuals", "Population"), parameters.getString("path"), parameters.getBool("oneFilePerGeneration", false),
+                bestFitness, parameters.getString("name", "Export"));
+        },
+        [](const ExportStep& step, File::ExportedSettings& settings) {
+            settings.set("individuals", step.getIndividuals());
+            settings.set("path", step.getFilePath());
+            settings.set("oneFilePerGeneration", step.hasOneFilePerGeneration());
+            if(step.getBestFitness().has_value()) {
+                settings.set("bestFitness", *step.getBestFitness());
+            }
+        });
 
     // Log of the evolution, its columns built by the factory of the columns (see LogColumnFactory).
-    this->add("Log", [this](File::JsonParameters& parameters) {
-        std::unique_ptr<LogModule> log = this->createLog(parameters);
-        if(parameters.has("columns")) {
-            for(File::JsonParameters& column: parameters.getObjects("columns")) {
-                log->addSubModule(this->logColumns.build(column));
+    this->add<LogModule>("Log",
+        [this](File::Parameters& parameters) {
+            std::unique_ptr<LogModule> log = this->createLog(parameters);
+            if(parameters.has("columns")) {
+                for(File::Parameters& column: parameters.getObjects("columns")) {
+                    log->addSubModule(this->logColumns.build(column));
+                }
             }
-        }
-        return log;
-    });
+            return log;
+        },
+        [](const LogModule& step, File::ExportedSettings& settings) {
+            // Without a file, the log is written to the console.
+            if(!step.getFilePath().empty()) {
+                settings.set("output", step.getFilePath());
+            }
+            settings.set("separator", step.getSeparator());
+            settings.set("columnWidth", step.getColumnWidth());
+        });
 
     // Default log: the columns of the log of BasicLogConfig. With stepTimes, a StepTimes column before T_Gen
     // (as BasicLogConfig::addStepTimeColumns), which gets the steps once the module is built (see LogColumnFactory::addStepTimes).
-    this->add("BasicLog", [this](File::JsonParameters& parameters) {
+    // It has no exporter: it builds a LogModule, exported as a Log with its columns.
+    this->add("BasicLog", [this](File::Parameters& parameters) {
         std::unique_ptr<LogModule> log = this->createLog(parameters);
         const std::string population = parameters.getString("population", "Population");
         const std::string trainingFitness = parameters.getString("trainingFitness", "trainingFitness");
@@ -165,7 +326,7 @@ void Evolution::StepFactory::registerDefaultTypes()
     });
 }
 
-std::unique_ptr<Evolution::LogModule> Evolution::StepFactory::createLog(File::JsonParameters& parameters) const
+std::unique_ptr<Evolution::LogModule> Evolution::StepFactory::createLog(File::Parameters& parameters) const
 {
     const std::string separator = parameters.getString("separator", "");
     const std::string name = parameters.getString("name", "Log");
@@ -179,7 +340,7 @@ std::unique_ptr<Evolution::LogModule> Evolution::StepFactory::createLog(File::Js
     return log;
 }
 
-std::unique_ptr<Evolution::Module> Evolution::StepFactory::build(File::JsonParameters& parameters) const
+std::unique_ptr<Evolution::Module> Evolution::StepFactory::build(File::Parameters& parameters) const
 {
     // The period is read first: the base checks that every setting was read.
     const bool hasPeriod = parameters.has("period");
@@ -191,7 +352,7 @@ std::unique_ptr<Evolution::Module> Evolution::StepFactory::build(File::JsonParam
     return step;
 }
 
-Evaluation::Mode Evolution::StepFactory::readMode(File::JsonParameters& parameters)
+Evaluation::Mode Evolution::StepFactory::readMode(File::Parameters& parameters)
 {
     const std::string mode = parameters.getString("mode", "TRAINING");
     if(mode == "TRAINING") {

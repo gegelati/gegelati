@@ -1,0 +1,26 @@
+# The evolution of Evolution::BasicEvolutionConfig with its default settings, made of objects with their default settings.
+# The problem and the representation are set in C++ in the data of the module the file is loaded into.
+components:
+  - MetricMapTemplate
+  - DefaultAssigner
+  - RandomSelector
+  - TruncationSelector
+  - Replicator
+  - PointMutator
+
+module:
+  initialization:
+    - CreateGenerator
+    - InitPopulation
+    - InitialEvaluation
+    - AssignFitness
+
+  steps:
+    - ParentSelection: {selector: RandomSelector}
+    - Reproduce
+    - Mutate
+    - ConcatIndividuals
+    - Evaluate
+    - AssignFitness
+    - SurvivorSelection: {selector: TruncationSelector}
+    - BasicLog

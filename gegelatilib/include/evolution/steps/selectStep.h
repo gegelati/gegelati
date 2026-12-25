@@ -61,6 +61,21 @@ namespace Evolution {
             virtual std::string details() const override;
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the candidates, a list of individuals.
+            const std::string& getCandidates() const { return this->candidates; }
+
+            /// Return the name of the fitness used by the selector.
+            const std::string& getFitness() const { return this->fitness; }
+
+            /// Return the name of the selector choosing the individuals, a component of the data (Selection::Selector).
+            const std::string& getSelector() const { return this->selector; }
+
+            /// Return the number of selections.
+            size_t getNbSelected() const { return this->nbSelected; }
+
+            /// Return the name of the selected individuals, a list of individuals.
+            const std::string& getSelected() const { return this->selected; }
     };
 
 }; // namespace Evolution

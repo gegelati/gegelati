@@ -10,7 +10,7 @@ namespace FitnessAssignment {
     /**
      * \brief Build the assigners of an evolution file (see File::EvolutionLoader).
      *
-     * Default types: DefaultAssigner (metric: the metric it reads, built by the metric factory to get its hash) and
+     * Default types: DefaultAssigner (metric: the metric it reads, built by the metric factory to get its hash, the one of the problem by default) and
      * ClassificationF1Assigner, each with an optional name, the name of its class by default.
      */
     class AssignerFactory : public File::Factory<Assigner> {

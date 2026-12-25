@@ -20,8 +20,8 @@
 # option, see https://cmake.org/cmake/help/latest/command/set.html.
 set(LIBRARY_TARGET_NAME ${PROJECT_NAME})
 
-# includes JsonCpp library to be able to parse parameters JSON files
-include_directories("../lib/JsonCpp")
+# includes yaml-cpp library to be able to read and write the YAML files of the evolutions
+include_directories("../lib/yaml-cpp/include")
 # List of CPP (source) library files.
 file(
         GLOB_RECURSE
@@ -70,6 +70,9 @@ if(CODE_GEN)
 else()
         message(STATUS "Code generation module of GEGELATI is disabled.")
 endif()
+
+# yaml-cpp is compiled in the library, and not used by its headers.
+target_compile_definitions(${LIBRARY_TARGET_NAME} PRIVATE YAML_CPP_STATIC_DEFINE)
 
 # PUBLIC: the programs using the library must be compiled with the same value.
 target_compile_definitions(${LIBRARY_TARGET_NAME} PUBLIC GEGELATI_MAX_RANK=${GEGELATI_MAX_RANK})

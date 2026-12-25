@@ -12,6 +12,7 @@ void Evolution::LogModule::openFile(const std::string& path)
         throw std::runtime_error("Evolution::LogModule: cannot open " + path);
     }
     this->output = this->file.get();
+    this->filePath = path;
 }
 
 void Evolution::LogModule::writeInitialRows(EvolutionData& data)

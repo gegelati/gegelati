@@ -1,0 +1,34 @@
+# The evolution of Evolution::OriginTPGEvolutionConfig with its default settings, made of objects with their default settings.
+# There are two mutators and two representations, the ones of the TPG and of its members: their names must be given.
+# The problem, the representation "TPG" and the representation of the members "LGP" are set in C++ in the data of the module the file is loaded into.
+components:
+  - MetricMapTemplate: {metrics: [RewardsMetric, SampledInputMetric]} # The archive reads the sampled inputs.
+  - DefaultAssigner
+  - RandomSelector
+  - TruncationSelector
+  - Replicator
+  - NodeTransferMutation
+  - PointMutator: {name: MemberMutator}
+
+module:
+  initialization:
+    - CreateArchive: {representation: TPG}
+    - UpdateGenerator: {representation: TPG, memberRepresentation: LGP, memberMutator: MemberMutator, archive: memberArchive}
+    - InitPopulation: {representation: TPG, mutator: NodeTransferMutation}
+    - InitialEvaluation
+    - AssignFitness
+    - ProtectAggregated
+    - UpdateArchive: {memberRepresentation: LGP}
+
+  steps:
+    - ParentSelection: {selector: RandomSelector}
+    - Reproduce
+    - UpdateGenerator: {representation: TPG, memberRepresentation: LGP, memberMutator: MemberMutator, archive: memberArchive, vertices: Population}
+    - UpdatePotentialNodes: {mutator: NodeTransferMutation}
+    - Mutate: {mutator: NodeTransferMutation}
+    - ConcatIndividuals
+    - Evaluate
+    - AssignFitness
+    - SurvivorSelection: {selector: TruncationSelector}
+    - ProtectAggregated
+    - UpdateArchive: {memberRepresentation: LGP}

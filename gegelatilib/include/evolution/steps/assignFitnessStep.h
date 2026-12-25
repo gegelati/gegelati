@@ -47,6 +47,12 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the metrics read.
+            const std::string& getMetrics() const { return this->metrics; }
+
+            /// Return the name of the assigner computing the fitness, a component of the data (FitnessAssignment::Assigner).
+            const std::string& getAssigner() const { return this->assigner; }
     };
 
 }; // namespace Evolution

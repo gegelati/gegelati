@@ -9,7 +9,7 @@ namespace Selection {
     /**
      * \brief Build the selectors of an evolution file (see File::EvolutionLoader).
      *
-     * Default types: RandomSelector (replacement), TournamentSelector (sizeTournament, replacement = true), TruncationSelector,
+     * Default types: RandomSelector (replacement = true), TournamentSelector (sizeTournament = 3, replacement = true), TruncationSelector,
      * each with an optional name, the name of its class by default.
      */
     class SelectorFactory : public File::Factory<Selector> {

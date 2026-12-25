@@ -161,11 +161,11 @@ namespace Evolution {
         /// Problem in which the individuals are evaluated, required.
         std::shared_ptr<Evaluation::Problem> problem = nullptr;
 
-        /// Number of individuals kept in the population, required.
-        size_t sizePopulation = 0;
+        /// Number of individuals kept in the population.
+        size_t sizePopulation = 100;
 
-        /// Number of offspring created and evaluated per generation, required.
-        size_t nbOffspring = 0;
+        /// Number of offspring created and evaluated per generation.
+        size_t nbOffspring = 100;
 
         /// Number of evaluations of each individual in training mode.
         size_t nbTrainingIterations = 1;
@@ -209,7 +209,7 @@ namespace Evolution {
         /// Reproduction method, Replicator if null.
         std::shared_ptr<Reproduction::Reproducer> breeder = nullptr;
 
-        /// Mutator of the offspring, PointMutator(0.2, 0.5, 0.5) if null.
+        /// Mutator of the offspring, PointMutator(0.2, 0.5, 0.5, 0.5) if null.
         std::shared_ptr<Mutation::Mutator> mutation = nullptr;
 
         /// Generator of the genotypes, the naive generator of the constraint of the representation if null.

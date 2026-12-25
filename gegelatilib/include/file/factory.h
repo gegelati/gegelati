@@ -6,24 +6,32 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <typeindex>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
-#include "file/jsonParameters.h"
+#include "file/exportedSettings.h"
+#include "file/parameters.h"
 
 namespace File {
 
     /**
-     * \brief Build the objects of one base class (selectors, mutators, steps...) from their settings in an evolution file.
+     * \brief Build the objects of one base class (selectors, mutators, steps...) from their settings in an evolution file, and export them.
      *
-     * Each type of the file (e.g. "TournamentSelector") has a builder: a function reading the settings of the object and returning it.
+     * Each type of the file (e.g. "TournamentSelector") has a builder: a function reading the settings of the object and returning it. It can also
+     * have an exporter, its mirror: a function writing the settings of an object with the names read by the builder.
      * The factory of each base class registers the default types of the library in its constructor (e.g. Selection::SelectorFactory),
      * new types are added with add.
      *
      * \code
-     * loader.selectors.add("MySelector", [](File::JsonParameters& parameters) {
-     *     return std::make_unique<MySelector>(parameters.getSize("size"), parameters.getString("name", "MySelector"));
-     * });
+     * loader.selectors.add<MySelector>("MySelector",
+     *     [](File::Parameters& parameters) {
+     *         return std::make_unique<MySelector>(parameters.getSize("size"), parameters.getString("name", "MySelector"));
+     *     },
+     *     [](const MySelector& selector, File::ExportedSettings& settings) {
+     *         settings.set("size", selector.getSize());
+     *     });
      * \endcode
      *
      * A factory whose builders build objects of another factory (e.g. the metric read by an assigner) receives it in its constructor.
@@ -34,7 +42,10 @@ namespace File {
     template <typename Base> class Factory {
       public:
         /// Function building an object from its settings.
-        using Builder = std::function<std::unique_ptr<Base>(JsonParameters& parameters)>;
+        using Builder = std::function<std::unique_ptr<Base>(Parameters& parameters)>;
+
+        /// Function writing the settings of an object of class T, its name excepted.
+        template <typename T> using Exporter = std::function<void(const T& object, ExportedSettings& settings)>;
 
         /**
          * \brief Constructor.
@@ -53,7 +64,7 @@ namespace File {
         virtual ~Factory() = default;
 
         /**
-         * \brief Add a type to the types the factory can build.
+         * \brief Add a type to the types the factory can build, without exporter: its objects cannot be exported.
          *
          * Nothing is built here: the builder is only stored under the name of the type. It is called later by build, each time an object of
          * this type is found in the file.
@@ -71,6 +82,34 @@ namespace File {
                 throw std::runtime_error("File::Factory::add: the " + this->kind + " type '" + type + "' is already registered");
             }
             this->builders[type] = builder;
+        }
+
+        /**
+         * \brief Add a type to the types the factory can build and export.
+         *
+         * An object is exported with this type if its class is exactly T. So a class has one exported type, the other types building it are added
+         * without exporter.
+         *
+         * \tparam T the class of the objects of this type.
+         * \param[in] type the name of the type, as written in the file (e.g. "TournamentSelector").
+         * \param[in] builder the function reading the settings of an object of this type and returning the object.
+         * \param[in] exporter the function writing the settings read by the builder, its name excepted. It writes nothing if there are none.
+         * \throw std::runtime_error if a function is null, if the type was already added, or if the class already has an exported type.
+         */
+        template <typename T> void add(const std::string& type, Builder builder, Exporter<T> exporter)
+        {
+            if(exporter == nullptr) {
+                throw std::runtime_error("File::Factory::add: the exporter of the " + this->kind + " type '" + type + "' is null");
+            }
+            const typename std::map<std::type_index, ExportedType>::const_iterator it = this->exportedTypes.find(typeid(T));
+            if(it != this->exportedTypes.end()) {
+                throw std::runtime_error("File::Factory::add: the class of the " + this->kind + " type '" + type + "' is already exported as '"
+                                         + it->second.type + "'");
+            }
+            this->add(type, std::move(builder));
+            this->exportedTypes[typeid(T)] = ExportedType{type, [exporter](const Base& object, ExportedSettings& settings) {
+                exporter(static_cast<const T&>(object), settings);
+            }};
         }
 
         /**
@@ -100,7 +139,7 @@ namespace File {
          * \return the object.
          * \throw std::runtime_error if the type is unknown, if a setting is missing, unknown or wrong, or if the builder returns null.
          */
-        virtual std::unique_ptr<Base> build(JsonParameters& parameters) const
+        virtual std::unique_ptr<Base> build(Parameters& parameters) const
         {
             const std::string& type = parameters.getType();
             typename std::map<std::string, Builder>::const_iterator it = this->builders.find(type);
@@ -109,22 +148,57 @@ namespace File {
                 for(const auto& entry: this->builders) {
                     known += (known.empty() ? "" : ", ") + entry.first;
                 }
-                throw std::runtime_error(parameters.getLocation() + ": unknown " + this->kind + " type '" + type + "' (known: " + known + ")");
+                throw parameters.error("unknown " + this->kind + " type '" + type + "' (known: " + known + ")");
             }
             std::unique_ptr<Base> object = it->second(parameters);
             if(object == nullptr) {
-                throw std::runtime_error(parameters.getLocation() + ": the " + this->kind + " type '" + type + "' built nothing");
+                throw parameters.error("the " + this->kind + " type '" + type + "' built nothing");
             }
             parameters.checkAllRead();
             return object;
         }
 
+        /// Return true if a type exports the class of an object.
+        bool canExport(const Base& object) const
+        {
+            return this->exportedTypes.count(typeid(object)) > 0;
+        }
+
+        /**
+         * \brief Export an object with the exporter of its class, the mirror of build.
+         *
+         * \param[in] object the object.
+         * \param[in,out] settings receive the settings of the object, its name excepted.
+         * \return the type of the object, as written in the file, empty if no type exports its class. Nothing is written in this case.
+         */
+        std::string exportObject(const Base& object, ExportedSettings& settings) const
+        {
+            const typename std::map<std::type_index, ExportedType>::const_iterator it = this->exportedTypes.find(typeid(object));
+            if(it == this->exportedTypes.end()) {
+                return "";
+            }
+            it->second.exporter(object, settings);
+            return it->second.type;
+        }
+
       protected:
+        /// Type of the objects of a class, with its exporter.
+        struct ExportedType {
+            /// Name of the type, as written in the file.
+            std::string type;
+
+            /// Function writing the settings of the objects.
+            Exporter<Base> exporter;
+        };
+
         /// What the factory builds, in the errors.
         std::string kind;
 
         /// Builders of the registered types.
         std::map<std::string, Builder> builders;
+
+        /// Exported type of each class.
+        std::map<std::type_index, ExportedType> exportedTypes;
     };
 
 }; // namespace File

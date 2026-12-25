@@ -59,6 +59,21 @@ namespace Evolution {
             virtual std::string details() const override;
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the created individuals.
+            const std::string& getIndividuals() const { return this->individuals; }
+
+            /// Return the name of the representation of the individuals, a component of the data (const Representations::Representation).
+            const std::string& getRepresentation() const { return this->representation; }
+
+            /// Return the number of individuals created.
+            size_t getSize() const { return this->size; }
+
+            /// Return the name of the mutator creating the random genotypes, a component of the data (Mutation::Mutator).
+            const std::string& getMutator() const { return this->mutator; }
+
+            /// Return the name of the generator of the genotypes.
+            const std::string& getGenerator() const { return this->generator; }
     };
 
 }; // namespace Evolution

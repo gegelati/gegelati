@@ -61,6 +61,24 @@ namespace Evolution {
             virtual std::string details() const override;
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the individuals among which the best one is tested.
+            const std::string& getIndividuals() const { return this->individuals; }
+
+            /// Return the name of the fitness ranking the individuals.
+            const std::string& getFitness() const { return this->fitness; }
+
+            /// Return the name of the problem in which the best individual is tested.
+            const std::string& getProblem() const { return this->problem; }
+
+            /// Return the number of evaluations of the test.
+            size_t getNbIterations() const { return this->nbIterations; }
+
+            /// Return true if the test is shown while it runs.
+            bool isRendered() const { return this->render; }
+
+            /// Return the name of the score of the best individual.
+            const std::string& getScore() const { return this->score; }
     };
 
 }; // namespace Evolution

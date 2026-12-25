@@ -49,6 +49,9 @@
             virtual std::vector<uint64_t> select(
                 const std::map<uint64_t, double>& fitnessMap,
                 size_t nbSelected, RNG::RNG& rng) const override;
+
+            /// Return the number of candidates of each tournament.
+            size_t getSizeTournament() const { return this->sizeTournament; }
     };
 };
 

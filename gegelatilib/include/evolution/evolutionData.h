@@ -11,6 +11,7 @@
 #include <typeindex>
 #include <typeinfo>
 #include <utility>
+#include <vector>
 
 #include "util/demangle.h"
 #include "evolution/entry.h"
@@ -66,6 +67,22 @@ namespace Evolution {
 
         /// Return the names of the data.
         std::set<std::string> dataNames() const;
+
+        /**
+         * \brief Return the names of the data of a type, in alphabetical order.
+         *
+         * \tparam T type of the data, as given when they are stored.
+         */
+        template <typename T> std::vector<std::string> namesOf() const
+        {
+            std::vector<std::string> names;
+            for(const auto& [name, entry]: this->data) {
+                if(entry->type() == std::type_index(typeid(T))) {
+                    names.push_back(name);
+                }
+            }
+            return names;
+        }
 
         /**
          * \brief Store a data, creating it or replacing the previous one, with the current generation.

@@ -39,6 +39,12 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the created generator, a GraphBased::GenotypeGenerator.
+            const std::string& getGenerator() const { return this->generator; }
+
+            /// Return the name of the representation of the genotypes, a component of the data (const Representations::Representation).
+            const std::string& getRepresentation() const { return this->representation; }
     };
 
 }; // namespace Evolution

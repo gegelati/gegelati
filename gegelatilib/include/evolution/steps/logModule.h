@@ -40,6 +40,9 @@ namespace Evolution {
             /// File receiving the log when the module writes to a file (see the constructor with a path), null otherwise.
             std::unique_ptr<std::ofstream> file;
 
+            /// Path of the file, empty if the log is not written in its own file.
+            std::string filePath;
+
             /// Separator of the values, empty to align them in columns of columnWidth characters.
             std::string separator;
 
@@ -104,6 +107,15 @@ namespace Evolution {
 
             /// Inherited from Module: computes the columns, then writes the row.
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the path of the file, empty if the log is not written in its own file.
+            const std::string& getFilePath() const { return this->filePath; }
+
+            /// Return the separator of the values, empty to align them in columns of columnWidth characters.
+            const std::string& getSeparator() const { return this->separator; }
+
+            /// Return the width of the columns when there is no separator.
+            size_t getColumnWidth() const { return this->columnWidth; }
     };
 
 }; // namespace Evolution

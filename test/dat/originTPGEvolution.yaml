@@ -1,0 +1,81 @@
+# The evolution of Evolution::OriginTPGEvolutionConfig with its defaults, written step by step: an archive of 50 inputs, updated at each generation,
+# and the protection of the aggregated vertices. No validation, no test.
+# The problem "ReinforcementProblem", the representation "TPG" and the representation of the members "LGP" are set in C++ in the data of the module
+# the file is loaded into.
+components:
+  # The archive samples the inputs measured by the training evaluations.
+  - MetricMapTemplate:
+      name: trainingMetricTemplate
+      metrics:
+        - RewardsMetric
+        - SampledInputMetric: {probability: 0.05, maxInputs: 50}
+  - DefaultAssigner: {metric: RewardsMetric}
+  - RandomSelector: {replacement: true}
+  - TruncationSelector
+  - Replicator
+  - NodeTransferMutation: {pMutateNode: 0.1, pAddNode: 0.7, pRemoveNode: 0.7}
+  - PointMutator: {name: MemberMutator, pMutateNode: 0.2, pAddNode: 0.5, pRemoveNode: 0.5, pSwapNodes: 0.5}
+  # No generator: the UpdateGenerator steps build it.
+
+module:
+  name: Evolution
+
+  initialization:
+    - CreateArchive: {archive: memberArchive, representation: TPG}
+    - UpdateGenerator: {generator: generator, representation: TPG, memberRepresentation: LGP, memberMutator: MemberMutator, archive: memberArchive}
+    - InitPopulation: {individuals: Population, representation: TPG, size: 10, mutator: NodeTransferMutation, generator: generator}
+    - Evaluate:
+        name: InitialEvaluation
+        evaluated: Population
+        metrics: trainingMetrics
+        problem: ReinforcementProblem
+        metricTemplate: trainingMetricTemplate
+        nbIterations: 2
+    - AssignFitness: {name: TrainingFitness, metrics: trainingMetrics, fitness: trainingFitness, assigner: DefaultAssigner}
+    - ProtectAggregated: &protect {roots: Population, protectedVertices: protectedVertices, aggregators: aggregators}
+    - UpdateArchive: &updateArchive
+        roots: Population
+        metrics: trainingMetrics
+        inputMetric:
+          SampledInputMetric: {probability: 0.05, maxInputs: 50}
+        archive: memberArchive
+        memberRepresentation: LGP
+        archiveSize: 50
+        isArchiveFixed: false
+
+  steps:
+    - Select:
+        name: ParentSelection
+        candidates: Population
+        fitness: trainingFitness
+        selector: RandomSelector
+        nbSelected: 10
+        selected: Parents
+    - Reproduce: {name: Reproduction, parents: Parents, reproducer: Replicator, nbOffspring: 10, offspring: Offspring}
+    - UpdateGenerator:
+        generator: generator
+        representation: TPG
+        memberRepresentation: LGP
+        memberMutator: MemberMutator
+        archive: memberArchive
+        vertices: Population
+    - UpdatePotentialNodes: {individuals: Population, mutator: NodeTransferMutation}
+    - Mutate: {name: Mutation, individuals: Offspring, mutator: NodeTransferMutation, generator: generator}
+    - ConcatIndividuals: {name: ConcatCandidates, lists: [Population, Offspring], result: Candidates}
+    - Evaluate:
+        name: TrainingEvaluation
+        evaluated: Candidates
+        metrics: trainingMetrics
+        problem: ReinforcementProblem
+        metricTemplate: trainingMetricTemplate
+        nbIterations: 2
+    - AssignFitness: {name: TrainingFitness, metrics: trainingMetrics, fitness: trainingFitness, assigner: DefaultAssigner}
+    - Select:
+        name: SurvivorSelection
+        candidates: Candidates
+        fitness: trainingFitness
+        selector: TruncationSelector
+        nbSelected: 10
+        selected: Population
+    - ProtectAggregated: *protect
+    - UpdateArchive: *updateArchive

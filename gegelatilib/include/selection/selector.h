@@ -62,6 +62,9 @@
              * \return pairs of individual ID and score, ordered.
              */
             static std::vector<std::pair<uint64_t, double>> getOrderedFitness(const std::map<uint64_t, double>& fitnessMap, bool ascending = true);
+
+            /// Return true if the same individual can be selected several times.
+            bool allowsReplacement() const { return this->replacement; }
     };
 };
 

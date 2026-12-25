@@ -13,71 +13,128 @@
 void Evolution::LogColumnFactory::registerDefaultTypes()
 {
     // Generation and times.
-    this->add("Generation", [](File::JsonParameters& parameters) {
-        const std::string name = parameters.getString("name", "Gen");
-        return std::make_unique<GenerationColumn>(name, static_cast<int>(parameters.getSize("precision", 0)));
-    });
-    this->add("GenerationTime", [](File::JsonParameters& parameters) {
-        const std::string name = parameters.getString("name", "T_Gen");
-        return std::make_unique<GenerationTimeColumn>(name, static_cast<int>(parameters.getSize("precision", 2)));
-    });
-    this->add("TotalTime", [](File::JsonParameters& parameters) {
-        const std::string name = parameters.getString("name", "T_Total");
-        return std::make_unique<TotalTimeColumn>(name, static_cast<int>(parameters.getSize("precision", 2)));
-    });
+    this->add<GenerationColumn>("Generation",
+        [](File::Parameters& parameters) {
+            const std::string name = parameters.getString("name", "Gen");
+            return std::make_unique<GenerationColumn>(name, static_cast<int>(parameters.getSize("precision", 0)));
+        },
+        [](const GenerationColumn& column, File::ExportedSettings& settings) {
+            settings.set("precision", column.getPrecision());
+        });
+    this->add<GenerationTimeColumn>("GenerationTime",
+        [](File::Parameters& parameters) {
+            const std::string name = parameters.getString("name", "T_Gen");
+            return std::make_unique<GenerationTimeColumn>(name, static_cast<int>(parameters.getSize("precision", 2)));
+        },
+        [](const GenerationTimeColumn& column, File::ExportedSettings& settings) {
+            settings.set("precision", column.getPrecision());
+        });
+    this->add<TotalTimeColumn>("TotalTime",
+        [](File::Parameters& parameters) {
+            const std::string name = parameters.getString("name", "T_Total");
+            return std::make_unique<TotalTimeColumn>(name, static_cast<int>(parameters.getSize("precision", 2)));
+        },
+        [](const TotalTimeColumn& column, File::ExportedSettings& settings) {
+            settings.set("precision", column.getPrecision());
+        });
 
     // Population and fitness.
-    this->add("PopulationSize", [](File::JsonParameters& parameters) {
-        const std::string population = parameters.getString("population");
-        const std::string name = parameters.getString("name", "Pop_Size");
-        return std::make_unique<PopulationSizeColumn>(population, name, static_cast<int>(parameters.getSize("precision", 0)));
-    });
-    this->add("MinFitness", [](File::JsonParameters& parameters) {
-        const std::string population = parameters.getString("population");
-        const std::string fitness = parameters.getString("fitness");
-        const std::string name = parameters.getString("name", "Fit_Min");
-        return std::make_unique<MinFitnessColumn>(population, fitness, name, static_cast<int>(parameters.getSize("precision", 2)));
-    });
-    this->add("AvgFitness", [](File::JsonParameters& parameters) {
-        const std::string population = parameters.getString("population");
-        const std::string fitness = parameters.getString("fitness");
-        const std::string name = parameters.getString("name", "Fit_Avg");
-        return std::make_unique<AvgFitnessColumn>(population, fitness, name, static_cast<int>(parameters.getSize("precision", 2)));
-    });
-    this->add("MaxFitness", [](File::JsonParameters& parameters) {
-        const std::string population = parameters.getString("population");
-        const std::string fitness = parameters.getString("fitness");
-        const std::string name = parameters.getString("name", "Fit_Max");
-        return std::make_unique<MaxFitnessColumn>(population, fitness, name, static_cast<int>(parameters.getSize("precision", 2)));
-    });
-    this->add("TestScore", [](File::JsonParameters& parameters) {
-        const std::string score = parameters.getString("score");
-        const std::string name = parameters.getString("name", "Test");
-        return std::make_unique<TestScoreColumn>(score, name, static_cast<int>(parameters.getSize("precision", 2)));
-    });
+    this->add<PopulationSizeColumn>("PopulationSize",
+        [](File::Parameters& parameters) {
+            const std::string population = parameters.getString("population", "Population");
+            const std::string name = parameters.getString("name", "Pop_Size");
+            return std::make_unique<PopulationSizeColumn>(population, name, static_cast<int>(parameters.getSize("precision", 0)));
+        },
+        [](const PopulationSizeColumn& column, File::ExportedSettings& settings) {
+            settings.set("population", column.getPopulation());
+            settings.set("precision", column.getPrecision());
+        });
+    this->add<MinFitnessColumn>("MinFitness",
+        [](File::Parameters& parameters) {
+            const std::string population = parameters.getString("population", "Population");
+            const std::string fitness = parameters.getString("fitness", "trainingFitness");
+            const std::string name = parameters.getString("name", "Fit_Min");
+            return std::make_unique<MinFitnessColumn>(population, fitness, name, static_cast<int>(parameters.getSize("precision", 2)));
+        },
+        [](const MinFitnessColumn& column, File::ExportedSettings& settings) {
+            settings.set("population", column.getPopulation());
+            settings.set("fitness", column.getFitness());
+            settings.set("precision", column.getPrecision());
+        });
+    this->add<AvgFitnessColumn>("AvgFitness",
+        [](File::Parameters& parameters) {
+            const std::string population = parameters.getString("population", "Population");
+            const std::string fitness = parameters.getString("fitness", "trainingFitness");
+            const std::string name = parameters.getString("name", "Fit_Avg");
+            return std::make_unique<AvgFitnessColumn>(population, fitness, name, static_cast<int>(parameters.getSize("precision", 2)));
+        },
+        [](const AvgFitnessColumn& column, File::ExportedSettings& settings) {
+            settings.set("population", column.getPopulation());
+            settings.set("fitness", column.getFitness());
+            settings.set("precision", column.getPrecision());
+        });
+    this->add<MaxFitnessColumn>("MaxFitness",
+        [](File::Parameters& parameters) {
+            const std::string population = parameters.getString("population", "Population");
+            const std::string fitness = parameters.getString("fitness", "trainingFitness");
+            const std::string name = parameters.getString("name", "Fit_Max");
+            return std::make_unique<MaxFitnessColumn>(population, fitness, name, static_cast<int>(parameters.getSize("precision", 2)));
+        },
+        [](const MaxFitnessColumn& column, File::ExportedSettings& settings) {
+            settings.set("population", column.getPopulation());
+            settings.set("fitness", column.getFitness());
+            settings.set("precision", column.getPrecision());
+        });
+    this->add<TestScoreColumn>("TestScore",
+        [](File::Parameters& parameters) {
+            const std::string score = parameters.getString("score", "testScore");
+            const std::string name = parameters.getString("name", "Test");
+            return std::make_unique<TestScoreColumn>(score, name, static_cast<int>(parameters.getSize("precision", 2)));
+        },
+        [](const TestScoreColumn& column, File::ExportedSettings& settings) {
+            settings.set("score", column.getScore());
+            settings.set("precision", column.getPrecision());
+        });
 
     // Durations of steps: the columns get their steps once the module is built (see addStepTimes).
-    this->add("StepTime", [](File::JsonParameters& parameters) {
-        const std::string step = parameters.getString("step");
-        const std::string name = parameters.getString("name", step);
-        return std::make_unique<StepTimeColumn>(name, step, static_cast<int>(parameters.getSize("precision", 4)));
-    });
-    this->add("StepTimes", [](File::JsonParameters& parameters) {
+    this->add<StepTimeColumn>("StepTime",
+        [](File::Parameters& parameters) {
+            const std::string step = parameters.getString("step");
+            const std::string name = parameters.getString("name", step);
+            return std::make_unique<StepTimeColumn>(name, step, static_cast<int>(parameters.getSize("precision", 4)));
+        },
+        [](const StepTimeColumn& column, File::ExportedSettings& settings) {
+            settings.set("step", column.getStep());
+            settings.set("precision", column.getPrecision());
+        });
+    // StepTimes is replaced by StepTime columns, which are the ones exported.
+    this->add("StepTimes", [](File::Parameters& parameters) {
         return std::make_unique<StepTimeColumn>("StepTimes", "", static_cast<int>(parameters.getSize("precision", 4)));
     });
 
     // Graphs of a TPG population.
-    this->add("NbVertices", [](File::JsonParameters& parameters) {
-        const std::string roots = parameters.getString("roots");
-        const std::string name = parameters.getString("name", "NbVertex");
-        return std::make_unique<NbVerticesColumn>(roots, name, static_cast<int>(parameters.getSize("precision", 0)));
-    });
-    this->add("NbMembers", [](File::JsonParameters& parameters) {
-        const std::string roots = parameters.getString("roots");
-        const std::string memberRepresentation = parameters.getString("memberRepresentation");
-        const std::string name = parameters.getString("name", "NbMember");
-        return std::make_unique<NbMembersColumn>(roots, memberRepresentation, name, static_cast<int>(parameters.getSize("precision", 0)));
-    });
+    this->add<NbVerticesColumn>("NbVertices",
+        [](File::Parameters& parameters) {
+            const std::string roots = parameters.getString("roots", "Population");
+            const std::string name = parameters.getString("name", "NbVertex");
+            return std::make_unique<NbVerticesColumn>(roots, name, static_cast<int>(parameters.getSize("precision", 0)));
+        },
+        [](const NbVerticesColumn& column, File::ExportedSettings& settings) {
+            settings.set("roots", column.getRoots());
+            settings.set("precision", column.getPrecision());
+        });
+    this->add<NbMembersColumn>("NbMembers",
+        [](File::Parameters& parameters) {
+            const std::string roots = parameters.getString("roots", "Population");
+            const std::string memberRepresentation = parameters.getString("memberRepresentation");
+            const std::string name = parameters.getString("name", "NbMember");
+            return std::make_unique<NbMembersColumn>(roots, memberRepresentation, name, static_cast<int>(parameters.getSize("precision", 0)));
+        },
+        [](const NbMembersColumn& column, File::ExportedSettings& settings) {
+            settings.set("roots", column.getRoots());
+            settings.set("memberRepresentation", column.getMemberRepresentation());
+            settings.set("precision", column.getPrecision());
+        });
 }
 
 void Evolution::LogColumnFactory::addStepTimes(Module& module) const

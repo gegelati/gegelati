@@ -51,6 +51,18 @@ namespace Evolution {
             virtual std::string details() const override;
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the parents.
+            const std::string& getParents() const { return this->parents; }
+
+            /// Return the name of the reproducer creating the offspring, a component of the data (Reproduction::Reproducer).
+            const std::string& getReproducer() const { return this->reproducer; }
+
+            /// Return the number of offspring created.
+            size_t getNbOffspring() const { return this->nbOffspring; }
+
+            /// Return the name of the created offspring.
+            const std::string& getOffspring() const { return this->offspring; }
     };
 
 }; // namespace Evolution

@@ -198,6 +198,7 @@ TEST_F(ModuleTest, settingsAreChecked)
     EXPECT_THROW(evolution.buildModule(), std::runtime_error) << "No representation nor problem";
     evolution.representation = lgpRep;
     evolution.problem = problem;
+    evolution.sizePopulation = 0;
     EXPECT_THROW(evolution.buildModule(), std::runtime_error) << "No population size";
     evolution.sizePopulation = 10;
     evolution.nbOffspring = 10;

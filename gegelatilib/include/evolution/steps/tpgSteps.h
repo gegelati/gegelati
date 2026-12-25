@@ -90,6 +90,30 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the built generator, a GraphBased::GenotypeGenerator.
+            const std::string& getGenerator() const { return this->generator; }
+
+            /// Return the name of the representation of the vertices, a component of the data (const Representations::Representation, a Representations::TPG).
+            const std::string& getRepresentation() const { return this->representation; }
+
+            /// Return the name of the representation of the members, a component of the data (const Representations::Representation).
+            const std::string& getMemberRepresentation() const { return this->memberRepresentation; }
+
+            /// Return the name of the mutator of the members, a component of the data (Mutation::Mutator).
+            const std::string& getMemberMutator() const { return this->memberMutator; }
+
+            /// Return the name of the archive (an Evaluation::DataSet), empty for none.
+            const std::string& getArchive() const { return this->archive; }
+
+            /// Return the name of the roots whose vertices can be destinations (a list of mutable individuals), empty for actions only.
+            const std::string& getVertices() const { return this->vertices; }
+
+            /// Return the probability that the destination of a node is a team rather than an action, when there are teams.
+            double getTeamDestinationProbability() const { return this->teamDestinationProbability; }
+
+            /// Return the name of the generator of the genotypes of the members (a GraphBased::GenotypeGenerator), empty for the naive one of their representation.
+            const std::string& getMemberGenerator() const { return this->memberGenerator; }
     };
 
     /**
@@ -122,6 +146,12 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the created archive, an Evaluation::DataSet.
+            const std::string& getArchive() const { return this->archive; }
+
+            /// Return the name of the representation whose inputs are stored in the archive, a Representations::Representation.
+            const std::string& getRepresentation() const { return this->representation; }
     };
 
     /**
@@ -201,6 +231,27 @@ namespace Evolution {
             virtual std::string details() const override;
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the roots whose members answer, a list of individuals.
+            const std::string& getRoots() const { return this->roots; }
+
+            /// Return the name of the metrics from which inputs are sampled, a metrics map.
+            const std::string& getMetrics() const { return this->metrics; }
+
+            /// Return the hash of the metric of the inputs in the metrics, a Metrics::InputMetric (see Metrics::Metric::hash).
+            uint64_t getInputMetric() const { return this->inputMetric; }
+
+            /// Return the name of the updated archive, an Evaluation::DataSet.
+            const std::string& getArchive() const { return this->archive; }
+
+            /// Return the name of the representation of the members, a component of the data (const Representations::Representation).
+            const std::string& getMemberRepresentation() const { return this->memberRepresentation; }
+
+            /// Return the maximum number of samples stored in the archive.
+            size_t getArchiveSize() const { return this->archiveSize; }
+
+            /// Return true if the inputs of the archive are fixed after the initialization.
+            bool hasFixedArchive() const { return this->isArchiveFixed; }
     };
 
     /**
@@ -245,6 +296,15 @@ namespace Evolution {
 
             /// Inherited from Module
             virtual void apply(EvolutionData& data) override;
+
+            /// Return the name of the roots, a list of individuals.
+            const std::string& getRoots() const { return this->roots; }
+
+            /// Return the name of the protected vertices, indexed by ID.
+            const std::string& getProtectedVertices() const { return this->protectedVertices; }
+
+            /// Return the name of the IDs of the aggregators of each protected vertex.
+            const std::string& getAggregators() const { return this->aggregators; }
     };
 
     /// Column of a log showing the number of vertices of the graphs of a list of roots (see getAllVertices).
@@ -268,6 +328,9 @@ namespace Evolution {
 
             /// Inherited from LogColumnStep
             virtual double computeValue(const EvolutionData& data) override;
+
+            /// Return the name of the roots, a list of individuals.
+            const std::string& getRoots() const { return this->roots; }
     };
 
     /// Column of a log showing the number of members of the graphs of a list of roots: their vertices of the member representation (see getMembersOf).
@@ -296,6 +359,12 @@ namespace Evolution {
 
             /// Inherited from LogColumnStep
             virtual double computeValue(const EvolutionData& data) override;
+
+            /// Return the name of the roots, a list of individuals.
+            const std::string& getRoots() const { return this->roots; }
+
+            /// Return the name of the representation of the members.
+            const std::string& getMemberRepresentation() const { return this->memberRepresentation; }
     };
 
 }; // namespace Evolution
