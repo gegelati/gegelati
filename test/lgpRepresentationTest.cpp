@@ -46,6 +46,7 @@
 #include "activationFunctions/argMax.h"
 #include "activationFunctions/tanh.h"
 #include "graphBased/genotypeGenerator.h"
+#include "mutation/pointMutator.h"
 
 #include "instructions/lambdaInstruction.h"
 
@@ -237,6 +238,93 @@ TEST_F(LGPRepresentationTest, detectIntronNodesWithArrayInstructions)
         EXPECT_FALSE(instructions.getNode(1).getIsIntron());
         EXPECT_TRUE(instructions.getNode(2).getIsIntron());
         EXPECT_FALSE(instructions.getNode(3).getIsIntron());
+    }
+}
+
+TEST_F(LGPRepresentationTest, weights)
+{
+    // Without weights, the genotype only has instructions. With weights, it has a second group, and the operands one more source.
+    const Representations::LGP representation({inputType}, Data::DataType::type<double>({2}), set, Data::DataType::type<double>({1}), 2, 5, "LGP", "#922DB4", 9);
+    const GraphBased::GenotypeConstraint& constraint = representation.getGenotypeConstraint();
+    ASSERT_EQ(constraint.size(), 2);
+    EXPECT_EQ(constraint.getRangeAt(1), std::make_pair(size_t{9}, size_t{9}));
+    EXPECT_TRUE(constraint.getNodeConstraintAt(1).getConstraintAt(0) == Constraints::NumericRange<double>(-1.0, 1.0));
+    EXPECT_TRUE(constraint.getNodeConstraintAt(0).getConstraintAt(2) == Constraints::NumericRange<size_t>(0, 2)) << "Registers, input, weights";
+    EXPECT_TRUE(constraint.getNodeConstraintAt(0).getConstraintAt(3) == Constraints::NumericRange<size_t>(0, 8)) << "Every weight can be read";
+    EXPECT_EQ(representation.getDetails(), "LGP(2 to 5 lines, 2 registers, 9 weights)");
+    EXPECT_EQ(representation.cloneUniquePtr()->getGenotypeConstraint().size(), 2) << "A clone keeps its weights";
+
+    EXPECT_THROW(Representations::LGP({inputType}, Data::DataType::type<double>({2}), set, Data::DataType::type<double>({1}), 2, 5, "LGP", "#922DB4", 3,
+                                      Dimensions::Requirement(Data::DataType::type<double>({2}))), std::runtime_error) << "The weights are scalars";
+}
+
+TEST_F(LGPRepresentationTest, executeWithWeights)
+{
+    const Data::DataValue inputSource = Data::DataValue::array1d<double[4]>({1.0, 1.5, 2.0, -1.0});
+    const Representations::LGP representation({inputType}, Data::DataType::type<double>({2}), set, Data::DataType::type<double>({1}), 2, 5, "LGP", "#922DB4", 3);
+
+    GraphBased::Genotype genotype;
+    std::unique_ptr<GraphBased::NodeGroup> instructions = std::make_unique<GraphBased::NodeGroup>();
+    instructions->addNode(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{1, 2, 1, 2, 2, 1})); // R[1] = S[2] * W[1] = 1.0
+    instructions->addNode(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0, 0, 0, 1, 2, 3})); // R[0] = R[1] + W[3 % 3] = 0.75
+    genotype.addNodeGroup(std::move(instructions));
+    EXPECT_FALSE(representation.isValid(genotype)) << "The weights are missing";
+
+    std::unique_ptr<GraphBased::NodeGroup> weights = std::make_unique<GraphBased::NodeGroup>();
+    for(const double weight: {-0.25, 0.5, 1.0}) {
+        weights->addNode(std::make_unique<GraphBased::GPNode>(std::vector<double>{weight}));
+    }
+    genotype.addNodeGroup(std::move(weights));
+    EXPECT_TRUE(representation.isValid(genotype));
+    EXPECT_EQ(representation.execute(genotype, {inputSource.view()}).getScalar<double>(), 0.75);
+
+    // Reading a weight does not make the instructions introns, and a weight never read is not one.
+    representation.detectIntronNodes(genotype);
+    EXPECT_FALSE(genotype.getNodeGroup(0).getNode(0).getIsIntron());
+    EXPECT_FALSE(genotype.getNodeGroup(0).getNode(1).getIsIntron());
+    EXPECT_FALSE(genotype.getNodeGroup(1).getNode(2).getIsIntron());
+    EXPECT_EQ(representation.execute(genotype, {inputSource.view()}).getScalar<double>(), 0.75);
+
+    // A weight out of its range is refused.
+    genotype.getNodeGroup(1).getNode(0).setValue(0, Data::DataValue::scalar<double>(1.5));
+    EXPECT_FALSE(representation.isValid(genotype));
+}
+
+TEST_F(LGPRepresentationTest, weightsOfAnotherType)
+{
+    // An instruction with a float operand can only read the weights: it is kept thanks to them, and its operand is redirected to them.
+    Instructions::Set floatSet;
+    floatSet.add(std::make_shared<Instructions::LambdaInstruction<double, double, float>>([](double a, float b) -> double { return a + b; }));
+    const Dimensions::Requirement weight(Data::DataType::type<float>(), Constraints::NumericRange<float>::between(0.0f, 2.0f));
+    EXPECT_THROW(Representations::LGP({inputType}, Data::DataType::type<double>({2}), floatSet, Data::DataType::type<double>({1}), 1), std::runtime_error);
+    const Representations::LGP representation({inputType}, Data::DataType::type<double>({2}), floatSet, Data::DataType::type<double>({1}), 1, 1, "LGP", "#922DB4", 2, weight);
+
+    const Data::DataValue inputSource = Data::DataValue::array1d<double[4]>({1.0, 1.5, 2.0, -1.0});
+    GraphBased::Genotype genotype;
+    std::unique_ptr<GraphBased::NodeGroup> instructions = std::make_unique<GraphBased::NodeGroup>();
+    instructions->addNode(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{0, 0, 2, 1, 0, 1})); // R[0] = R[1] (no double weight) + W[1] (no float register)
+    genotype.addNodeGroup(std::move(instructions));
+    std::unique_ptr<GraphBased::NodeGroup> weights = std::make_unique<GraphBased::NodeGroup>();
+    weights->addNode(std::make_unique<GraphBased::GPNode>(std::vector<float>{0.5f}));
+    weights->addNode(std::make_unique<GraphBased::GPNode>(std::vector<float>{1.5f}));
+    genotype.addNodeGroup(std::move(weights));
+    EXPECT_EQ(representation.execute(genotype, {inputSource.view()}).getScalar<double>(), 1.5);
+}
+
+TEST_F(LGPRepresentationTest, evolutionOfTheWeights)
+{
+    // The naive generator creates the weights in their range, and the mutation changes them without changing their number.
+    const Representations::LGP representation({inputType}, Data::DataType::type<double>({2}), set, Data::DataType::type<double>({1}), 2, 5, "LGP", "#922DB4", 4);
+    const std::unique_ptr<GraphBased::GenotypeGenerator> generator = representation.getGenotypeConstraint().makeGenerator();
+    const Mutation::PointMutator mutator(1.0, 0.5, 0.5, 0.0);
+    RNG::RNG rng;
+    std::unique_ptr<GraphBased::Genotype> genotype = mutator.initRandomGenotype(*generator, rng);
+    ASSERT_TRUE(representation.isValid(*genotype));
+    for(size_t idx = 0; idx < 50; idx++) {
+        std::unique_ptr<GraphBased::Genotype> mutated = mutator.mutateGenotype(*genotype, *generator, rng);
+        ASSERT_TRUE(representation.isValid(*mutated));
+        EXPECT_TRUE(mutated->getNodeGroup(1) != genotype->getNodeGroup(1));
+        genotype = std::move(mutated);
     }
 }
 

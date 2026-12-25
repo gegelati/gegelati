@@ -8,7 +8,8 @@ std::unique_ptr<Representations::Representation> Representations::LGP::cloneOnly
         this->dimensionFlow.getInputDimensions(), this->registersType,
         this->iSet, this->outputRegistersType,
         this->nbLinesMin, this->nbLinesMax,
-        this->getName(), this->representationColor
+        this->getName(), this->representationColor,
+        this->nbWeights, this->weightRequirement
     );
     return clone;
 }
@@ -28,6 +29,7 @@ void Representations::LGP::setLargestAddressSpace()
                 this->largestAddressSpace = std::max(this->largestAddressSpace, inputReq.getDataType().getAddressSpace(instrType));
             }
             this->largestAddressSpace = std::max(this->largestAddressSpace, this->registersType.getAddressSpace(instrType));
+            this->largestAddressSpace = std::max(this->largestAddressSpace, this->nbWeights * this->weightRequirement.getDataType().getAddressSpace(instrType));
         }
     }
 }
@@ -42,13 +44,21 @@ void Representations::LGP::setGenotypeConstraint()
     // Value requirements for instruction
     instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->iSet.getNbInstructions() - 1));
 
-    // Value requirements for input type and index
+    // Value requirements for input type (the registers, the inputs, then the weights) and index
+    const size_t nbSources = 1 + this->dimensionFlow.getInputDimensions().size() + (this->nbWeights > 0 ? 1 : 0);
     for(size_t idx = 0; idx < this->iSet.getMaxNbOperands(); idx++) {
-        instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->dimensionFlow.getInputDimensions().size() + 1 - 1));
+        instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, nbSources - 1));
         instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->largestAddressSpace - 1));
     }
 
     this->genotypeConstraint = std::make_unique<GraphBased::GenotypeConstraint>(instructionNodes, this->nbLinesMin, this->nbLinesMax);
+
+    // The weights: a second group with one weight per node, always the same number of them.
+    if(this->nbWeights > 0) {
+        GraphBased::NodeConstraint weightNodes;
+        weightNodes.addConstraint(this->weightRequirement.getConstraint());
+        this->genotypeConstraint->addNodeConstraint(weightNodes, this->nbWeights, this->nbWeights);
+    }
 }
 
 
@@ -84,7 +94,8 @@ void Representations::LGP::detectIntronNodes(GraphBased::Genotype& genotype) con
     }
 
     const std::vector<Dimensions::Requirement>& inputDimensions = this->dimensionFlow.getInputDimensions();
-    const size_t nbSources = inputDimensions.size() + 1;
+    const size_t weightsSource = inputDimensions.size() + 1;
+    const size_t nbSources = weightsSource + (this->nbWeights > 0 ? 1 : 0);
     for(size_t reverseIdx = instructions.getSize(); reverseIdx > 0; reverseIdx--) {
         GraphBased::GPNode& node = instructions.getNode(reverseIdx - 1);
         const size_t outputIndex = node.getValue(0).getScalar<size_t>();
@@ -111,8 +122,8 @@ void Representations::LGP::detectIntronNodes(GraphBased::Genotype& genotype) con
 
             for(size_t offset = 0; offset < nbSources; offset++) {
                 const size_t sourceIndex = (encodedSource + offset) % nbSources;
-                const Data::DataType& sourceType = sourceIndex == 0
-                    ? this->registersType
+                const Data::DataType& sourceType = sourceIndex == 0 ? this->registersType
+                    : sourceIndex == weightsSource ? this->weightRequirement.getDataType()
                     : inputDimensions.at(sourceIndex - 1).getDataType();
                 const size_t addressSpace = sourceType.getAddressSpace(operandType);
                 if(addressSpace == 0) {
@@ -136,7 +147,9 @@ Data::DataValue Representations::LGP::executeGenotype(
 {
     // Effective nodes are iterated in place, no intermediate container.
     const GraphBased::NodeGroup& instructionGroup = genotype.getNodeGroup(0);
-    const size_t nbSources = this->dimensionFlow.getInputDimensions().size() + 1;
+    // The sources of the operands: the registers, the inputs, then the weights if there are some.
+    const size_t weightsSource = this->dimensionFlow.getInputDimensions().size() + 1;
+    const size_t nbSources = weightsSource + (this->nbWeights > 0 ? 1 : 0);
 
     /// Registers used as internal memory.
     Data::DataValue registers = Data::DataValue::zeros<double>(this->registersType);
@@ -166,13 +179,29 @@ Data::DataValue Representations::LGP::executeGenotype(
             size_t inputIndex = node.getValue(nodeIndex + 1).getScalar<size_t>();
 
             const Data::DataType& operandType = instruction.getOperandTypes()[idxOp];
-            const Data::DataView* dataSource = (inputType==0) ? &registerView : &inputSources.at(inputType - 1);
-            size_t addressSpace = dataSource->getType().getAddressSpace(operandType);
-            while(addressSpace == 0) {
+            // Find the first source having values of the type of the operand, from the encoded one.
+            const Data::DataView* dataSource = nullptr;
+            size_t addressSpace = 0;
+            while(true) {
+                if(inputType == weightsSource) {
+                    addressSpace = this->nbWeights * this->weightRequirement.getDataType().getAddressSpace(operandType);
+                } else {
+                    dataSource = (inputType==0) ? &registerView : &inputSources.at(inputType - 1);
+                    addressSpace = dataSource->getType().getAddressSpace(operandType);
+                }
+                if(addressSpace > 0) {
+                    break;
+                }
                 inputType = (inputType + 1) % nbSources;
-                dataSource = (inputType==0) ? &registerView : &inputSources.at(inputType - 1);
-                addressSpace = dataSource->getType().getAddressSpace(operandType);
             }
+
+            // A weight is read in its node, without copy.
+            if(inputType == weightsSource) {
+                const Data::DataValue& weight = genotype.getNodeGroup(1).getNode(inputIndex % addressSpace).getValue(0);
+                operands.push_back(weight.view().getSubView(operandType, 0));
+                continue;
+            }
+
             // Same as DataView::getFittingAddress, reusing the address space already computed.
             size_t operandLocation = inputIndex % addressSpace;
             if(dataSource->getType().rank >= 2) {
