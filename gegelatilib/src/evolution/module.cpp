@@ -43,6 +43,16 @@ Evolution::Module& Evolution::Module::setInitialization(std::shared_ptr<Module> 
     return *this->initialization;
 }
 
+Evolution::Module& Evolution::Module::setFinalization(std::shared_ptr<Module> finalization)
+{
+    if(finalization == nullptr) {
+        finalization = std::make_shared<Module>(this->data, "Finalization");
+    }
+    this->data->mergeWith(*finalization->data);
+    this->finalization = std::move(finalization);
+    return *this->finalization;
+}
+
 void Evolution::Module::setPeriod(size_t period)
 {
     if(period == 0) {
@@ -154,6 +164,7 @@ Evolution::Module& Evolution::Module::clear()
 {
     this->steps.clear();
     this->initialization = nullptr;
+    this->finalization = nullptr;
     this->initialized = false;
     return *this;
 }
@@ -236,6 +247,26 @@ void Evolution::Module::runInitialization(EvolutionData& data)
     }
 }
 
+void Evolution::Module::runFinalization(EvolutionData& data)
+{
+    for(const std::shared_ptr<Module>& step: this->steps) {
+        step->runFinalization(data);
+    }
+    if(this->finalization != nullptr) {
+        this->finalization->apply(data);
+    }
+}
+
+void Evolution::Module::checkFinalization(std::set<std::string>& available) const
+{
+    for(const std::shared_ptr<Module>& step: this->steps) {
+        step->checkFinalization(available);
+    }
+    if(this->finalization != nullptr) {
+        this->finalization->checkData(available);
+    }
+}
+
 void Evolution::Module::runGenerations(size_t nbGenerations)
 {
     if(!this->initialized) {
@@ -243,24 +274,27 @@ void Evolution::Module::runGenerations(size_t nbGenerations)
     }
     EvolutionData& data = *this->data;
 
-    // The generations are checked first, to fail before running anything.
+    // The generations and the finalizations are checked first, to fail before running anything.
     std::set<std::string> available = data.dataNames();
     this->checkData(available);
+    this->checkFinalization(available);
 
     for(size_t idx = 0; idx < nbGenerations; idx++) {
         data.generation = data.nbGenerationsDone + 1;
         this->apply(data);
         data.nbGenerationsDone++;
     }
+    this->runFinalization(data);
 }
 
 Evolution::EvolutionData& Evolution::Module::evolve(size_t nbGenerations, uint64_t seed)
 {
     EvolutionData& data = *this->data;
 
-    // The initializations, then the generations, are checked first, to fail before changing anything.
+    // The initializations, the generations and the finalizations are checked first, to fail before changing anything.
     std::set<std::string> available = data.dataNames();
     this->checkData(available);
+    this->checkFinalization(available);
 
     // A new evolution: every initialization runs again, during the generation 0, and replaces the data of the previous evolution.
     data.generation = EvolutionData::initGeneration;
@@ -279,10 +313,10 @@ void Evolution::Module::collectRows(std::vector<std::pair<std::string, std::stri
     if(depth == 0) {
         return;
     }
-    const size_t nbItems = this->steps.size() + ((this->initialization != nullptr) ? 1 : 0);
+    const size_t nbItems = this->steps.size() + ((this->initialization != nullptr) ? 1 : 0) + ((this->finalization != nullptr) ? 1 : 0);
     size_t idxItem = 0;
 
-    // The initialization comes first, then the modules in their order of execution.
+    // The initialization comes first, then the modules in their order of execution, then the finalization.
     if(this->initialization != nullptr) {
         const bool last = (++idxItem == nbItems);
         std::string left = prefix + (last ? "`- " : "|- ") + "initialization";
@@ -304,7 +338,7 @@ void Evolution::Module::collectRows(std::vector<std::pair<std::string, std::stri
         rows.emplace_back(prefix + (last ? "`- " : "|- ") + step->label(), (step->steps.empty() || !expanded) ? step->dataText() : "");
         if(expanded) {
             step->collectRows(rows, prefix + (last ? "   " : "|  "), data, depth - 1);
-        } else if(!step->steps.empty() || step->initialization != nullptr) {
+        } else if(!step->steps.empty() || step->initialization != nullptr || step->finalization != nullptr) {
             // The first hidden modules are listed by name on a single line, "..." standing for the others.
             std::vector<std::string> hiddenNames;
             if(step->initialization != nullptr) {
@@ -312,6 +346,9 @@ void Evolution::Module::collectRows(std::vector<std::pair<std::string, std::stri
             }
             for(const std::shared_ptr<Module>& subStep: step->steps) {
                 hiddenNames.push_back(subStep->name());
+            }
+            if(step->finalization != nullptr) {
+                hiddenNames.push_back("finalization");
             }
             std::string hidden;
             for(size_t idx = 0; idx < std::min(hiddenNames.size(), nbHiddenNamesShown); idx++) {
@@ -321,6 +358,16 @@ void Evolution::Module::collectRows(std::vector<std::pair<std::string, std::stri
                 hidden += ", ...";
             }
             rows.emplace_back(prefix + (last ? "   " : "|  ") + "`- (" + hidden + ")", "");
+        }
+    }
+    if(this->finalization != nullptr) {
+        const std::string left = prefix + "`- finalization";
+        if(this->finalization->steps.empty()) {
+            rows.emplace_back(left + ": " + this->finalization->label(), this->finalization->dataText());
+        } else {
+            // The steps of the finalization are at the same level as the steps of the module.
+            rows.emplace_back(left, "");
+            this->finalization->collectRows(rows, prefix + "   ", data, depth);
         }
     }
 }

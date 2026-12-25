@@ -144,6 +144,12 @@ void File::EvolutionExporter::addSteps(const Evolution::Module& module, ConfigNo
         settings.settings.emplace_back("initialization", this->exportSteps(isList ? step.getSteps() : std::vector<std::shared_ptr<Evolution::Module>>{initialization}));
     }
     settings.settings.emplace_back("steps", this->exportSteps(module.getSteps()));
+    if(const std::shared_ptr<Evolution::Module> finalization = module.getFinalization()) {
+        // As the initialization, a list of steps or a single step.
+        const Evolution::Module& step = *finalization;
+        const bool isList = typeid(step) == typeid(Evolution::Module);
+        settings.settings.emplace_back("finalization", this->exportSteps(isList ? step.getSteps() : std::vector<std::shared_ptr<Evolution::Module>>{finalization}));
+    }
 }
 
 std::shared_ptr<File::ConfigNode> File::EvolutionExporter::exportSteps(const std::vector<std::shared_ptr<Evolution::Module>>& steps)
@@ -174,7 +180,7 @@ std::shared_ptr<File::ConfigNode> File::EvolutionExporter::exportStep(const Evol
         settings.settings.emplace_back("columns", this->exportSteps(step.getSteps()));
     } else if(typeid(step) == typeid(Evolution::Module)) {
         this->addSteps(step, settings);
-    } else if(!step.getSteps().empty() || step.getInitialization() != nullptr) {
+    } else if(!step.getSteps().empty() || step.getInitialization() != nullptr || step.getFinalization() != nullptr) {
         this->addNote("Steps held by a step which is not a Module, to add in C++ after the load, in: ", {step.name()});
     }
     return typed;

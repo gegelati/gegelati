@@ -306,6 +306,17 @@ TEST_F(PopulationDotImporterTest, roundTripOfEveryScalarType)
     node->addValue(Data::DataValue::scalar<int>(-3));
     node->addValue(Data::DataValue::scalar<double>(0.1));
     node->addValue(Data::DataValue::scalar<float>(0.1f));
+    node->addValue(Data::DataValue::scalar<bool>(true));
+    node->addValue(Data::DataValue::scalar<char>(','));
+    node->addValue(Data::DataValue::scalar<signed char>(-5));
+    node->addValue(Data::DataValue::scalar<unsigned char>(200));
+    node->addValue(Data::DataValue::scalar<short>(-300));
+    node->addValue(Data::DataValue::scalar<unsigned short>(60000));
+    node->addValue(Data::DataValue::scalar<unsigned int>(4000000000U));
+    node->addValue(Data::DataValue::scalar<long>(-70000L));
+    node->addValue(Data::DataValue::scalar<unsigned long>(70000UL));
+    node->addValue(Data::DataValue::scalar<long long>(-5000000000LL));
+    node->addValue(Data::DataValue::scalar<unsigned long long>(5000000000ULL));
     auto fakeRep = std::make_shared<Representations::FakeRepresentation>();
     auto individual = std::make_shared<const Individual>(fakeRep, GraphBased::Genotype::singleNodeGenotype(std::move(node)));
 

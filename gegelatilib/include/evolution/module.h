@@ -20,7 +20,7 @@ namespace Evolution {
      * overrides apply (the steps such as MutateStep), or a container, which runs the modules it holds one after the other
      * (the default apply). Containers nest, so a population, a whole evolutionary algorithm or a set of algorithms
      * is a module. The root module runs the evolution: evolve(nbGenerations, seed) starts a new one (the initializations, at the
-     * generation 0, then the generations), runGenerations(nbGenerations) goes on with the current one.
+     * generation 0, then the generations), runGenerations(nbGenerations) goes on with the current one. Both end with the finalizations.
      *
      * A module added to another one (addSubModule, insertBefore, setInitialization...) has its data merged into the data
      * of its new container (see EvolutionData::mergeWith), so that the root holds the data of the whole tree and runs the
@@ -31,6 +31,9 @@ namespace Evolution {
      * The initialization of a container is therefore the concatenation of the initializations of its modules. A module added
      * to a root that already evolved is initialized by the next evolve, which starts a new evolution: its initializations run again
      * and replace the data of the previous evolution.
+     *
+     * Each module can also have a finalization, itself a module, run after the last generation, e.g. to generate the code of the best individual
+     * (see setFinalization).
      *
      * Modules are shared pointers. The modules held by a module are identified by their names, unique in it: they are edited and
      * searched by name (insertAfter("Mutation", secondMutate), find("Mutation")), in this module only, not in the nested ones.
@@ -62,6 +65,9 @@ namespace Evolution {
 
             /// Module run once on the data before the step first runs, null if none.
             std::shared_ptr<Module> initialization = nullptr;
+
+            /// Module run on the data after the last generation, null if none.
+            std::shared_ptr<Module> finalization = nullptr;
 
             /// Indicates if the initialization of the module (and of its modules) was run, see evolve.
             bool initialized = false;
@@ -178,6 +184,25 @@ namespace Evolution {
             const std::shared_ptr<Module>& getInitialization() const { return this->initialization; }
 
             /**
+             * \brief Set the step run on the data after the last generation.
+             *
+             * It typically exports the result of the evolution, e.g. the code of the best individual (see GenerateCodeStep). It runs at the end of
+             * each call to evolve or runGenerations, during the last generation: going on with the evolution runs it again. The finalizations of the
+             * steps run before the one of the module holding them. It shares the data of this module.
+             *
+             * \code
+             * module->setFinalization().addSubModule(std::make_shared<GenerateCodeStep>("Population", "best", "trainingFitness"));
+             * \endcode
+             *
+             * \param[in] finalization the finalization, null to create an empty one (named "Finalization") to fill.
+             * \return the finalization, to add its steps.
+             */
+            Evolution::Module& setFinalization(std::shared_ptr<Module> finalization = nullptr);
+
+            /// Return the finalization of the step, null if none.
+            const std::shared_ptr<Module>& getFinalization() const { return this->finalization; }
+
+            /**
              * \brief Add a step at the end of the steps.
              *
              * \param[in] step the added step.
@@ -226,7 +251,7 @@ namespace Evolution {
             Module& remove(const std::string& removed);
 
             /**
-             * \brief Remove all the steps of this module and its initialization, e.g. to fill it again. Its data, its name and its period are kept.
+             * \brief Remove all the steps of this module, its initialization and its finalization, e.g. to fill it again. Its data, its name and its period are kept.
              *
              * The module must be initialized again by evolve before running more generations.
              *
@@ -304,7 +329,8 @@ namespace Evolution {
             /**
              * \brief Check that the step finds the data it requires filled by the previous steps.
              *
-             * A container checks its steps one by one.
+             * A container checks its steps one by one. The finalizations are not checked here: they run after all the steps of the evolution, so
+             * evolve and runGenerations check them at the end.
              *
              * \param[in,out] available names of the data already filled, updated with the data provided by the step.
              * \throw std::runtime_error if the step requires data that no previous step provides.
@@ -325,7 +351,7 @@ namespace Evolution {
              * \brief Start a new evolution and run it.
              *
              * The generation counters and the stopwatch of the data are reset, the seed is given to their random number generator,
-             * then every initialization runs again (replacing the data of the previous evolution) before the generations.
+             * then every initialization runs again (replacing the data of the previous evolution) before the generations. The finalizations run last.
              * The components, and the data of the previous evolution that no initialization replaces, stay in the data.
              *
              * \param[in] nbGenerations number of generations to run.
@@ -339,7 +365,7 @@ namespace Evolution {
              * \brief Run more generations of the current evolution, started by evolve.
              *
              * No initialization runs: the evolution must have been started by evolve. A module added since then is only initialized by
-             * the next evolve. The data required by the modules are checked before anything runs.
+             * the next evolve. The finalizations run at the end of each call. The data required by the modules are checked before anything runs.
              *
              * \param[in] nbGenerations number of generations to run.
              * \throw std::runtime_error if the evolution was not started by evolve, or if a module requires data that nothing provides.
@@ -350,9 +376,9 @@ namespace Evolution {
              * \brief Return a printable tree of the modules with their required and provided data.
              *
              * Each line shows a module with its numeric parameters (see details) and its period, and the leaves show the data they
-             * require and provide in aligned columns. Initializations are shown under the module they belong to.
+             * require and provide in aligned columns. Initializations and finalizations are shown under the module they belong to.
              *
-             * \param[in] depth number of levels of modules shown under this one, all of them by default. The steps of an initialization are
+             * \param[in] depth number of levels of modules shown under this one, all of them by default. The steps of an initialization or of a finalization are
              * at the level of the steps of its module. A module of the last level shown is one line, with the data required and provided by its steps,
              * followed by a line "(ValidationEvaluation, ValidationFitness)" listing the names of its first hidden modules (see nbHiddenNamesShown),
              * "..." standing for the others.
@@ -381,6 +407,12 @@ namespace Evolution {
             /// Run the initialization of the module, then the ones of its modules, without checking the data.
             void runInitialization(EvolutionData& data);
 
+            /// Run the finalizations of the modules held by this one, then its own, without checking the data.
+            void runFinalization(EvolutionData& data);
+
+            /// Check that the finalizations find the data they require (see checkData), in the order of runFinalization.
+            void checkFinalization(std::set<std::string>& available) const;
+
             /// Return the names of some data, separated by commas.
             static std::string listNames(const std::set<std::string>& names);
 
@@ -393,7 +425,7 @@ namespace Evolution {
             /// Return the tree of the modules, then the data if given.
             std::string summary(const EvolutionData* data, size_t depth) const;
 
-            /// Add one row (text of the tree, data of the module) per module held by this one, initialization included.
+            /// Add one row (text of the tree, data of the module) per module held by this one, initialization and finalization included.
             void collectRows(std::vector<std::pair<std::string, std::string>>& rows, const std::string& prefix, const EvolutionData* data, size_t depth) const;
     };
 

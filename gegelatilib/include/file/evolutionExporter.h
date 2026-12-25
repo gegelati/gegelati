@@ -17,7 +17,7 @@
 namespace File {
 
     /**
-     * \brief Export the architecture of any module in a YAML file: its steps, its initialization, and its components, with all their settings.
+     * \brief Export the architecture of any module in a YAML file: its steps, its initialization, its finalization, and its components, with all their settings.
      *
      * The module can be built in C++, loaded from a file, or loaded then changed. The file can be read by an EvolutionLoader, and gives the same
      * steps.
@@ -75,7 +75,7 @@ namespace File {
          * \param[in] name name of the object, not written if it is empty.
          * \param[in] factory the factory exporting the object.
          */
-        template <typename Base> std::shared_ptr<ConfigNode> exportObject(const Base& object, const std::string& name, const Factory<Base>& factory);
+        template <typename Base> std::shared_ptr<File::ConfigNode> exportObject(const Base& object, const std::string& name, const Factory<Base>& factory);
 
         /// Return a metric from its hash: one of the metric templates of the data, or a type without settings. Null if it is unknown.
         std::shared_ptr<ConfigNode> findMetric(uint64_t hash);
@@ -86,7 +86,7 @@ namespace File {
         /// Add the components of a base class to a list, or a note for the ones without exporter.
         template <typename Base> void addComponents(ConfigNode& components, const Factory<Base>& factory);
 
-        /// Add the initialization and the steps of a module to its settings.
+        /// Add the initialization, the steps and the finalization of a module to its settings.
         void addSteps(const Evolution::Module& module, ConfigNode& settings);
 
         /// Return a list of steps, e.g. the initialization.

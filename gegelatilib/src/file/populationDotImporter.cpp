@@ -5,6 +5,8 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "util/nativeType.h"
+
 std::vector<std::shared_ptr<Individual>> File::PopulationDotImporter::readPopulation(const std::string& line, const std::map<uint64_t, std::shared_ptr<Individual>>& individualsById)
 {
     // The line lists the node names of the population, "{ rank= same LGP_12 LGP_15 }".
@@ -23,18 +25,6 @@ std::vector<std::shared_ptr<Individual>> File::PopulationDotImporter::readPopula
     return population;
 }
 
-template <typename T> T File::PopulationDotImporter::readAs(const std::string& text)
-{
-    // The whole text must be read as a T, nothing must remain (unlike std::stoi, std::stod... which ignore what follows the number).
-    std::istringstream stream(text);
-    T value;
-    stream >> value;
-    if(stream.fail() || !stream.eof()) {
-        throw std::runtime_error("PopulationDotImporter: cannot read the value \"" + text + "\"");
-    }
-    return value;
-}
-
 Data::DataValue File::PopulationDotImporter::readValue(const std::string& text, const std::map<uint64_t, std::shared_ptr<Individual>>& individualsById)
 {
     // A value is written "type:value".
@@ -45,24 +35,17 @@ Data::DataValue File::PopulationDotImporter::readValue(const std::string& text, 
     const std::string type = text.substr(0, separator);
     const std::string value = text.substr(separator + 1);
 
-    // A scalar of a supported type.
-    if(type == "st") {
-        return Data::DataValue::scalar<size_t>(readAs<size_t>(value));
-    }
-    if(type == "i") {
-        return Data::DataValue::scalar<int>(readAs<int>(value));
-    }
-    if(type == "d") {
-        return Data::DataValue::scalar<double>(readAs<double>(value));
-    }
-    if(type == "f") {
-        return Data::DataValue::scalar<float>(readAs<float>(value));
+    // A scalar of a native type.
+    for(const Util::NativeType& nativeType: Util::NativeType::getAll()) {
+        if(nativeType.prefix == type) {
+            return nativeType.read(value);
+        }
     }
 
     // Otherwise a reference to an individual of the file: the type is the name of its representation and the value its ID ("LGP:12").
     const std::map<uint64_t, std::shared_ptr<Individual>>::const_iterator referenced = individualsById.find(std::stoull(value));
     if(referenced == individualsById.end() || referenced->second->getRepresentation().getName() != type) {
-        throw std::runtime_error("PopulationDotImporter: the value \"" + text + "\" has an unknown type (st, i, d, f) or does not reference an individual of the file (representation:ID)");
+        throw std::runtime_error("PopulationDotImporter: the value \"" + text + "\" has an unknown type (see Util::NativeType) or does not reference an individual of the file (representation:ID)");
     }
     return Data::DataValue::scalar<std::shared_ptr<const Individual>>(referenced->second);
 }

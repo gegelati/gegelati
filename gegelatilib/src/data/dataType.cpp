@@ -142,18 +142,21 @@ bool Data::DataType::canContain(const DataType& requested, size_t address) const
 
 size_t Data::DataType::getAddressSpace(const DataType& requested) const noexcept
 {
-    // A request is invalid if either element type is missing, the types differ,
-    // or the requested shape cannot fit at the origin of this shape.
+    // A request is invalid if either element type is missing or the types differ.
     if (this->elementType == nullptr ||
         requested.elementType == nullptr ||
-        !sameElementType(*this->elementType, *requested.elementType) ||
-        !this->canContain(requested, 0)) {
+        !sameElementType(*this->elementType, *requested.elementType)) {
         return 0;
     }
 
-    // A scalar has only one possible position.
-    if (this->rank == 0) {
-        return 1;
+    // A scalar fits at the position of each element.
+    if (requested.rank == 0) {
+        return this->totalElements();
+    }
+
+    // The requested shape must fit at the origin of this shape.
+    if (!this->canContain(requested, 0)) {
+        return 0;
     }
 
     // Along an axis of size D with a window of size E, the window can start at D - E + 1 positions.
@@ -164,6 +167,11 @@ size_t Data::DataType::getAddressSpace(const DataType& requested) const noexcept
         space *= this->dimensions[axis] - extent + 1;
     }
     return space;
+}
+
+size_t Data::DataType::getFittingAddress(const Data::DataType& requested, const size_t address) const noexcept
+{
+    return this->getValidAddress(requested, address % this->getAddressSpace(requested));
 }
 
 size_t Data::DataType::getValidAddress(const Data::DataType& requested, const size_t address) const noexcept

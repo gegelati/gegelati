@@ -95,6 +95,7 @@
 #include <evolution/steps/createGeneratorStep.h>
 #include <evolution/steps/evaluateStep.h>
 #include <evolution/steps/exportStep.h>
+#include <evolution/steps/generateCodeStep.h>
 #include <evolution/steps/initPopulationStep.h>
 #include <evolution/steps/lambdaStep.h>
 #include <evolution/steps/logColumnStep.h>
@@ -109,6 +110,7 @@
 #include <evolution/steps/updatePotentialNodesStep.h>
 
 // File
+#include <file/codeGeneration.h>
 #include <file/populationDotExporter.h>
 #include <file/populationDotImporter.h>
 
@@ -180,6 +182,7 @@
 #include <util/hash.h>
 #include <util/individualUtils.h>
 #include <util/lineage.h>
+#include <util/nativeType.h>
 #include <util/stopwatch.h>
 #include <util/timestamp.h>
 

@@ -26,6 +26,7 @@
 #include "representations/LGP.h"
 #include "representations/TPG.h"
 #include "util/counterReset.h"
+#include "util/nativeType.h"
 
 // Function without C code.
 struct NoCodeFunction : ActivationFunctions::ActivationFunction {
@@ -186,21 +187,28 @@ class CodeGenerationTest : public ::testing::Test
 
         // The program writes the elements of the output of each individual on each sample, one per line.
         std::ofstream main(folder / "main.c");
+        main.precision(17);
         main << "#include <math.h>\n#include <stdio.h>\n#include \"generated/inference.h\"\n\nint main(void)\n{\n";
         for(const std::vector<Data::DataValue>& sample: samples) {
             main << "\t{\n";
             std::string arguments;
             for(size_t idx = 0; idx < sample.size(); idx++) {
-                main << "\t\tconst " << File::CodeGeneration::typeName(sample.at(idx).getType()) << " in" << idx + 1 << "[] = {";
+                main << "\t\tconst " << Util::NativeType::get(sample.at(idx).getType()).name << " in" << idx + 1 << "[] = {";
                 for(const double element: elementsOf(sample.at(idx))) {
-                    main << File::CodeGeneration::valueText(Data::DataValue::scalar<double>(element)) << ", ";
+                    if(std::isnan(element)) {
+                        main << "NAN, ";
+                    } else if(std::isinf(element)) {
+                        main << (element > 0 ? "INFINITY, " : "-INFINITY, ");
+                    } else {
+                        main << element << ", ";
+                    }
                 }
                 main << "};\n";
                 arguments += "in" + std::to_string(idx + 1) + ", ";
             }
             for(const std::shared_ptr<const Individual>& individual: individuals) {
                 const Data::DataType& outputType = individual->getRepresentation().getDimensionFlow().getOutputDimension().getDataType();
-                main << "\t\t{\n\t\t\t" << File::CodeGeneration::typeName(outputType) << " output[" << outputType.totalElements() << "];\n"
+                main << "\t\t{\n\t\t\t" << Util::NativeType::get(outputType).name << " output[" << outputType.totalElements() << "];\n"
                      << "\t\t\tinference" << (individuals.size() == 1 ? "" : "_" + File::CodeGeneration::functionName(*individual)) << "(" << arguments << "output);\n"
                      << "\t\t\tfor (int i = 0; i < " << outputType.totalElements() << "; i++) { printf(\"%.17g\\n\", (double)output[i]); }\n\t\t}\n";
             }
@@ -493,17 +501,21 @@ TEST_F(CodeGenerationTest, OrderAndLinks)
 
 TEST_F(CodeGenerationTest, NamesOfTheFiles)
 {
-    // Names which only differ by their case, or used by the files of the inference, give different files on every system.
+    // Names which only differ by their case, or used by the files of the inference, are refused: some systems do not distinguish these files.
     const auto makeNamed = [this](const std::string& name) {
         return makeProgram({{0, 0, 1, 0, 1, 1}}, std::make_shared<Representations::LGP>(std::vector<Dimensions::Requirement>{input}, Data::DataType::type<double>({8}), set,
                                                                                     Data::DataType::type<double>({1}), 1, 10, name));
     };
-    const std::vector<std::shared_ptr<const Individual>> individuals{makeNamed("Prog"), makeNamed("prog"), makeNamed("inference")};
+    const std::vector<std::shared_ptr<const Individual>> sameNames{makeNamed("Prog"), makeNamed("prog")};
+    EXPECT_THROW(File::CodeGeneration::generateFiles(sameNames), std::runtime_error);
+    EXPECT_THROW(File::CodeGeneration::generateFiles(makeNamed("inference")), std::runtime_error);
+
+    const std::vector<std::shared_ptr<const Individual>> individuals{makeNamed("Prog"), makeNamed("Other"), makeNamed("Prog")};
     const std::map<std::string, std::string> files = File::CodeGeneration::generateFiles(individuals);
-    for(const std::string& name: {"inference.c", "Prog.c", "prog_.c", "inference_.c", "inference.h", "Prog.h", "prog_.h", "inference_.h"}) {
+    for(const std::string& name: {"inference.c", "Prog.c", "Other.c", "inference.h", "Prog.h", "Other.h"}) {
         EXPECT_EQ(files.count(name), 1U) << name;
     }
-    EXPECT_EQ(files.size(), 8U);
+    EXPECT_EQ(files.size(), 6U);
     std::vector<std::vector<Data::DataValue>> samples;
     samples.push_back(makeInput({1, 2}));
     checkCode(individuals, samples);
@@ -524,6 +536,10 @@ TEST_F(CodeGenerationTest, SeveralIndividuals)
     samples.push_back(makeInput({1, 2, 1, 0, 6}));
     samples.push_back(makeInput({1, 1, 2, 3, 0}));
     checkCode(individuals, samples);
+
+    // The function of the TPG is written once for all the teams.
+    EXPECT_EQ(count(allText(individuals), "static int bestProgram("), 1U);
+    EXPECT_EQ(count(allText(individuals), "switch (bestProgram(scores, 2))"), 3U);
 
     // The shared individuals are written once. Each exported one has its function, and there is no "inference".
     const std::string text = allText(individuals);
@@ -577,15 +593,15 @@ TEST_F(CodeGenerationTest, PrintTemplates)
 
 TEST_F(CodeGenerationTest, NumbersInC)
 {
-    EXPECT_EQ(File::CodeGeneration::valueText(Data::DataValue::scalar<double>(2.0)), "2.0");
-    EXPECT_EQ(File::CodeGeneration::valueText(Data::DataValue::scalar<double>(-0.0)), "-0.0");
-    EXPECT_EQ(std::strtod(File::CodeGeneration::valueText(Data::DataValue::scalar<double>(0.1 + 0.2)).c_str(), nullptr), 0.1 + 0.2);
-    EXPECT_EQ(File::CodeGeneration::valueText(Data::DataValue::scalar<double>(-INFINITY)), "-INFINITY");
-    EXPECT_EQ(File::CodeGeneration::valueText(Data::DataValue::scalar<float>(NAN)), "NAN");
-    EXPECT_EQ(File::CodeGeneration::valueText(Data::DataValue::scalar<int>(-3)), "-3");
-    EXPECT_THROW(File::CodeGeneration::valueText(Data::DataValue::array1d(std::vector<double>{1.0, 2.0})), std::runtime_error);
-    EXPECT_EQ(File::CodeGeneration::typeName(Data::DataType::type<size_t>()), "size_t");
-    EXPECT_THROW(File::CodeGeneration::typeName(Data::DataType::type<std::string>()), std::runtime_error);
+    // The numbers are written with all their digits, and must be finite.
+    const std::shared_ptr<Representations::LGP> representation = makeLGP(1);
+    representation->addOutputFunction(std::make_unique<ActivationFunctions::ReplaceNaN<double>>(representation->getDimensionFlow().getOutputDimension(), 0.1 + 0.2));
+    EXPECT_NE(allText({makeProgram({{0, 0, 1, 0, 1, 1}}, representation)}).find("? 0.30000000000000004 : in[i]"), std::string::npos);
+    for(const double replacement: {(double)NAN, (double)INFINITY}) {
+        const std::shared_ptr<Representations::LGP> notFinite = makeLGP(1);
+        notFinite->addOutputFunction(std::make_unique<ActivationFunctions::ReplaceNaN<double>>(notFinite->getDimensionFlow().getOutputDimension(), replacement));
+        EXPECT_THROW(File::CodeGeneration::generateFiles(makeProgram({{0, 0, 1, 0, 1, 1}}, notFinite)), std::runtime_error);
+    }
 }
 
 TEST_F(CodeGenerationTest, ActivationFunctions)
@@ -637,16 +653,18 @@ TEST_F(CodeGenerationTest, SharedActivationFunctions)
 
     // Each function is written once, and called by the three programs.
     std::string text = allText(individuals);
-    EXPECT_EQ(count(text, "static void ReplaceNaN_"), 1U) << text;
-    EXPECT_EQ(count(text, "static void TanH_"), 1U) << text;
-    EXPECT_EQ(count(text, "\tReplaceNaN_1(values0, values1);\n\tTanH_1(values1, output);\n"), 3U) << text;
+    EXPECT_EQ(count(text, "static void ReplaceNaN"), 1U) << text;
+    EXPECT_EQ(count(text, "static void TanH"), 1U) << text;
+    EXPECT_EQ(count(text, "\tReplaceNaN(values0, values1);\n\tTanH(values1, output);\n"), 3U) << text;
 
     // Another replacement only changes the first function, another size changes both.
     individuals.push_back(makeProgram(lines, makeWithFunctions(1, 0.5)));
     individuals.push_back(makeProgram(lines, makeWithFunctions(2, 0.0)));
     text = allText(individuals);
-    EXPECT_EQ(count(text, "static void ReplaceNaN_"), 3U) << text;
-    EXPECT_EQ(count(text, "static void TanH_"), 2U) << text;
+    EXPECT_EQ(count(text, "static void ReplaceNaN"), 3U) << text;
+    EXPECT_EQ(count(text, "static void ReplaceNaN_2("), 1U) << text;
+    EXPECT_EQ(count(text, "static void ReplaceNaN_3("), 1U) << text;
+    EXPECT_EQ(count(text, "static void TanH"), 2U) << text;
 
     std::vector<std::vector<Data::DataValue>> samples;
     samples.push_back(makeInput({0.5, 0.2}));
@@ -687,7 +705,7 @@ TEST_F(CodeGenerationTest, RandomPrograms)
     const Mutation::PointMutator mutator(1.0);
     for(const Data::DataType& registers: {Data::DataType::type<double>({9}), Data::DataType::type<double>({3, 3})}) {
         const std::shared_ptr<Representations::LGP> representation
-            = std::make_shared<Representations::LGP>(inputs, registers, mixedSet, registers, 60, 60, "Mixed LGP", "#922DB4", 4);
+            = std::make_shared<Representations::LGP>(inputs, registers, mixedSet, registers, 60, 60, "MixedLGP", "#922DB4", 4);
         const std::unique_ptr<GraphBased::GenotypeGenerator> generator = representation->getGenotypeConstraint().makeGenerator();
         for(size_t idx = 0; idx < 3; idx++) {
             checkCode(std::make_shared<Individual>(representation, mutator.initRandomGenotype(*generator, rng)), samples);

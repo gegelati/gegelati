@@ -1,7 +1,12 @@
 
 #include "representations/representation.h"
 
+#include <limits>
+#include <locale>
+#include <sstream>
+
 #include "individual.h"
+#include "util/nativeType.h"
 
 std::unique_ptr<Representations::Representation> Representations::Representation::cloneUniquePtr() const
 {
@@ -103,4 +108,47 @@ Data::DataValue Representations::Representation::execute(
         inputSourcesView.push_back(value.view());
     }
     return this->execute(genotype, inputSourcesView);
+}
+
+void Representations::Representation::generateGenotypeCode(std::ostream& out, const GraphBased::Genotype& genotype, const std::string& output) const
+{
+    throw std::runtime_error("Representations::Representation::generateGenotypeCode: the representation " + this->getName() + " cannot be written in C");
+}
+
+std::vector<std::string> Representations::Representation::getCodeFunctions() const
+{
+    std::vector<std::string> functions;
+    for(const std::unique_ptr<ActivationFunctions::ActivationFunction>& function: this->outputFunctions) {
+        const std::string inputType = Util::NativeType::get(function->inputDimensions().at(0).getDataType()).name;
+        const std::string outputType = Util::NativeType::get(function->outputDimension().getDataType()).name;
+        std::ostringstream code;
+        code.imbue(std::locale::classic());
+        code.precision(std::numeric_limits<double>::max_digits10);
+        code << "static void " << function->name() << "(const " << inputType << "* in, " << outputType << "* out)\n"
+             << "{\n";
+        function->generateCode(code, "in", "out");
+        code << "}\n";
+        functions.push_back(code.str());
+    }
+    return functions;
+}
+
+void Representations::Representation::generateCode(
+          std::ostream& out, const GraphBased::Genotype& genotype, const std::vector<std::string>& functionNames) const
+{
+    // The result of each step is stored in an array read by the next one: "values0", "values1"... The last step writes in the output.
+    std::string current = "output";
+    for(size_t idx = 0; idx < this->outputFunctions.size(); idx++) {
+        const Data::DataType& type = this->outputFunctions.at(idx)->inputDimensions().at(0).getDataType();
+        out << "\t" << Util::NativeType::get(type).name << " values" << idx << "[" << type.totalElements() << "];\n";
+    }
+    if(!this->outputFunctions.empty()) {
+        current = "values0";
+    }
+    this->generateGenotypeCode(out, genotype, current);
+    for(size_t idx = 0; idx < this->outputFunctions.size(); idx++) {
+        const std::string next = (idx + 1 < this->outputFunctions.size()) ? "values" + std::to_string(idx + 1) : "output";
+        out << "\t" << functionNames.at(idx) << "(" << current << ", " << next << ");\n";
+        current = next;
+    }
 }

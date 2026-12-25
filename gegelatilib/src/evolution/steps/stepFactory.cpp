@@ -8,6 +8,7 @@
 #include "evolution/steps/createGeneratorStep.h"
 #include "evolution/steps/evaluateStep.h"
 #include "evolution/steps/exportStep.h"
+#include "evolution/steps/generateCodeStep.h"
 #include "evolution/steps/initPopulationStep.h"
 #include "evolution/steps/logColumnFactory.h"
 #include "evolution/steps/logColumnStep.h"
@@ -26,7 +27,7 @@
 // The exporters do not write the name and the period: File::EvolutionExporter writes them for every step.
 void Evolution::StepFactory::registerDefaultTypes()
 {
-    // A module holds steps, run in order, and an optional initialization, run once before. It is built empty: the loader builds its steps.
+    // A module holds steps, run in order, an optional initialization, run once before, and an optional finalization, run after. It is built empty: the loader builds its steps.
     this->add<Module>("Module",
         [](File::Parameters& parameters) {
             return std::make_unique<Module>(parameters.getString("name", "Steps"));
@@ -268,6 +269,23 @@ void Evolution::StepFactory::registerDefaultTypes()
             settings.set("individuals", step.getIndividuals());
             settings.set("path", step.getFilePath());
             settings.set("oneFilePerGeneration", step.hasOneFilePerGeneration());
+            if(step.getBestFitness().has_value()) {
+                settings.set("bestFitness", *step.getBestFitness());
+            }
+        });
+
+    this->add<GenerateCodeStep>("GenerateCode",
+        [](File::Parameters& parameters) {
+            std::optional<std::string> bestFitness = std::nullopt;
+            if(parameters.has("bestFitness")) {
+                bestFitness = parameters.getString("bestFitness");
+            }
+            return std::make_unique<GenerateCodeStep>(
+                parameters.getString("individuals", "Population"), parameters.getString("path"), bestFitness, parameters.getString("name", "GenerateCode"));
+        },
+        [](const GenerateCodeStep& step, File::ExportedSettings& settings) {
+            settings.set("individuals", step.getIndividuals());
+            settings.set("path", step.getFolderPath());
             if(step.getBestFitness().has_value()) {
                 settings.set("bestFitness", *step.getBestFitness());
             }

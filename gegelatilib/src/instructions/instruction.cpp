@@ -36,22 +36,11 @@
  * knowledge of the CeCILL-C license and that you accept its terms.
  */
 
-#include <iostream>
-#include <regex>
-#include <search.h>
-#include <valarray>
-
-#include "data/constant.h"
-#include "util/demangle.h"
 #include "instructions/instruction.h"
 
-using namespace Instructions;
+#include <regex>
 
-#ifndef CODE_GENERATION
-Instruction::Instruction() : operandTypes()
-{
-}
-#endif // CODE_GENERATION
+using namespace Instructions;
 
 const std::vector<Data::DataType>& Instruction::
     getOperandTypes() const
@@ -114,13 +103,6 @@ bool Instruction::handleOutputType(const Data::DataType& type) const
     return (Data::sameElementType(*this->outputType.elementType, *type.elementType) && type.canContain(this->outputType, 0));
 }
 
-#ifdef CODE_GENERATION
-
-Instruction::Instruction(std::string printTemplate)
-    : printTemplate(printTemplate), operandTypes()
-{
-}
-
 bool Instruction::isPrintable() const
 {
     return !this->printTemplate.empty();
@@ -131,22 +113,24 @@ const std::string& Instruction::getPrintTemplate() const
     return this->printTemplate;
 }
 
-std::string Instruction::getPrintablePrimitiveOperandType(
-    const uint64_t& opIdx) const
+std::string Instruction::generateCode(const std::string& result, const std::vector<std::string>& operands) const
 {
-    std::string typeName =
-        DEMANGLE_TYPEID_NAME(this->operandTypes.at(opIdx).elementType->name());
-    std::regex arrayType(GET_PRINT_PRIMITIVE_OPERAND_TYPE);
-    std::cmatch cm;
-    std::string type;
-    if (std::regex_match(typeName.c_str(), cm, arrayType)) {
-        type = cm[2].str();
+    if (!this->isPrintable()) {
+        throw std::runtime_error("Instruction::generateCode: the instruction has no print template.");
     }
-    if (type == DEMANGLE_TYPEID_NAME(typeid(Data::Constant).name())) {
-        type = "double";
-    }
-    // Default case
-    return type;
-}
 
-#endif // CODE_GENERATION
+    // Replace each operand of the template ("$0", "$1"...) by the name of its variable.
+    const std::regex operandRegex("\\$[0-9]+");
+    std::string codeLine(this->printTemplate);
+    for (auto itr = std::sregex_iterator(this->printTemplate.begin(), this->printTemplate.end(), operandRegex); itr != std::sregex_iterator(); ++itr) {
+        const std::string match = itr->str();
+        // get number after character '$'
+        const size_t idx = std::stoul(match.substr(1));
+        if (idx > operands.size()) {
+            throw std::runtime_error("Instruction::generateCode: the print template \"" + this->printTemplate + "\" uses an operand that does not exist.");
+        }
+        // if number == 0 it corresponds to the result of the function
+        codeLine.replace(codeLine.find(match), match.size(), (idx == 0) ? result : operands[idx - 1]);
+    }
+    return codeLine;
+}

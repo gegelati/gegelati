@@ -216,6 +216,15 @@ namespace Data {
         size_t getValidAddress(const DataType& requested, const size_t address) const noexcept;
 
         /**
+         * \brief Return an address of this view where the window fits, chosen by any number.
+         *
+         * \param[in] requested The window. It must fit at one address at least.
+         * \param[in] address Any number: too high values start again from the first address.
+         * \return The address in this view.
+         */
+        size_t getFittingAddress(const DataType& requested, const size_t address) const noexcept;
+
+        /**
          * \brief Extent along an axis of the requested window, aligned with the last axes of a view of `rank` axes.
          *
          * Axes of the view that the window does not cover count for 1. A scalar window is 1 everywhere.

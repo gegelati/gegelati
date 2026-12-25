@@ -49,6 +49,15 @@ namespace ActivationFunctions {
             return Data::DataValue::scalar<size_t>(index);
         }
 
+        /// \brief Inherited from ActivationFunction
+        void generateCode(std::ostream& out, const std::string& input, const std::string& output) const override {
+            const size_t nbElements = this->inputs.at(0).getDataType().totalElements();
+            out << "\t" << output << "[0] = 0;\n"
+                << "\tfor (size_t i = 1; i < " << nbElements << "; i++) {\n"
+                << "\t\tif (" << input << "[i] > " << input << "[" << output << "[0]]) { " << output << "[0] = i; }\n"
+                << "\t}\n";
+        }
+
         /// \brief Returns "ArgMax".
         std::string name() const override {
             return "ArgMax";

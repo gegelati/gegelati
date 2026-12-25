@@ -167,4 +167,7 @@ void Evolution::LogColumnFactory::addStepTimes(Module& module) const
     if(module.getInitialization() != nullptr) {
         this->addStepTimes(*module.getInitialization());
     }
+    if(module.getFinalization() != nullptr) {
+        this->addStepTimes(*module.getFinalization());
+    }
 }

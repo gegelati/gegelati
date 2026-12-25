@@ -2,6 +2,7 @@
 #define ACTIVATION_FUNCTION_REPLACE_NAN_H
 
 #include <cmath>
+#include <stdexcept>
 #include <type_traits>
 #include <vector>
 
@@ -49,6 +50,17 @@ namespace ActivationFunctions {
                 values[idx] = std::isnan(data[idx]) ? this->replacement : static_cast<T>(data[idx]);
             }
             return Data::DataValue::array(values, value.getType());
+        }
+
+        /// \brief Inherited from ActivationFunction. Throws if the replacement is NaN or infinite: it cannot be written in C.
+        void generateCode(std::ostream& out, const std::string& input, const std::string& output) const override {
+            if (!std::isfinite(this->replacement)) {
+                throw std::runtime_error("ActivationFunctions::ReplaceNaN::generateCode: the replacement must be finite to be written in C.");
+            }
+            const size_t nbElements = this->inputs.at(0).getDataType().totalElements();
+            out << "\tfor (size_t i = 0; i < " << nbElements << "; i++) {\n"
+                << "\t\t" << output << "[i] = isnan(" << input << "[i]) ? " << this->replacement << " : " << input << "[i];\n"
+                << "\t}\n";
         }
 
         /// \brief Returns "ReplaceNaN".

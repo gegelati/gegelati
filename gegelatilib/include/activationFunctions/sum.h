@@ -73,6 +73,26 @@ namespace ActivationFunctions {
             return Data::DataType::type<T>(dimensions);
         }
 
+        /**
+         * \brief Return a type with the shape of the input, but giving positions in the output.
+         *
+         * Moving along a reduced axis does not move in the output (stride of 0), so all the elements of this axis are added together.
+         */
+        Data::DataType makePositions(const Data::DataType& inputType, const Data::DataType& outputType) const {
+            Data::DataType positions = inputType;
+            size_t outputAxis = 0;
+            for (size_t axis = 0; axis < inputType.rank; axis++) {
+                const bool isReduced = this->axes.empty() || std::find(this->axes.begin(), this->axes.end(), axis) != this->axes.end();
+                if (isReduced) {
+                    positions.strides[axis] = 0;
+                } else {
+                    positions.strides[axis] = outputType.strides[outputAxis];
+                    outputAxis++;
+                }
+            }
+            return positions;
+        }
+
     public:
         /**
          * \brief Constructs a sum reduction.
@@ -98,20 +118,7 @@ namespace ActivationFunctions {
         Data::DataValue execute(const Data::DataValue& value) const override {
             const Data::DataType& inputType = value.getType();
             const Data::DataType outputType = makeOutputType(inputType, this->axes);
-
-            // Type with the shape of the input, but giving positions in the output. Moving along a reduced axis does not
-            // move in the output (stride of 0), so all the elements of this axis are added together.
-            Data::DataType positions = inputType;
-            size_t outputAxis = 0;
-            for (size_t axis = 0; axis < inputType.rank; axis++) {
-                const bool isReduced = this->axes.empty() || std::find(this->axes.begin(), this->axes.end(), axis) != this->axes.end();
-                if (isReduced) {
-                    positions.strides[axis] = 0;
-                } else {
-                    positions.strides[axis] = outputType.strides[outputAxis];
-                    outputAxis++;
-                }
-            }
+            const Data::DataType positions = this->makePositions(inputType, outputType);
 
             const std::shared_ptr<const T[]> elements = value.getData<T>();
             std::vector<T> result(outputType.totalElements(), T{});
@@ -119,6 +126,20 @@ namespace ActivationFunctions {
                 result[positions.offsetOf(i)] += elements[i];
             }
             return Data::DataValue::array(result, outputType);
+        }
+
+        /// \brief Inherited from ActivationFunction
+        void generateCode(std::ostream& out, const std::string& input, const std::string& output) const override {
+            const Data::DataType& inputType = this->inputs.at(0).getDataType();
+            const Data::DataType& outputType = this->output.getDataType();
+            const Data::DataType positions = this->makePositions(inputType, outputType);
+
+            out << "\tfor (size_t i = 0; i < " << outputType.totalElements() << "; i++) {\n"
+                << "\t\t" << output << "[i] = 0;\n"
+                << "\t}\n";
+            for (size_t i = 0; i < inputType.totalElements(); i++) {
+                out << "\t" << output << "[" << positions.offsetOf(i) << "] += " << input << "[" << i << "];\n";
+            }
         }
     };
 } // namespace ActivationFunctions

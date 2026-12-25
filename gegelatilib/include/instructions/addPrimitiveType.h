@@ -57,25 +57,15 @@ namespace Instructions {
                       "Template class AddPrimitiveType<T> can only be used for "
                       "primitive types.");
 
-#ifdef CODE_GENERATION
       public:
         /**
          * \brief Constructor for the AddPrimitiveType class, so it can be use
-         * during the code gen.
+         * during the code generation.
          *
          * \param[in] printTemplate std::string use at the generation. Check
          * Instructions::Instruction for more details.
          */
         AddPrimitiveType(const std::string& printTemplate = "");
-#endif // CODE_GENERATION
-
-      public:
-#ifndef CODE_GENERATION
-        /**
-         *  \brief Constructor for the AddPrimitiveType class.
-         */
-        AddPrimitiveType();
-#endif // CODE_GENERATION
        /// Inherited from Instruction
         virtual Data::DataValue execute(
             const std::vector<Data::DataView>& args) const override;
@@ -91,13 +81,6 @@ namespace Instructions {
          */
         void setUpOutput();
     };
-#ifndef CODE_GENERATION
-    template <class T> AddPrimitiveType<T>::AddPrimitiveType()
-    {
-        this->setUpOutput();
-        this->setUpOperand();
-    }
-#endif // CODE_GENERATION
     template <class T>
     Data::DataValue AddPrimitiveType<T>::execute(
         const std::vector<Data::DataView>& args) const
@@ -110,7 +93,6 @@ namespace Instructions {
             args.at(1).template getScalar<T>());
     }
 
-#ifdef CODE_GENERATION
     template <class T>
     AddPrimitiveType<T>::AddPrimitiveType(const std::string& printTemplate)
         : Instruction(printTemplate)
@@ -118,9 +100,7 @@ namespace Instructions {
         this->setUpOutput();
         this->setUpOperand();
     }
-#endif // CODE_GENERATION
 
-    
     template <class T> void AddPrimitiveType<T>::setUpOutput()
     {
         this->outputType = Data::DataType::type<T>();

@@ -76,3 +76,68 @@ Data::DataValue Representations::TPG::executeGenotype(
         return winner->getValue(1).getScalar<std::shared_ptr<const Individual>>()->execute(inputSources);
     }
 }
+
+std::vector<std::string> Representations::TPG::getCodeFunctions() const
+{
+    // The last score wins if several are equal, and a NaN is the lowest score, as in executeGenotype.
+    std::vector<std::string> functions = Representation::getCodeFunctions();
+    functions.push_back(
+        "static int bestProgram(double *results, int nb) {\n"
+        "\tint bestProgram = 0;\n"
+        "\tdouble bestScore = (isnan(results[0]))? -INFINITY : results[0];\n"
+        "\tfor (int i = 1; i < nb; i++) {\n"
+        "\t\tdouble challengerScore = (isnan(results[i]))? -INFINITY : results[i];\n"
+        "\t\tif (challengerScore >= bestScore) {\n"
+        "\t\t\tbestProgram = i;\n"
+        "\t\t\tbestScore = challengerScore;\n"
+        "\t\t}\n"
+        "\t}\n"
+        "\treturn bestProgram;\n"
+        "}\n");
+    return functions;
+}
+
+void Representations::TPG::generateGenotypeCode(std::ostream& out, const GraphBased::Genotype& genotype, const std::string& output) const
+{
+    const GraphBased::NodeGroup& group = genotype.getNodeGroup(0);
+
+    // The members and the vertices have the same inputs as this one.
+    std::string inputs;
+    for(size_t idx = 0; idx < this->dimensionFlow.getInputDimensions().size(); idx++) {
+        inputs += "in" + std::to_string(idx + 1) + ", ";
+    }
+
+    // The effective nodes.
+    std::vector<size_t> effectiveNodes;
+    for(size_t idx = 0; idx < group.getSize(); idx++) {
+        if(!group.getNode(idx).getIsIntron()) {
+            effectiveNodes.push_back(idx);
+        }
+    }
+    if(effectiveNodes.empty()) {
+        throw std::runtime_error("Representations::TPG::generateGenotypeCode: no effective node.");
+    }
+
+    // The score of each member.
+    out << "\tdouble scores[" << effectiveNodes.size() << "];\n";
+    for(size_t idx = 0; idx < effectiveNodes.size(); idx++) {
+        const std::shared_ptr<const Individual>& member = group.getNode(effectiveNodes.at(idx)).getValue(0).getScalar<std::shared_ptr<const Individual>>();
+        const std::string name = member->getRepresentation().getName() + "_" + std::to_string(member->getIndividualID());
+        out << "\t" << name << "(" << inputs << "&scores[" << idx << "]);\n";
+    }
+
+    // The destination of the best member: an action or another vertex.
+    out << "\n"
+        << "\tswitch (bestProgram(scores, " << effectiveNodes.size() << ")) {\n";
+    for(size_t idx = 0; idx < effectiveNodes.size(); idx++) {
+        const Data::DataValue& destination = group.getNode(effectiveNodes.at(idx)).getValue(1);
+        if(destination.getElementType() == typeid(size_t)) {
+            out << "\t\tcase " << idx << ": " << output << "[0] = " << destination.getScalar<size_t>() << "; break;\n";
+        } else {
+            const std::shared_ptr<const Individual>& vertex = destination.getScalar<std::shared_ptr<const Individual>>();
+            const std::string name = vertex->getRepresentation().getName() + "_" + std::to_string(vertex->getIndividualID());
+            out << "\t\tcase " << idx << ": " << name << "(" << inputs << output << "); break;\n";
+        }
+    }
+    out << "\t}\n";
+}

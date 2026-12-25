@@ -43,6 +43,17 @@
         virtual Data::DataValue executeGenotype(
           const GraphBased::Genotype& genotype, const std::vector<Data::DataView>& inputSources) const = 0;
 
+        /**
+         * \brief Write the C code of executeGenotype. By default, the representation cannot be written in C.
+         *
+         * The inputs are the pointers in1, in2... (see File::CodeGeneration).
+         *
+         * \param[in,out] out stream receiving the code.
+         * \param[in] genotype genotype written.
+         * \param[in] output name of the C pointer (or array) receiving the result.
+         * \throw std::runtime_error if the genotype cannot be written in C.
+         */
+        virtual void generateGenotypeCode(std::ostream& out, const GraphBased::Genotype& genotype, const std::string& output) const;
 
 
         /// @brief Constraint of the genotype
@@ -143,6 +154,25 @@
          */
         Data::DataValue execute(
           const GraphBased::Genotype& genotype, const std::vector<Data::DataValue>& inputSources) const;
+
+        /**
+         * \brief Return the C functions needed by the code of the individuals, as complete texts, e.g. "static void TanH(...)\n{...}\n".
+         *
+         * By default, there is one per output function, in the same order. A representation can add its own ones after them.
+         *
+         * \throw std::runtime_error if an output function cannot be written in C.
+         */
+        virtual std::vector<std::string> getCodeFunctions() const;
+
+        /**
+         * \brief Write the C code of execute: the body of the function of an individual (see File::CodeGeneration).
+         *
+         * \param[in,out] out stream receiving the code.
+         * \param[in] genotype genotype written, valid for the representation.
+         * \param[in] functionNames names in the file of the functions of getCodeFunctions, in the same order. They are called here, not written.
+         * \throw std::runtime_error if the representation or the genotype cannot be written in C.
+         */
+        void generateCode(std::ostream& out, const GraphBased::Genotype& genotype, const std::vector<std::string>& functionNames) const;
 
     };
 }; // namespace Representations

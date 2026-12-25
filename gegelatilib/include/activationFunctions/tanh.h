@@ -45,6 +45,15 @@ namespace ActivationFunctions {
             return Data::DataValue::array(values, value.getType());
         }
 
+        /// \brief Inherited from ActivationFunction
+        void generateCode(std::ostream& out, const std::string& input, const std::string& output) const override {
+            const size_t nbElements = this->inputs.at(0).getDataType().totalElements();
+            const std::string function = std::is_same_v<T, float> ? "tanhf" : "tanh";
+            out << "\tfor (size_t i = 0; i < " << nbElements << "; i++) {\n"
+                << "\t\t" << output << "[i] = " << function << "(" << input << "[i]);\n"
+                << "\t}\n";
+        }
+
         /// \brief Returns "TanH".
         std::string name() const override {
             return "TanH";

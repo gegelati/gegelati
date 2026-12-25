@@ -7,6 +7,7 @@
 
 #include "activationFunctions/activationFunction.h"
 #include "constraints/numericRange.h"
+#include "util/nativeType.h"
 
 namespace ActivationFunctions {
 
@@ -50,6 +51,18 @@ namespace ActivationFunctions {
                 }
             }
             return Data::DataValue::array(values, value.getType());
+        }
+
+        /// \brief Inherited from ActivationFunction
+        void generateCode(std::ostream& out, const std::string& input, const std::string& output) const override {
+            const size_t nbElements = this->inputs.at(0).getDataType().totalElements();
+            const std::string type = Util::NativeType::get(this->inputs.at(0).getDataType()).name;
+            const std::string function = std::is_same_v<T, float> ? "expf" : "exp";
+            out << "\tfor (size_t i = 0; i < " << nbElements << "; i++) {\n"
+                << "\t\tconst " << type << " x = " << input << "[i];\n"
+                << "\t\tconst " << type << " e = " << function << "(x >= 0 ? -x : x);\n"
+                << "\t\t" << output << "[i] = (x >= 0) ? 1 / (1 + e) : e / (1 + e);\n"
+                << "\t}\n";
         }
 
         /// \brief Returns "Sigmoid".

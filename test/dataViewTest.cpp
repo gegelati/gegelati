@@ -481,8 +481,8 @@ TEST(DataViewTest, getFittingAddress)
     // A 2x2 window has four positions in a 3x3 matrix: the elements 0, 1, 3 and 4.
     int matrix[3][3] = {};
     const Data::DataView view(matrix, Data::DataType::type<int>({3, 3}));
-    EXPECT_EQ(view.getFittingAddress(Data::DataType::type<int>({2, 2}), 2), 3U);
-    EXPECT_EQ(view.getFittingAddress(Data::DataType::type<int>({2, 2}), 7), 4U) << "Too high locations start again from the first position";
+    EXPECT_EQ(view.getType().getFittingAddress(Data::DataType::type<int>({2, 2}), 2), 3U);
+    EXPECT_EQ(view.getType().getFittingAddress(Data::DataType::type<int>({2, 2}), 7), 4U) << "Too high locations start again from the first position";
 }
 
 TEST(DataViewTest, hashOfABigArray)

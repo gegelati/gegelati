@@ -27,8 +27,8 @@ namespace File {
      * \brief Load into a module the components and the steps of an evolution described by a YAML file.
      *
      * The file has one or two sections: "components", the list of the components built from the file (selectors, mutators, assigners, metric
-     * templates...), and "module", the module of the evolution: its steps, in order, and its initialization. A step of type "Module" holds other
-     * steps, so modules nest. Almost every setting has a default value, so this is a complete evolution:
+     * templates...), and "module", the module of the evolution: its steps, in order, its initialization, and its finalization, run after
+     * the last generation. A step of type "Module" holds other steps, so modules nest. Almost every setting has a default value, so this is a complete evolution:
      *
      * \code
      * components:
@@ -66,7 +66,7 @@ namespace File {
      *
      * The file is loaded into a module, whose data hold what the file cannot build, set in C++ before: the problem, the representations
      * (an LGP needs its instructions), a novelty assigner and its descriptor... The file refers to them by their names in the data.
-     * The file overrides the steps and the initialization of the module. Its components are added to the data of the module, in which their
+     * The file overrides the steps, the initialization and the finalization of the module. Its components are added to the data of the module, in which their
      * names must be free.
      * Lambda steps are added to the loaded module (see Evolution::Module::insertAfter).
      *
@@ -136,7 +136,7 @@ namespace File {
         void loadComponents(const std::string& path, Evolution::EvolutionData& data) const;
 
         /**
-         * \brief Load the module of a file into a module, replacing its steps and its initialization.
+         * \brief Load the module of a file into a module, replacing its steps, its initialization and its finalization.
          *
          * The name and the period are replaced if the file gives them. The section "components" of the file, if any, is ignored.
          * The module may be partially loaded if an error is thrown.
@@ -196,7 +196,7 @@ namespace File {
         void buildComponent(Parameters& parameters, Evolution::EvolutionData& data) const;
 
         /**
-         * \brief Set the name, the period, the initialization and the steps of a module without steps from its settings.
+         * \brief Set the name, the period, the initialization, the steps and the finalization of a module without steps from its settings.
          *
          * \param[in] parameters the settings of the module.
          * \param[in,out] module the filled module.

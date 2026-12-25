@@ -3,6 +3,7 @@
 #define REPRESENTATIONS_LGP_H
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "constraints/numericRange.h"
@@ -33,19 +34,35 @@
             /// Number of weights of each genotype, zero for none.
             size_t nbWeights;
 
-            /// Type of a weight, a scalar, and the values it can take.
-            Dimensions::Requirement weightRequirement;
+            /// Values that a weight, a double, can take.
+            Constraints::NumericRange<double> weightRange;
+
+            /// Type of each source of the operands: the registers, the inputs, then the weights if there are some.
+            std::vector<Data::DataType> sourceTypes;
 
             /**
-             * \brief Return the indices of the registers covered by a value placed at an index, as the execution places it.
+             * \brief Find the value read by an operand of an instruction. The execution, the detection of the introns and the C code all use it.
              *
-             * The index is scaled to the positions where the value fits in the registers (Data::DataView::getFittingAddress), and the
-             * covered registers follow the layout of the registers: for registers of rank 2 or more, a sub-array is not contiguous.
+             * If the source encoded in the node has no value of the type of the operand, the next source having some is read. The weights are read one by
+             * one: they have no value for an array.
              *
-             * \param[in] type the type of the value (an operand or an output of an instruction).
-             * \param[in] index the index encoded in the node.
+             * \param[in] node the node of the instruction.
+             * \param[in] idxOperand the index of the operand.
+             * \param[in] operandType the type of the operand.
+             * \return the index of the source in sourceTypes, and the address of the value in this source.
              */
-            std::vector<size_t> registerElementsOf(const Data::DataType& type, size_t index) const;
+            std::pair<size_t, size_t> findOperand(const GraphBased::GPNode& node, size_t idxOperand, const Data::DataType& operandType) const;
+
+            /**
+             * \brief Return the positions in memory of the elements of a value placed in a source (the registers, an input or the weights).
+             *
+             * For a source of rank 2 or more, the elements of a sub-array are not contiguous.
+             *
+             * \param[in] source the type of the source.
+             * \param[in] type the type of the value (an operand or an output of an instruction).
+             * \param[in] address the address of the value in the source (see Data::DataType::getFittingAddress).
+             */
+            std::vector<size_t> elementsOf(const Data::DataType& source, const Data::DataType& type, size_t address) const;
 
             /**
              * \brief execute each node as an instruction line. 
@@ -58,13 +75,37 @@
              *  - "e" is indicates the second input type.
              *  - "f" is the index of the second input.
              *
-             * If the source has no value of the type of the operand, the next source having some is read.
-             * 
+             * The value read by each operand is given by findOperand. Only the declared part of an input is read, if it is larger.
+             *
              * \param[in] genotype genotype executed
              * \param[in] inputSources input sources on which the individual is executed.
              */
             virtual Data::DataValue executeGenotype(
                 const GraphBased::Genotype& genotype, const std::vector<Data::DataView>& inputSources) const override;
+
+            /**
+             * \brief Inherited from Representation: one block of C code per effective instruction, from its print template.
+             */
+            virtual void generateGenotypeCode(std::ostream& out, const GraphBased::Genotype& genotype, const std::string& output) const override;
+
+            /**
+             * \brief Write the C code of an instruction: a block with its operands, then its print template.
+             *
+             * \param[in,out] out the code.
+             * \param[in] node the node of the instruction.
+             * \throw std::runtime_error if the instruction has no print template.
+             */
+            void generateLineCode(std::ostream& out, const GraphBased::GPNode& node) const;
+
+            /**
+             * \brief Write the C code of the operands of an instruction, each one in a variable: "op1", "op2"...
+             *
+             * \param[in,out] out the code.
+             * \param[in] node the node of the instruction.
+             * \param[in] instruction the instruction.
+             * \return the names of the variables.
+             */
+            std::vector<std::string> generateOperandsCode(std::ostream& out, const GraphBased::GPNode& node, const Instructions::Instruction& instruction) const;
 
             /**
              * \brief Create the genotype constraint grammar
@@ -115,39 +156,36 @@
              * \param[in] representationName name of the representation used.
              * \param[in] representationColor color of the representation in the dot files.
              * \param[in] nbWeights number of weights of each genotype, zero for none.
-             * \param[in] weightRequirement type of a weight, a scalar, and its range, with both bounds as the weights are drawn in it.
-             * \throw std::runtime_error if the registers are not of type double or are fewer than the output registers, if the weights are not scalars,
-             * or if no instruction can be used.
+             * \param[in] weightRange range of the weights, of type double, with both bounds as the weights are drawn in it.
+             * \throw std::runtime_error if the registers are not of type double or are fewer than the output registers, or if no instruction can be used.
              */
             LGP(const std::vector<Dimensions::Requirement>& inputDimensions, const Data::DataType& registersType, const Instructions::Set& iSet, const Data::DataType& outputRegistersType, size_t nbLinesMin, size_t nbLinesMax = 0, std::string representationName = "LGP", std::string representationColor = "#922DB4",
-                size_t nbWeights = 0, const Dimensions::Requirement& weightRequirement = Dimensions::Requirement(Data::DataType::type<double>(), Constraints::NumericRange<double>::between(-1.0, 1.0)))
+                size_t nbWeights = 0, const Constraints::NumericRange<double>& weightRange = Constraints::NumericRange<double>::between(-1.0, 1.0))
                 : Representation(
                     inputDimensions, Dimensions::Requirement(outputRegistersType, Constraints::NumericRange<double>::unbounded()), 
                     representationName, representationColor), outputRegistersType{outputRegistersType},
-                    registersType{registersType}, nbWeights{nbWeights}, weightRequirement{weightRequirement}, nbLinesMin{nbLinesMin}, nbLinesMax{nbLinesMax} {
+                    registersType{registersType}, nbWeights{nbWeights}, weightRange{weightRange}, nbLinesMin{nbLinesMin}, nbLinesMax{nbLinesMax} {
                 if(outputRegistersType.totalElements() > this->registersType.totalElements()) {
                     throw std::runtime_error("LGP::Constructor: Number of outputRegisters cannot be higher than the number of registers");
                 }
                 if(*registersType.elementType != typeid(double) || *outputRegistersType.elementType != typeid(double)) {
                     throw std::runtime_error("LGP::Constructor: The registers must be of type double");
                 }
-                if(weightRequirement.getDataType().rank != 0) {
-                    throw std::runtime_error("LGP::Constructor: The weights must be scalars");
-                }
                 if(nbLinesMax == 0) {
                     this->nbLinesMax = nbLinesMin;
                 }
 
-                std::vector<Data::DataType> inputTypes{this->registersType};
+                this->sourceTypes.push_back(this->registersType);
                 for(const Dimensions::Requirement& req: inputDimensions) {
-                    inputTypes.push_back(req.getDataType());
+                    this->sourceTypes.push_back(req.getDataType());
                 }
-                if(this->nbWeights > 0) {
-                    inputTypes.push_back(this->weightRequirement.getDataType());
-                }
-                this->iSet = iSet.filterInstructionSet(inputTypes, this->registersType);
+                this->iSet = iSet.filterInstructionSet(this->sourceTypes, this->registersType);
                 if(this->iSet.getNbInstructions() == 0) {
                     throw std::runtime_error("LGP:Constructor: No instruction can be used with current inputs");
+                }
+
+                if(this->nbWeights > 0) {
+                    this->sourceTypes.push_back(Data::DataType::type<double>({this->nbWeights}));
                 }
 
                 this->setLargestAddressSpace();

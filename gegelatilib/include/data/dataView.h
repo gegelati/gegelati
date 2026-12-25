@@ -268,15 +268,6 @@ namespace Data {
         /** \brief Checks if this view has a non-null data pointer. */
         explicit operator bool() const noexcept;
 
-        /**
-         * \brief Return an address of this view where the required type fits, chosen by any number.
-         * 
-         * \param[in] required Type to place in this view. It must fit at one address at least.
-         * \param[in] address Any number: too high values start again from the first address.
-         * \return The address in this view.
-         */
-        virtual size_t getFittingAddress(const Data::DataType& required, const size_t address) const;
-
         /** \brief Returns a diagnostic string containing the pointer and DataType. */
         virtual std::string toString(std::string prefix = "") const;
 

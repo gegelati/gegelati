@@ -54,15 +54,10 @@ namespace Instructions {
          * \brief Creates an instruction from a function (lambda, std::function, function pointer...).
          *
          * \param[in] function The function to call when the instruction is executed.
-         * \param[in] printTemplate (Only with CODE_GENERATION) Template of the generated line of code.
+         * \param[in] printTemplate the C code of the function, only needed to generate C code, e.g. "$0 = $1 + $2;" (see Instruction::printTemplate).
          */
-#ifdef CODE_GENERATION
         LambdaInstruction(std::function<Result(const Operands...)> function, const std::string& printTemplate = "")
             : Instruction(printTemplate), function(std::move(function))
-#else
-        LambdaInstruction(std::function<Result(const Operands...)> function)
-            : Instruction(), function(std::move(function))
-#endif
         {
             this->outputType = dataTypeOf<Output>();
             this->operandTypes = {dataTypeOf<Operands>()...};

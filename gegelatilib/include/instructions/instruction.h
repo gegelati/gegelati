@@ -43,7 +43,9 @@
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <typeinfo>
+#include <utility>
 #include <vector>
 
 #include "data/dataValue.h"
@@ -60,94 +62,6 @@ namespace Instructions {
      */
     class Instruction
     {
-
-#ifdef CODE_GENERATION
-      public:
-        /**
-         * \brief function saying if an Instruction can be printed in a C file
-         * during the code gen.
-         *
-         * @return true if the printTemplate of the Instruction is not empty,
-         * false in other case.
-         */
-        virtual bool isPrintable() const;
-
-        /**
-         * \brief This function return the printTemplate of the line of code
-         * used to represent the instruction.
-         *
-         * \return The printTemplate of the line of code used to represent the
-         * instruction in the C program.
-         */
-        virtual const std::string& getPrintTemplate() const;
-
-        /**
-         * \brief Retrieve the primitive data type of the operand
-         *
-         * \param[in] opIdx const uint64_t reference to the index of the operand
-         * of the instruction
-         *
-         * \return The type of the operand. If the operand is an array return
-         * the type of the element of the array.
-         */
-        virtual std::string getPrintablePrimitiveOperandType(
-            const uint64_t& opIdx) const;
-
-      protected:
-        /**
-         * \brief Protected constructor to force the class abstract nature.
-         *
-         * The definition of this constructor initialize the string
-         * printTemplate with the format given as parameter.
-         *
-         * \param[in] printTemplate of the line used to represent the
-         * instruction in the C files generated.
-         */
-        Instruction(std::string printTemplate);
-
-        /**
-         * printTemplate of the instruction used to generate the code. The
-         * result of the function is represented with $0. The first parameter
-         * correspond to $1 the second to $2...
-         */
-        std::string printTemplate;
-
-      private:
-        /**
-         * This regular expression is used to extract the primitive type from
-         *the type of an instruction. It removes the const definition and any
-         *array declaration from the type.
-         *
-         * Explanation:
-         * \code{.unparse}
-         * (const )?
-         * \endcode
-         * match \c const if it is in the operand type
-         * \code{.unparse}
-         * [\\w:\\*]*
-         * \endcode
-         * match 1 to infinite words separated by \c : . Allow to match \c
-         *Data::Constant. \code{.unparse}
-         * ((struct )?[\\w:\\*]*)
-         * \endcode
-         * match the primitive type of the operand. For MSVC Data::Constant is a
-         *struct so we need to match this possibility too. \code{.unparse} [ ]?
-         * \endcode
-         * match if the operand is a 1D array without a static size. This
-         *pattern can only appear 0 or 1 time in the C/Cpp semantic.
-         * \code{.unparse}
-         * (\\d)+
-         * \endcode
-         * match any digit 1 to infinite times.
-         * \code{.unparse}
-         * (\\[(\\d)+\\])*
-         * \endcode
-         * match 0 to infinite dimensions that have static size.
-         **/
-        inline static const std::string GET_PRINT_PRIMITIVE_OPERAND_TYPE{
-            "(const )?((struct )?[\\w:\\*]*)[ ]?(\\[(\\d)+\\])*"};
-
-#endif // CODE_GENERATION
 
       public:
         /// Default virtual destructor for polyphormism.
@@ -228,16 +142,41 @@ namespace Instructions {
          */
         bool handleOutputType(const Data::DataType& type) const;
 
-      protected:
-#ifndef CODE_GENERATION
         /**
-         * \brief Protected constructor to force the class abstract nature.
-         *
-         * The definition of this constructor initialize an empty operandType
-         * list and sets the number of required parameters to 0.
+         * \brief Return true if the instruction has a print template, needed to generate its C code.
          */
-        Instruction();
-#endif // CODE_GENERATION
+        bool isPrintable() const;
+
+        /**
+         * \brief Return the print template of the instruction, empty if it has none.
+         */
+        const std::string& getPrintTemplate() const;
+
+        /**
+         * \brief Return the C code of the instruction: its print template, with the names of the variables.
+         *
+         * \param[in] result the C variable replacing $0, receiving the result.
+         * \param[in] operands the C variables replacing $1, $2..., one per operand.
+         * \throw std::runtime_error if the instruction has no print template, or if the template uses an operand that does not exist.
+         */
+        std::string generateCode(const std::string& result, const std::vector<std::string>& operands) const;
+
+      protected:
+        /**
+         * \brief Protected constructor to force the class abstract nature. The derived class sets the types of the operands and of the output.
+         *
+         * \param[in] printTemplate the C code of the instruction, see printTemplate.
+         */
+        explicit Instruction(std::string printTemplate = "") : printTemplate{std::move(printTemplate)} {}
+
+        /**
+         * \brief C code of the instruction, only used to generate C code (see File::CodeGeneration). Empty if it cannot be generated.
+         *
+         * $0 is the result, $1 the first operand, $2 the second one... For example "$0 = $1 + $2;", or "$0 = $1[0][0] + $1[2][2];" for an
+         * operand of type double[3][3]. If the result is an array, the code writes its elements: "$0[0] = $1; $0[1] = $2;".
+         */
+        std::string printTemplate;
+
         /**
          * \brief List of the types of the operands needed to execute the
          * instruction.

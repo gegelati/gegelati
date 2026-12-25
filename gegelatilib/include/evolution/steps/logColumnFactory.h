@@ -34,7 +34,8 @@ namespace Evolution {
          * \brief Give their steps to the step time columns of the logs of a module, once the module is built.
          *
          * The columns of a log time the steps of the module holding the log: a StepTime column gets the step of its name, a StepTimes
-         * column is replaced by one StepTime column per step. The nested modules and the initializations are handled the same way.
+         * column is replaced by one StepTime column per step. The nested modules, the initializations and the
+         * finalizations are handled the same way.
          *
          * \param[in,out] module the module.
          * \throw std::runtime_error if a StepTime column times a step that is not in the module holding its log.

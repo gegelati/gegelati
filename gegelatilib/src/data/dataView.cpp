@@ -80,15 +80,6 @@ Data::DataView::operator bool() const noexcept {
     return this->ptr != nullptr;
 }
 
-size_t Data::DataView::getFittingAddress(const Data::DataType& required, const size_t address) const {
-    size_t scaleAddress = address % this->type.getAddressSpace(required);
-    if(this->type.rank >= 2) {
-        scaleAddress = this->type.getValidAddress(required, scaleAddress);
-    }
-    return scaleAddress;
-    
-}
-
 std::string Data::DataView::toString(std::string prefix) const {
     std::ostringstream oss;
 

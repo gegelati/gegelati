@@ -69,24 +69,14 @@ namespace Instructions {
         static_assert(std::is_fundamental<T>::value,
                       "Template class MultByConstant<> can only be used for "
                       "primitive types.");
-#ifdef CODE_GENERATION
       public:
         /**
          * \brief Constructor for the MultByConstant class so it can be use
-         * during the code gen.
+         * during the code generation.
          * \param[in] printTemplate std::string use at the generation. Check
          * Instructions::Instruction for more details.
          */
         MultByConstant(const std::string& printTemplate = "$0 = $1 * $2;");
-#endif // CODE_GENERATION
-
-      public:
-#ifndef CODE_GENERATION
-        /**
-         *  \brief Constructor for the MultByConstant class.
-         */
-        MultByConstant();
-#endif // CODE_GENERATION
 
         /// Inherited from Instruction
         Data::DataValue execute(
@@ -104,7 +94,6 @@ namespace Instructions {
         void setUpOutput();
     };
 
-#ifdef CODE_GENERATION
     template <class T>
     MultByConstant<T>::MultByConstant(const std::string& printTemplate)
         : Instruction(printTemplate)
@@ -113,15 +102,6 @@ namespace Instructions {
         this->setUpOperand();
     }
 
-#endif // CODE_GENERATION
-
-#ifndef CODE_GENERATION
-    template <class T> MultByConstant<T>::MultByConstant() : Instruction()
-    {
-        this->setUpOutput();
-        this->setUpOperand();
-    }
-#endif // CODE_GENERATION
     template <class T>
     inline Data::DataValue MultByConstant<T>::execute(
         const std::vector<Data::DataView>& args) const

@@ -39,6 +39,12 @@
                 const GraphBased::Genotype& genotype, const std::vector<Data::DataView>& inputSources) const override;
 
 
+            /**
+             * \brief Inherited from Representation: the score of each effective node, then the destination of the best one: an action,
+             * or a call to the function of the next vertex.
+             */
+            virtual void generateGenotypeCode(std::ostream& out, const GraphBased::Genotype& genotype, const std::string& output) const override;
+
             /// \brief the minimum number of members in the representation.
             size_t nbMembersMin;
             /// \brief the maximum number of members in the representation.
@@ -51,6 +57,9 @@
 
     
         public:
+
+            /// Inherited from Representation, adds "bestProgram", which finds the best score of a team.
+            virtual std::vector<std::string> getCodeFunctions() const override;
 
             /// @brief clone pattern 
             virtual std::unique_ptr<Representation> cloneOnlyRepresentation() const override;

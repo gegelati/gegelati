@@ -2,6 +2,8 @@
 #define ACTIVATION_FUNCTION_H
 
 #include <memory>
+#include <ostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -42,6 +44,17 @@ namespace ActivationFunctions {
          * \return The resulting DataValue after applying the activation function.
          */
         virtual Data::DataValue execute(const Data::DataValue& value) const = 0;
+
+        /**
+         * \brief Write the C code of execute (see File::CodeGeneration). By default, the function cannot be written in C.
+         * \param[in,out] out stream receiving the code.
+         * \param[in] input name of the C array holding the elements to transform.
+         * \param[in] output name of the C array receiving the result.
+         * \throw std::runtime_error if the function cannot be written in C.
+         */
+        virtual void generateCode(std::ostream& out, const std::string& input, const std::string& output) const {
+            throw std::runtime_error("ActivationFunctions::ActivationFunction::generateCode: the function " + this->name() + " cannot be written in C");
+        }
 
         /**
          * \brief Returns the output dimension requirement.

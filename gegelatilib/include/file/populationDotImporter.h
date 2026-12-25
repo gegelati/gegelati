@@ -78,18 +78,6 @@ namespace File {
         static bool updateValidities(const std::vector<std::shared_ptr<Individual>>& individuals);
 
         /**
-         * \brief Read a whole text as a value of a type.
-         *
-         * Used instead of std::stoi, std::stod... to detect a wrong value: these functions ignore what follows the number ("3abc" is read as 3)
-         * and throw an error that does not give the value. Here, the whole text must be the value, and the error gives the text.
-         *
-         * \tparam T the type of the value.
-         * \param[in] text the text of the value.
-         * \throw std::runtime_error if the text is not a value of the type.
-         */
-        template <typename T> static T readAs(const std::string& text);
-
-        /**
          * \brief Read a value written "type:value": a scalar of a supported type, or a reference to an individual ("LGP:12").
          *
          * \param[in] text the text of the value.

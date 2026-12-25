@@ -1,34 +1,23 @@
 #include "file/populationDotExporter.h"
 
 #include <fstream>
-#include <iomanip>
-#include <limits>
 #include <map>
 #include <sstream>
 #include <stdexcept>
 
 #include "util/individualUtils.h"
+#include "util/nativeType.h"
 
 std::string File::PopulationDotExporter::valueText(const Data::DataValue& value) {
     if (value.getRank() != 0) {
         throw std::runtime_error("PopulationDotExporter: the values of the nodes must be scalars.");
     }
-    std::ostringstream text;
     if (value.getElementType() == typeid(std::shared_ptr<const Individual>)) {
         const Individual& referenced = *value.getScalar<std::shared_ptr<const Individual>>();
-        text << referenced.getRepresentation().getName() << ":" << referenced.getIndividualID();
-    } else if (value.getElementType() == typeid(size_t)) {
-        text << "st:" << value.getScalar<size_t>();
-    } else if (value.getElementType() == typeid(int)) {
-        text << "i:" << value.getScalar<int>();
-    } else if (value.getElementType() == typeid(double)) {
-        text << "d:" << std::setprecision(std::numeric_limits<double>::max_digits10) << value.getScalar<double>();
-    } else if (value.getElementType() == typeid(float)) {
-        text << "f:" << std::setprecision(std::numeric_limits<float>::max_digits10) << value.getScalar<float>();
-    } else {
-        throw std::runtime_error("PopulationDotExporter: the type of a value of a node is not supported (size_t, int, double, float or an individual).");
+        return referenced.getRepresentation().getName() + ":" + std::to_string(referenced.getIndividualID());
     }
-    return text.str();
+    const Util::NativeType& nativeType = Util::NativeType::get(value.getType());
+    return nativeType.prefix + ":" + nativeType.write(value);
 }
 
 std::string File::PopulationDotExporter::nodeText(const GraphBased::GPNode& node) {

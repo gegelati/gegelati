@@ -1,6 +1,7 @@
 #include "representations/LGP.h"
 
 #include "individual.h"
+#include "util/nativeType.h"
 
 std::unique_ptr<Representations::Representation> Representations::LGP::cloneOnlyRepresentation() const
 {
@@ -9,7 +10,7 @@ std::unique_ptr<Representations::Representation> Representations::LGP::cloneOnly
         this->iSet, this->outputRegistersType,
         this->nbLinesMin, this->nbLinesMax,
         this->getName(), this->representationColor,
-        this->nbWeights, this->weightRequirement
+        this->nbWeights, this->weightRange
     );
     return clone;
 }
@@ -21,6 +22,7 @@ const Instructions::Set& Representations::LGP::getInstructionSet()
 
 void Representations::LGP::setLargestAddressSpace()
 {
+    const Data::DataType weightType = Data::DataType::type<double>();
     this->largestAddressSpace = 0;
     for(size_t idx = 0; idx < this->iSet.getNbInstructions(); idx++) {
         const Instructions::Instruction& instruction = this->iSet.getInstruction(idx);
@@ -29,7 +31,7 @@ void Representations::LGP::setLargestAddressSpace()
                 this->largestAddressSpace = std::max(this->largestAddressSpace, inputReq.getDataType().getAddressSpace(instrType));
             }
             this->largestAddressSpace = std::max(this->largestAddressSpace, this->registersType.getAddressSpace(instrType));
-            this->largestAddressSpace = std::max(this->largestAddressSpace, this->nbWeights * this->weightRequirement.getDataType().getAddressSpace(instrType));
+            this->largestAddressSpace = std::max(this->largestAddressSpace, this->nbWeights * weightType.getAddressSpace(instrType));
         }
     }
 }
@@ -45,9 +47,8 @@ void Representations::LGP::setGenotypeConstraint()
     instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->iSet.getNbInstructions() - 1));
 
     // Value requirements for input type (the registers, the inputs, then the weights) and index
-    const size_t nbSources = 1 + this->dimensionFlow.getInputDimensions().size() + (this->nbWeights > 0 ? 1 : 0);
     for(size_t idx = 0; idx < this->iSet.getMaxNbOperands(); idx++) {
-        instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, nbSources - 1));
+        instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->sourceTypes.size() - 1));
         instructionNodes.addConstraint(Constraints::NumericRange<size_t>::between(0, this->largestAddressSpace - 1));
     }
 
@@ -56,22 +57,33 @@ void Representations::LGP::setGenotypeConstraint()
     // The weights: a second group with one weight per node, always the same number of them.
     if(this->nbWeights > 0) {
         GraphBased::NodeConstraint weightNodes;
-        weightNodes.addConstraint(this->weightRequirement.getConstraint());
+        weightNodes.addConstraint(this->weightRange);
         this->genotypeConstraint->addNodeConstraint(weightNodes, this->nbWeights, this->nbWeights);
     }
 }
 
 
 
-std::vector<size_t> Representations::LGP::registerElementsOf(const Data::DataType& type, size_t index) const
+std::pair<size_t, size_t> Representations::LGP::findOperand(const GraphBased::GPNode& node, size_t idxOperand, const Data::DataType& operandType) const
 {
-    // Same location as the execution (Data::DataView::getFittingAddress), then the elements of the window at this location.
-    size_t location = index % this->registersType.getAddressSpace(type);
-    if(this->registersType.rank >= 2) {
-        location = this->registersType.getValidAddress(type, location);
+    // The first two values of the node are the output register and the function.
+    size_t source = node.getValue(idxOperand * 2 + 2).getScalar<size_t>();
+    const size_t index = node.getValue(idxOperand * 2 + 3).getScalar<size_t>();
+
+    const size_t weightsSource = this->dimensionFlow.getInputDimensions().size() + 1;
+    size_t addressSpace = this->sourceTypes[source].getAddressSpace(operandType);
+    while(addressSpace == 0 || (source == weightsSource && operandType.rank > 0)) {
+        source = (source + 1) % this->sourceTypes.size();
+        addressSpace = this->sourceTypes[source].getAddressSpace(operandType);
     }
-    const size_t firstElement = this->registersType.offsetOf(location);
-    const Data::DataType window = Data::DataType::subView(type, this->registersType);
+    // Same as getFittingAddress, without computing the address space again.
+    return {source, this->sourceTypes[source].getValidAddress(operandType, index % addressSpace)};
+}
+
+std::vector<size_t> Representations::LGP::elementsOf(const Data::DataType& source, const Data::DataType& type, size_t address) const
+{
+    const size_t firstElement = source.offsetOf(address);
+    const Data::DataType window = Data::DataType::subView(type, source);
     std::vector<size_t> elements;
     for(size_t idx = 0; idx < window.totalElements(); idx++) {
         elements.push_back(firstElement + window.offsetOf(idx));
@@ -88,14 +100,11 @@ void Representations::LGP::detectIntronNodes(GraphBased::Genotype& genotype) con
     // The output registers are read at the end of the execution.
     GraphBased::NodeGroup& instructions = genotype.getNodeGroup(0);
     std::vector<bool> usefulRegisters(this->registersType.totalElements(), false);
-    const std::vector<size_t> outputElements = this->registerElementsOf(this->outputRegistersType, 0);
+    const std::vector<size_t> outputElements = this->elementsOf(this->registersType, this->outputRegistersType, 0);
     for(size_t element: outputElements) {
         usefulRegisters[element] = true;
     }
 
-    const std::vector<Dimensions::Requirement>& inputDimensions = this->dimensionFlow.getInputDimensions();
-    const size_t weightsSource = inputDimensions.size() + 1;
-    const size_t nbSources = weightsSource + (this->nbWeights > 0 ? 1 : 0);
     for(size_t reverseIdx = instructions.getSize(); reverseIdx > 0; reverseIdx--) {
         GraphBased::GPNode& node = instructions.getNode(reverseIdx - 1);
         const size_t outputIndex = node.getValue(0).getScalar<size_t>();
@@ -103,7 +112,8 @@ void Representations::LGP::detectIntronNodes(GraphBased::Genotype& genotype) con
         const Instructions::Instruction& instruction = this->iSet.getInstruction(functionIndex);
         // An instruction is useful if it writes a register read afterwards, and the registers it writes are not read before it.
         bool isUseful = false;
-        const std::vector<size_t> writtenElements = this->registerElementsOf(instruction.getOutputType(), outputIndex);
+        const std::vector<size_t> writtenElements = this->elementsOf(
+            this->registersType, instruction.getOutputType(), this->registersType.getFittingAddress(instruction.getOutputType(), outputIndex));
         for(size_t element: writtenElements) {
             isUseful = isUseful || usefulRegisters[element];
             usefulRegisters[element] = false;
@@ -115,28 +125,12 @@ void Representations::LGP::detectIntronNodes(GraphBased::Genotype& genotype) con
         }
 
         for(size_t idxOperand = 0; idxOperand < instruction.getNbOperands(); idxOperand++) {
-            const size_t valueIndex = idxOperand * 2 + 2;
-            const size_t encodedSource = node.getValue(valueIndex).getScalar<size_t>();
-            const size_t inputIndex = node.getValue(valueIndex + 1).getScalar<size_t>();
             const Data::DataType& operandType = instruction.getOperandTypes().at(idxOperand);
-
-            for(size_t offset = 0; offset < nbSources; offset++) {
-                const size_t sourceIndex = (encodedSource + offset) % nbSources;
-                const Data::DataType& sourceType = sourceIndex == 0 ? this->registersType
-                    : sourceIndex == weightsSource ? this->weightRequirement.getDataType()
-                    : inputDimensions.at(sourceIndex - 1).getDataType();
-                const size_t addressSpace = sourceType.getAddressSpace(operandType);
-                if(addressSpace == 0) {
-                    continue;
+            const auto [source, address] = this->findOperand(node, idxOperand, operandType);
+            if(source == 0) {
+                for(size_t element: this->elementsOf(this->registersType, operandType, address)) {
+                    usefulRegisters[element] = true;
                 }
-
-                if(sourceIndex == 0) {
-                    const std::vector<size_t> readElements = this->registerElementsOf(operandType, inputIndex);
-                    for(size_t element: readElements) {
-                        usefulRegisters[element] = true;
-                    }
-                }
-                break;
             }
         }
     }
@@ -147,13 +141,18 @@ Data::DataValue Representations::LGP::executeGenotype(
 {
     // Effective nodes are iterated in place, no intermediate container.
     const GraphBased::NodeGroup& instructionGroup = genotype.getNodeGroup(0);
-    // The sources of the operands: the registers, the inputs, then the weights if there are some.
     const size_t weightsSource = this->dimensionFlow.getInputDimensions().size() + 1;
-    const size_t nbSources = weightsSource + (this->nbWeights > 0 ? 1 : 0);
 
     /// Registers used as internal memory.
     Data::DataValue registers = Data::DataValue::zeros<double>(this->registersType);
-    Data::DataView registerView = registers.view();
+
+    // The registers, then the declared part of each input.
+    std::vector<Data::DataView> sources;
+    sources.reserve(inputSources.size() + 1);
+    sources.push_back(registers.view());
+    for(size_t idx = 0; idx < inputSources.size(); idx++) {
+        sources.push_back(inputSources[idx].getSubView(this->sourceTypes[idx + 1], 0));
+    }
 
     std::vector<Data::DataView> operands;
     operands.reserve(this->iSet.getMaxNbOperands());
@@ -173,44 +172,14 @@ Data::DataValue Representations::LGP::executeGenotype(
 
         size_t nbOperands = instruction.getNbOperands();
         for(size_t idxOp = 0; idxOp < nbOperands; idxOp++){
-            size_t nodeIndex = idxOp * 2 + 2; // +2 is to ignore output and function index, then times two for both type and index
-    
-            size_t inputType = node.getValue(nodeIndex).getScalar<size_t>();
-            size_t inputIndex = node.getValue(nodeIndex + 1).getScalar<size_t>();
-
             const Data::DataType& operandType = instruction.getOperandTypes()[idxOp];
-            // Find the first source having values of the type of the operand, from the encoded one.
-            const Data::DataView* dataSource = nullptr;
-            size_t addressSpace = 0;
-            while(true) {
-                if(inputType == weightsSource) {
-                    addressSpace = this->nbWeights * this->weightRequirement.getDataType().getAddressSpace(operandType);
-                } else {
-                    dataSource = (inputType==0) ? &registerView : &inputSources.at(inputType - 1);
-                    addressSpace = dataSource->getType().getAddressSpace(operandType);
-                }
-                if(addressSpace > 0) {
-                    break;
-                }
-                inputType = (inputType + 1) % nbSources;
-            }
-
+            const auto [source, address] = this->findOperand(node, idxOp, operandType);
             // A weight is read in its node, without copy.
-            if(inputType == weightsSource) {
-                const Data::DataValue& weight = genotype.getNodeGroup(1).getNode(inputIndex % addressSpace).getValue(0);
-                operands.push_back(weight.view().getSubView(operandType, 0));
-                continue;
-            }
-
-            // Same as DataView::getFittingAddress, reusing the address space already computed.
-            size_t operandLocation = inputIndex % addressSpace;
-            if(dataSource->getType().rank >= 2) {
-                operandLocation = dataSource->getType().getValidAddress(operandType, operandLocation);
-            }
-            operands.push_back(dataSource->getSubView(operandType, operandLocation));
+            operands.push_back(source == weightsSource ? genotype.getNodeGroup(1).getNode(address).getValue(0).view()
+                                                       : sources[source].getSubView(operandType, address));
         }
 
-        size_t outputLocation = registers.getFittingAddress(instruction.getOutputType(), outputIndex);
+        size_t outputLocation = this->registersType.getFittingAddress(instruction.getOutputType(), outputIndex);
         instruction.executeInto(operands, registers, outputLocation);
         nbExecuted++;
     }
@@ -218,4 +187,93 @@ Data::DataValue Representations::LGP::executeGenotype(
 
     // Return the output registers
     return registers.getSubValue<double>(this->outputRegistersType, 0);
+}
+
+void Representations::LGP::generateGenotypeCode(std::ostream& out, const GraphBased::Genotype& genotype, const std::string& output) const
+{
+    // The registers and the weights.
+    out << "\tdouble reg[" << this->registersType.totalElements() << "] = {0};\n";
+    if(this->nbWeights > 0) {
+        out << "\tconst double weights[" << this->nbWeights << "] = {";
+        for(size_t idx = 0; idx < this->nbWeights; idx++) {
+            out << (idx > 0 ? ", " : "") << genotype.getNodeGroup(1).getNode(idx).getValue(0).getScalar<double>();
+        }
+        out << "};\n";
+    }
+
+    // The effective lines.
+    const GraphBased::NodeGroup& instructionGroup = genotype.getNodeGroup(0);
+    for(size_t idx = 0; idx < instructionGroup.getSize(); idx++) {
+        if(!instructionGroup.getNode(idx).getIsIntron()) {
+            this->generateLineCode(out, instructionGroup.getNode(idx));
+        }
+    }
+
+    // The output registers.
+    const std::vector<size_t> outputElements = this->elementsOf(this->registersType, this->outputRegistersType, 0);
+    for(size_t idx = 0; idx < outputElements.size(); idx++) {
+        out << "\t" << output << "[" << idx << "] = reg[" << outputElements[idx] << "];\n";
+    }
+}
+
+void Representations::LGP::generateLineCode(std::ostream& out, const GraphBased::GPNode& node) const
+{
+    const size_t outputIndex = node.getValue(0).getScalar<size_t>();
+    const size_t functionIndex = node.getValue(1).getScalar<size_t>();
+    const Instructions::Instruction& instruction = this->iSet.getInstruction(functionIndex);
+    if(!instruction.isPrintable()) {
+        throw std::runtime_error("Representations::LGP::generateLineCode: the instruction " + std::to_string(functionIndex) + " of "
+                                 + this->getName() + " (see getInstructionSet) has no print template, it cannot be written in C");
+    }
+    const Data::DataType outputType = instruction.getOutputType();
+    const std::vector<size_t> writtenElements = this->elementsOf(this->registersType, outputType, this->registersType.getFittingAddress(outputType, outputIndex));
+
+    out << "\t{\n";
+    const std::vector<std::string> operandNames = this->generateOperandsCode(out, node, instruction);
+    if(outputType.rank == 0) {
+        out << "\t\t" << instruction.generateCode("reg[" + std::to_string(writtenElements.at(0)) + "]", operandNames) << "\n";
+    } else {
+        // An array is written in a variable, then copied in the registers.
+        std::string dimensions;
+        for(size_t axis = 0; axis < outputType.rank; axis++) {
+            dimensions += "[" + std::to_string(outputType.dimensions[axis]) + "]";
+        }
+        out << "\t\tdouble result" << dimensions << ";\n"
+            << "\t\t" << instruction.generateCode("result", operandNames) << "\n";
+        for(size_t idx = 0; idx < writtenElements.size(); idx++) {
+            out << "\t\treg[" << writtenElements[idx] << "] = ((const double*)result)[" << idx << "];\n";
+        }
+    }
+    out << "\t}\n";
+}
+
+std::vector<std::string> Representations::LGP::generateOperandsCode(std::ostream& out, const GraphBased::GPNode& node, const Instructions::Instruction& instruction) const
+{
+    const size_t weightsSource = this->dimensionFlow.getInputDimensions().size() + 1;
+    std::vector<std::string> names;
+    for(size_t idxOperand = 0; idxOperand < instruction.getNbOperands(); idxOperand++) {
+        const Data::DataType& operandType = instruction.getOperandTypes().at(idxOperand);
+        const auto [source, address] = this->findOperand(node, idxOperand, operandType);
+
+        // The value, "reg[3]", or the ones of an array, "in1[4], in1[5]".
+        const std::string sourceName = (source == 0) ? "reg" : (source == weightsSource) ? "weights" : "in" + std::to_string(source);
+        std::string values;
+        for(size_t element: this->elementsOf(this->sourceTypes[source], operandType, address)) {
+            values += (values.empty() ? "" : ", ") + sourceName + "[" + std::to_string(element) + "]";
+        }
+
+        const std::string type = Util::NativeType::get(operandType).name;
+        const std::string name = "op" + std::to_string(idxOperand + 1);
+        if(operandType.rank == 0) {
+            out << "\t\tconst " << type << " " << name << " = " << values << ";\n";
+        } else {
+            std::string dimensions;
+            for(size_t axis = 0; axis < operandType.rank; axis++) {
+                dimensions += "[" + std::to_string(operandType.dimensions[axis]) + "]";
+            }
+            out << "\t\tconst " << type << " " << name << dimensions << " = {" << values << "};\n";
+        }
+        names.push_back(name);
+    }
+    return names;
 }

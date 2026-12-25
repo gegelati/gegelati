@@ -64,13 +64,6 @@ list(FILTER ${LIBRARY_TARGET_NAME}_HDR EXCLUDE REGEX ".*/old/.*")
 # source and header files listed in the command invocation.
 add_library(${LIBRARY_TARGET_NAME} SHARED ${${LIBRARY_TARGET_NAME}_SRC} ${${LIBRARY_TARGET_NAME}_HDR})
 
-if(CODE_GEN)
-        target_compile_definitions(${LIBRARY_TARGET_NAME} PUBLIC -DCODE_GENERATION)
-        message(STATUS "Code generation module of GEGELATI is enabled.")
-else()
-        message(STATUS "Code generation module of GEGELATI is disabled.")
-endif()
-
 # yaml-cpp is compiled in the library, and not used by its headers.
 target_compile_definitions(${LIBRARY_TARGET_NAME} PRIVATE YAML_CPP_STATIC_DEFINE)
 
@@ -86,10 +79,6 @@ target_compile_definitions(${LIBRARY_TARGET_NAME} PUBLIC GEGELATI_MAX_RANK=${GEG
 # always treated as the name of either an alias or imported target. Any attempt
 # to use such a name for a different target type will result in an error.
 add_library(${PROJECT_NAME}::${LIBRARY_TARGET_NAME} ALIAS ${LIBRARY_TARGET_NAME})
-
-if(CODE_GEN)
-        target_compile_definitions(${PROJECT_NAME} PUBLIC -DCODE_GENERATION)
-endif()
 
 # Set two minimum target properties for the library.
 # See https://cmake.org/cmake/help/latest/command/set_target_properties.html

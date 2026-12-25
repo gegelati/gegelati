@@ -91,6 +91,12 @@ void File::EvolutionLoader::loadSteps(Parameters& parameters, Evolution::Module&
             module.addSubModule(this->buildStep(step));
         }
     }
+    if(parameters.has("finalization")) {
+        Evolution::Module& finalization = module.setFinalization();
+        for(Parameters& step: parameters.getObjects("finalization")) {
+            finalization.addSubModule(this->buildStep(step));
+        }
+    }
     parameters.checkAllRead();
 }
 
