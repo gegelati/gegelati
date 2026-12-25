@@ -33,6 +33,7 @@
 #include "metrics/rewardsMetric.h"
 #include "metrics/sampledInputMetric.h"
 #include "mutation/pointMutator.h"
+#include "reproduction/crossover.h"
 #include "representations/LGP.h"
 #include "representations/TPG.h"
 #include "selection/selector.h"
@@ -960,6 +961,23 @@ TEST_F(EvolutionLoaderTest, EveryDefaultTypeIsExported)
     const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
     EXPECT_EQ(text.find("Without exporter"), std::string::npos) << text;
     EXPECT_EQ(text.find("without exporter"), std::string::npos) << text;
+}
+
+TEST_F(EvolutionLoaderTest, CrossoverSettings)
+{
+    // The settings are the same after an export.
+    const std::string path = writeFile("");
+    loader.load(writeFile("components:\n  - Crossover: {nbPoints: 2, proportion: 0.7, mating: false}\nmodule: {}\n"), makeRoot(), path);
+    std::shared_ptr<Evolution::Module> exported = std::make_shared<Evolution::Module>("Experiment");
+    loader.loadComponents(path, exported->getData());
+    const std::shared_ptr<Reproduction::Crossover> crossover
+        = std::dynamic_pointer_cast<Reproduction::Crossover>(exported->getData().get<Reproduction::Reproducer>("Crossover"));
+    ASSERT_NE(crossover, nullptr);
+    EXPECT_EQ(crossover->getNbPoints(), 2U);
+    EXPECT_EQ(crossover->getProportion(), 0.7);
+    EXPECT_FALSE(crossover->isMating());
+
+    EXPECT_NE(loadError("components:\n  - Crossover: {proportion: 1.5}\nmodule: {}").find("the proportion must be between 0 and 1"), std::string::npos);
 }
 
 TEST_F(EvolutionLoaderTest, ExportOfWhatOnlyExistsInCpp)

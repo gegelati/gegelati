@@ -159,6 +159,7 @@
 #include <representations/TPG.h>
 
 // Reproduction
+#include <reproduction/crossover.h>
 #include <reproduction/replicator.h>
 #include <reproduction/reproducer.h>
 

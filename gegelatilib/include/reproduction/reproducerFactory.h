@@ -9,7 +9,8 @@ namespace Reproduction {
     /**
      * \brief Build the reproducers of an evolution file (see File::EvolutionLoader).
      *
-     * Default type: Replicator, with an optional name, "Replicator" by default.
+     * Default types: Replicator and Crossover (nbPoints = 1, proportion = 1, mating = true),
+     * each with an optional name, the name of its class by default.
      */
     class ReproducerFactory : public File::Factory<Reproducer> {
       public:
