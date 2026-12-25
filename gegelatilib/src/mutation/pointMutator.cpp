@@ -85,7 +85,7 @@ std::unique_ptr<GraphBased::Genotype> Mutation::PointMutator::mutateGenotype(con
             }
         }
     }
-    return std::move(mutatedGenotype);
+    return mutatedGenotype;
 }
 
 std::string Mutation::PointMutator::getDetails() const

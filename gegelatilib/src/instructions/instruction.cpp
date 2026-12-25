@@ -65,7 +65,7 @@ bool Instruction::checkOperandTypes(
         return false;
     }
 
-    for (int i = 0; i < arguments.size(); i++) {
+    for (size_t i = 0; i < arguments.size(); i++) {
         if (arguments.at(i).getType() != this->operandTypes.at(i)) {
             return false;
         }

@@ -7,7 +7,7 @@
 
 TEST(RandomSelectorTest, Constructor)
 {
-    Selection::RandomSelector* selection;
+    Selection::RandomSelector* selection = nullptr;
 
     ASSERT_NO_THROW(selection = new Selection::RandomSelector(true)) << "Constructor of SurvivingSelection failed.";
 

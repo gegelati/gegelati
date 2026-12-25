@@ -33,7 +33,7 @@ std::unique_ptr<GraphBased::Genotype> Mutation::Mutator::initRandomGenotype(cons
         }
         genotype->addNodeGroup(std::move(nodeGroup));
     }
-    return std::move(genotype);
+    return genotype;
 }
 
 std::vector<std::shared_ptr<Individual>> 
@@ -62,7 +62,7 @@ void Mutation::mutateIndividuals(const Mutator& mutator, const std::vector<std::
     for(const std::shared_ptr<Individual>& indiv: individuals) {
         RNG::RNG localRng;
         localRng.setSeed(rngSeeds.front());
-        indiv->setGenotype(std::move(mutator.mutateGenotype(indiv->getGenotype(), generator, localRng)));
+        indiv->setGenotype(mutator.mutateGenotype(indiv->getGenotype(), generator, localRng));
         rngSeeds.pop();
     }
 }
@@ -107,8 +107,8 @@ void Mutation::mutateIndividualsInParallel(
             localRng.setSeed(seed);
 
             indiv->setGenotype(
-                std::move(mutator.mutateGenotype(
-                    indiv->getGenotype(), generator, localRng)));
+                mutator.mutateGenotype(
+                    indiv->getGenotype(), generator, localRng));
         }
     };
 

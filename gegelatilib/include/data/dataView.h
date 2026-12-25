@@ -44,6 +44,21 @@ namespace Data {
         /// \brief Default constructor (invalid view).
         DataView() = default;
 
+        /// \brief Default destructor for polymorphism.
+        virtual ~DataView() = default;
+
+        /// \brief Copy constructor.
+        DataView(const DataView&) = default;
+
+        /// \brief Move constructor.
+        DataView(DataView&&) noexcept = default;
+
+        /// \brief Copy assignment.
+        DataView& operator=(const DataView&) = default;
+
+        /// \brief Move assignment.
+        DataView& operator=(DataView&&) noexcept = default;
+
         // --- Constructors ---
 
         /**

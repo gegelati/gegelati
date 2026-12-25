@@ -21,7 +21,7 @@ class FakeMetric: public Metrics::ScalarMetric {
 
 TEST(FitnessAssignmentTest, Constructor) 
 {
-    FitnessAssignment::Assigner* assigner;
+    FitnessAssignment::Assigner* assigner = nullptr;
 
     ASSERT_NO_THROW(assigner = new FitnessAssignment::DefaultAssigner(0)) << "Constructor of DefaultAssigner failed.";
 

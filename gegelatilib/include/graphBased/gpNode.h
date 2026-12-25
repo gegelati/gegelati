@@ -65,7 +65,7 @@ struct CounterReset;
              * 
              * \param[in] isIntron wether the node is intron or not, default value is false.
              */
-            GPNode(bool isIntron = false):  isIntron{isIntron}, gpNodeID(incrementeCounter()) {};
+            GPNode(bool isIntron = false):  gpNodeID(incrementeCounter()), isIntron{isIntron} {};
 
             /**
              * \brief GPNode constructor.

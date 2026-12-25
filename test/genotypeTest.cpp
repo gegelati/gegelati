@@ -47,7 +47,7 @@
 
 TEST(GenotypeTest, Constructor)
 {
-    GraphBased::Genotype* genotype;
+    GraphBased::Genotype* genotype = nullptr;
 
     ASSERT_NO_THROW(genotype = new GraphBased::Genotype()) << "Constructor of Genotype failed.";
 
@@ -63,7 +63,7 @@ TEST(GenotypeTest, addRemoveNodeGroup)
     ASSERT_NO_THROW(genotype.addNodeGroup(std::make_unique<GraphBased::NodeGroup>())) << "Adding NodeGroup to the Genotype failed.";
     ASSERT_EQ(genotype.getSize(), 1) << "Getting size of the Genotype failed.";
 
-    GraphBased::NodeGroup* group;
+    GraphBased::NodeGroup* group = nullptr;
     ASSERT_NO_THROW(group = &genotype.getNodeGroup(0)) << "Getting group failed";
     group->addNode(std::make_unique<GraphBased::GPNode>(std::vector<double>{1.0, 2.0, 3.0}));
     ASSERT_EQ(group->getSize(), 1) << "Group should have size 1";

@@ -40,7 +40,7 @@ namespace Evolution {
              */
             ReproduceStep(std::string parents, std::string reproducer, size_t nbOffspring, std::string offspring,
                           std::string name = "Reproduce")
-                : Module(std::move(name)), parents{std::move(parents)}, reproducer{std::move(reproducer)}, nbOffspring{nbOffspring}, offspring{std::move(offspring)}
+                : Module(std::move(name)), parents{std::move(parents)}, offspring{std::move(offspring)}, reproducer{std::move(reproducer)}, nbOffspring{nbOffspring}
             {
                 this->require(this->parents);
                 this->require(this->reproducer);

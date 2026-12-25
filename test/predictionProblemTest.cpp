@@ -12,7 +12,7 @@
 
 TEST(PredictionProblemTest, Constructor) 
 {
-    Evaluation::PredictionProblem* p;
+    Evaluation::PredictionProblem* p = nullptr;
     std::shared_ptr<Evaluation::DataSet> dataSet = createSmallDataSet();
 
     ASSERT_NO_THROW(p = new Evaluation::PredictionProblem(dataSet)) << "Construction failed";
@@ -57,7 +57,7 @@ TEST(PredictionProblemTest, seed)
 }
 TEST(PredictionMetricTest, Constructor) 
 {
-    Metrics::PredictionMetric* metric;
+    Metrics::PredictionMetric* metric = nullptr;
 
     ASSERT_NO_THROW(metric = new Metrics::PredictionMetric()) << "Construction failed";
     ASSERT_NO_THROW(metric->cloneEmptyPtr()) << "Construction failed";

@@ -62,9 +62,8 @@ void File::EvolutionExporter::addNote(const std::string& text, const std::vector
 std::string File::EvolutionExporter::className(const std::type_info& type) const
 {
     const std::string name = Util::demangle(type.name());
-    // Remove the namespaces, not the ones of the parameters of a template.
-    const size_t position = name.rfind("::", name.find('<'));
-    return (position == std::string::npos) ? name : name.substr(position + 2);
+    // Remove the namespaces and the "class " written by MSVC, not the ones of the parameters of a template.
+    return name.substr(name.find_last_of(": ", name.find('<')) + 1);
 }
 
 template <typename Base> std::shared_ptr<File::ConfigNode> File::EvolutionExporter::exportObject(const Base& object, const std::string& name, const Factory<Base>& factory)

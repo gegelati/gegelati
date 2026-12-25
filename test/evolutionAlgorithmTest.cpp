@@ -488,7 +488,7 @@ TEST_F(EvolutionAlgorithmTest, originTPGPipeline) {
 
     // Steps of the preset
     const std::string summary = evolutionModule->summary();
-    for(const std::string& stepName: {"CreateArchive", "ParentSelection", "Mutation", "SurvivorSelection", "ProtectAggregated", "UpdateArchive"}) {
+    for(const std::string stepName: {"CreateArchive", "ParentSelection", "Mutation", "SurvivorSelection", "ProtectAggregated", "UpdateArchive"}) {
         EXPECT_NE(summary.find(stepName), std::string::npos) << stepName;
     }
 

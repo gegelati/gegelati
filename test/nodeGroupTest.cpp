@@ -47,7 +47,7 @@
 
 TEST(NodeGroupTest, Constructor)
 {
-    GraphBased::NodeGroup* nodeGroup;
+    GraphBased::NodeGroup* nodeGroup = nullptr;
 
     ASSERT_NO_THROW(nodeGroup = new GraphBased::NodeGroup()) << "Constructor of NodeGroup failed.";
 

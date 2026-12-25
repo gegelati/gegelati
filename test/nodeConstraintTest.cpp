@@ -11,7 +11,7 @@
 
 TEST(NodeConstraintTest, Constructor) 
 {
-    GraphBased::NodeConstraint* nodeConstraint;
+    GraphBased::NodeConstraint* nodeConstraint = nullptr;
 
     ASSERT_NO_THROW(nodeConstraint = new GraphBased::NodeConstraint()) << "Creation of constraint failed";
     
@@ -62,8 +62,8 @@ TEST(NodeConstraintTest, makeGenerator) {
 
 TEST(GenotypeConstraintTest, Constructor) 
 {
-    GraphBased::GenotypeConstraint* genotypeConstraint;
-    GraphBased::GenotypeConstraint* genotypeConstraint1;
+    GraphBased::GenotypeConstraint* genotypeConstraint = nullptr;
+    GraphBased::GenotypeConstraint* genotypeConstraint1 = nullptr;
 
     GraphBased::NodeConstraint nodeConstraint;
 

@@ -23,7 +23,7 @@ void GraphBased::GenotypeConstraint::addNodeConstraint(std::unique_ptr<NodeConst
 
 void GraphBased::GenotypeConstraint::addNodeConstraint(const NodeConstraint& nodeConstraint, size_t minRange, size_t maxRange)
 {
-    this->addNodeConstraint(std::move(nodeConstraint.cloneUniquePtr()), minRange, maxRange);
+    this->addNodeConstraint(nodeConstraint.cloneUniquePtr(), minRange, maxRange);
 }
 
 
@@ -59,5 +59,5 @@ std::unique_ptr<GraphBased::GenotypeConstraint> GraphBased::GenotypeConstraint::
         const std::pair<size_t, size_t>& range = this->nodeRanges.at(idx);
         clone->addNodeConstraint(*this->nodeConstraints.at(idx), range.first, range.second);
     }
-    return std::move(clone);
+    return clone;
 }

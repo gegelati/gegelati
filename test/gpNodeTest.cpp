@@ -69,10 +69,10 @@ class GPNodeTest : public ::testing::Test
 
 TEST_F(GPNodeTest, Constructor)
 {
-    GraphBased::GPNode* emptyNode;
-    GraphBased::GPNode* intNode;
-    GraphBased::GPNode* doubleNode;
-    GraphBased::GPNode* variantNode;
+    GraphBased::GPNode* emptyNode = nullptr;
+    GraphBased::GPNode* intNode = nullptr;
+    GraphBased::GPNode* doubleNode = nullptr;
+    GraphBased::GPNode* variantNode = nullptr;
 
     ASSERT_NO_THROW(emptyNode = new GraphBased::GPNode(true))
         << "Construction of the empty GPNode failed.";

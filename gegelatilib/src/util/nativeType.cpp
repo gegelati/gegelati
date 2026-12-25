@@ -49,7 +49,7 @@ template <typename T> Data::DataValue Util::NativeType::readAs(const std::string
     std::istringstream stream(text);
     stream >> value;
     // The whole text must be read, and the value must exist in the type (e.g. not 300 for a char).
-    if(stream.fail() || !stream.eof() || static_cast<T>(value) != value) {
+    if(stream.fail() || !stream.eof() || +static_cast<T>(value) != value) {
         throw std::runtime_error("NativeType: cannot read the value \"" + text + "\"");
     }
     return Data::DataValue::scalar<T>(static_cast<T>(value));

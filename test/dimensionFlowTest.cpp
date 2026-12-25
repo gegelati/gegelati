@@ -135,14 +135,14 @@ TEST(DimensionFlowTest, summary)
     ASSERT_TRUE(flow.addLayer("Normalize", {input}, output));
     ASSERT_TRUE(flow.addLayer("Second", {output}, Dimensions::Requirement(Data::DataType::type<float>())));
     const std::string valid = flow.summary();
-    for(const std::string& expected: {"Pipeline (2 layers):", "Layer 1: Normalize", "Input (0):", "Output:", "Compatible: YES", "Overall: VALID"}) {
+    for(const std::string expected: {"Pipeline (2 layers):", "Layer 1: Normalize", "Input (0):", "Output:", "Compatible: YES", "Overall: VALID"}) {
         EXPECT_NE(valid.find(expected), std::string::npos) << expected << " missing in:\n" << valid;
     }
 
     Dimensions::DimensionFlow invalid({input});
     ASSERT_FALSE(invalid.addLayer("Invalid", {Dimensions::Requirement(Data::DataType::type<float>({4}))}, output));
     const std::string summary = invalid.summary();
-    for(const std::string& expected: {"Compatible: NO", "[INCOMPATIBLE INPUT]", "Overall: INVALID"}) {
+    for(const std::string expected: {"Compatible: NO", "[INCOMPATIBLE INPUT]", "Overall: INVALID"}) {
         EXPECT_NE(summary.find(expected), std::string::npos) << expected << " missing in:\n" << summary;
     }
 }

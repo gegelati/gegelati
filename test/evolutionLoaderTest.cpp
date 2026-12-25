@@ -571,7 +571,7 @@ TEST_F(EvolutionLoaderTest, DefaultTPGEvolution)
     std::shared_ptr<Representations::LGP> memberRep = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), set,
                                                                                          Data::DataType::type<double>({3}), 10, 20);
     std::shared_ptr<Representations::TPG> tpgRep = std::make_shared<Representations::TPG>(le->getInputDimensions(), 3, 2, 10);
-    const std::function<std::shared_ptr<Evolution::Module>()> makeTPGRoot = [&]() {
+    const std::function<std::shared_ptr<Evolution::Module>()> makeTPGRoot = [this, memberRep, tpgRep]() {
         std::shared_ptr<Evolution::Module> module = std::make_shared<Evolution::Module>("Experiment");
         module->getData().set<Evaluation::Problem>(problem->getName(), problem);
         module->getData().set<const Representations::Representation>(memberRep->getName(), memberRep);
@@ -893,7 +893,7 @@ module:
     }
     const std::string text = readText(first);
     EXPECT_EQ(readText(second), text);
-    for(const std::string& setting: {"unique: true", "mode: TESTING", "nbThreads: 2", "oneFilePerGeneration: true", "bestFitness: f", "render: true", "separator: ;", "columnWidth: 9",
+    for(const std::string setting: {"unique: true", "mode: TESTING", "nbThreads: 2", "oneFilePerGeneration: true", "bestFitness: f", "render: true", "separator: ;", "columnWidth: 9",
                                      "precision: 5", "step: Nested", "seed: 4", "replacement: false", "name: Inner", "memberRepresentation: r", "name: Last", "path: code", "bestFitness: best"}) {
         EXPECT_NE(text.find(setting), std::string::npos) << setting << "\n" << text;
     }

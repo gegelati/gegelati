@@ -31,6 +31,9 @@
             /// Default constructor
             Genotype() {};
 
+            /// Default destructor for polymorphism
+            virtual ~Genotype() = default;
+
             /**
              * \brief Method for fast construction of simple genotypes
              * 

@@ -119,8 +119,6 @@ TEST(DataValueTest, zerosInitialisesEverySupportedRank)
     EXPECT_EQ(twoDZeroPtr[3], 0);
     EXPECT_EQ(twoDZeroPtr[4], 0);
     EXPECT_EQ(twoDZeroPtr[5], 0);
-
-    Data::DataType unsupported;
 }
 
 TEST(DataValueTest, convertNumericValue)

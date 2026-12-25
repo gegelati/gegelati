@@ -74,12 +74,12 @@ namespace Evaluation {
         /**
          * \brief Return a copy of the problem with a copy of its environment, throw std::runtime_error if the environment cannot be copied.
          */
-        virtual std::unique_ptr<Problem> cloneUniquePtr() const;
+        virtual std::unique_ptr<Problem> cloneUniquePtr() const override;
 
         /**
          * \brief Reinforcement problem is copyable if the environment is
          */
-        virtual bool isCopyable() const;
+        virtual bool isCopyable() const override;
 
 
         /**

@@ -74,7 +74,7 @@ class RepresentationTest : public ::testing::Test
 
 TEST_F(RepresentationTest, Constructor)
 {
-    Representations::FakeRepresentation* representation;
+    Representations::FakeRepresentation* representation = nullptr;
 
     ASSERT_NO_THROW(representation = new Representations::FakeRepresentation({inputType}, outputType)) << "Constructor of Representation failed.";
 

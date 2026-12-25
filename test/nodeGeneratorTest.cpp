@@ -9,7 +9,7 @@
 
 TEST(NodeGeneratorTest, Constructor) 
 {
-    GraphBased::NodeGenerator* nodeGenerator;
+    GraphBased::NodeGenerator* nodeGenerator = nullptr;
 
     ASSERT_NO_THROW(nodeGenerator = new GraphBased::NodeGenerator()) << "Creation of generator failed";
     
@@ -37,8 +37,8 @@ TEST(NodeGeneratorTest, addValue) {
 
 TEST(GenotypeGeneratorTest, Constructor) 
 {
-    GraphBased::GenotypeGenerator* genotypeGenerator;
-    GraphBased::GenotypeGenerator* genotypeGenerator1;
+    GraphBased::GenotypeGenerator* genotypeGenerator = nullptr;
+    GraphBased::GenotypeGenerator* genotypeGenerator1 = nullptr;
 
     GraphBased::NodeGenerator nodeGenerator;
 

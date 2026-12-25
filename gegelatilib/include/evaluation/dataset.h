@@ -51,6 +51,9 @@ namespace Evaluation {
                     }
                 };
 
+            /// Default destructor for polymorphism
+            virtual ~DataSet() = default;
+
             /**
              * \brief get the input dimensions of the dataset.
              */

@@ -39,5 +39,5 @@ std::unique_ptr<GraphBased::NodeConstraint> GraphBased::NodeConstraint::cloneUni
     for(size_t idx = 0; idx < this->constraints.size(); idx++) {
         clone->addConstraint(this->constraints.at(idx));
     }
-    return std::move(clone);
+    return clone;
 }

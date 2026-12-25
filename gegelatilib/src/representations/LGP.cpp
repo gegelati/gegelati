@@ -156,7 +156,6 @@ Data::DataValue Representations::LGP::executeGenotype(
 
     std::vector<Data::DataView> operands;
     operands.reserve(this->iSet.getMaxNbOperands());
-    size_t nbExecuted = 0;
 
     for(size_t idxNode = 0; idxNode < instructionGroup.getSize(); idxNode++) {
         const GraphBased::GPNode& node = instructionGroup.getNode(idxNode);
@@ -181,7 +180,6 @@ Data::DataValue Representations::LGP::executeGenotype(
 
         size_t outputLocation = this->registersType.getFittingAddress(instruction.getOutputType(), outputIndex);
         instruction.executeInto(operands, registers, outputLocation);
-        nbExecuted++;
     }
 
 

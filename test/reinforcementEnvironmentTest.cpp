@@ -42,7 +42,7 @@ class FakeReinforcementEnvironment : public Evaluation::ReinforcementEnvironment
 
 TEST(ReinforcementEnvironmentTest, Constructor)
 {
-    Evaluation::ReinforcementEnvironment* environment;
+    Evaluation::ReinforcementEnvironment* environment = nullptr;
 
     ASSERT_NO_THROW(environment = new FakeReinforcementEnvironment()) << "Construction failed";
 

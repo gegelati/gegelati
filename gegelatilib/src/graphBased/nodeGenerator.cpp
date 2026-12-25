@@ -7,7 +7,7 @@ void GraphBased::NodeGenerator::addGenerator(std::unique_ptr<Generators::DataVal
 }
 void GraphBased::NodeGenerator::addGenerator(const Generators::DataValueGenerator& generator)
 {
-    this->addGenerator(std::move(generator.cloneUniquePtr()));
+    this->addGenerator(generator.cloneUniquePtr());
 }
 
 const Generators::DataValueGenerator& GraphBased::NodeGenerator::getGeneratorAt(size_t idxValue) const
@@ -27,7 +27,7 @@ std::unique_ptr<GraphBased::NodeGenerator> GraphBased::NodeGenerator::cloneUniqu
 {
     std::unique_ptr<NodeGenerator> clone = std::make_unique<NodeGenerator>();
     for(size_t idx = 0; idx < this->generators.size(); idx++) {
-        clone->addGenerator(std::move(this->generators.at(idx)->cloneUniquePtr()));
+        clone->addGenerator(this->generators.at(idx)->cloneUniquePtr());
     }
-    return std::move(clone);
+    return clone;
 }

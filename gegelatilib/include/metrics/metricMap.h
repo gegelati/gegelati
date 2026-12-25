@@ -14,6 +14,9 @@ namespace Metrics {
             /// @brief Default constructor
             MetricMapTemplate() {};
 
+            /// Default destructor for polymorphism
+            virtual ~MetricMapTemplate() = default;
+
             /// Constructor with single metric type
             MetricMapTemplate(std::unique_ptr<Metric> emptyMetric) {
                 this->addRequiredMetric(std::move(emptyMetric));
@@ -60,6 +63,9 @@ namespace Metrics {
             MetricMap(std::shared_ptr<const MetricMapTemplate> metricTemplate) : metricTemplate{metricTemplate} {
                 this->resetCurrentMetrics();
             };
+
+            /// Default destructor for polymorphism
+            virtual ~MetricMap() = default;
 
             /// Return the metric template
             const MetricMapTemplate& getTemplate() const;

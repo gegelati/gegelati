@@ -24,5 +24,5 @@ std::map<uint64_t, double> FitnessAssignment::DefaultAssigner::assignFitness(
         fitnesses.insert(std::make_pair(individualID, avgFitness));
     }
 
-    return std::move(fitnesses);
+    return fitnesses;
 }

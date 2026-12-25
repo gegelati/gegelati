@@ -66,8 +66,8 @@ class IndividualTest : public ::testing::Test
 
 TEST_F(IndividualTest, Constructor)
 {
-    Individual* individual1;
-    Individual* individual2;
+    Individual* individual1 = nullptr;
+    Individual* individual2 = nullptr;
     std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<double>{1.0, 2.0, 3.0}));
 
     ASSERT_NO_THROW(individual1 = new Individual(fakeRep)) << "Constructor of Individual failed.";
@@ -80,8 +80,8 @@ TEST_F(IndividualTest, Constructor)
 TEST_F(IndividualTest, SetGetGenotype)
 {
     std::unique_ptr<GraphBased::Genotype> genotypeInit = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<double>{1.0, 2.0, 3.0}));
-    Individual individual(fakeRep, std::move(genotypeInit->cloneUniquePtr()));
-    const GraphBased::Genotype* genotype;
+    Individual individual(fakeRep, genotypeInit->cloneUniquePtr());
+    const GraphBased::Genotype* genotype = nullptr;
     ASSERT_NO_THROW(genotype = &individual.getGenotype()) << "Getting genotype failed";
 
 
@@ -89,7 +89,7 @@ TEST_F(IndividualTest, SetGetGenotype)
     ASSERT_TRUE(individual.getGenotype() == *genotypeInit) << "Genotypes should be equals";
 
     std::unique_ptr<GraphBased::Genotype> genotypeSet = GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(std::vector<size_t>{4, 5, 6}));
-    ASSERT_NO_THROW(individual.setGenotype(std::move(genotypeSet->cloneUniquePtr()))) << "Should not throw";
+    ASSERT_NO_THROW(individual.setGenotype(genotypeSet->cloneUniquePtr())) << "Should not throw";
     ASSERT_TRUE(individual.getGenotype() != *genotypeInit) << "Genotypes should not be equals anymore";
     ASSERT_TRUE(individual.getGenotype() == *genotypeSet) << "Genotypes should be equals";
 }
@@ -100,14 +100,14 @@ TEST_F(IndividualTest, cloneIndividual)
     Individual individual(fakeRep);
 
     std::unique_ptr<Individual> copyIndivUnique;
-    ASSERT_NO_THROW(copyIndivUnique = std::move(individual.cloneUniquePtr())) << "Copying individual failed";
+    ASSERT_NO_THROW(copyIndivUnique = individual.cloneUniquePtr()) << "Copying individual failed";
 
     ASSERT_EQ(copyIndivUnique->getSize(), individual.getSize()) << "Copy was not effective";
     ASSERT_TRUE(copyIndivUnique->getGenotype() == individual.getGenotype()) << "Copy was not effective";
     ASSERT_TRUE(&copyIndivUnique->getRepresentation() == &individual.getRepresentation()) << "Copy was not effective";
 
     std::shared_ptr<Individual> copyIndivShared;
-    ASSERT_NO_THROW(copyIndivShared = std::move(individual.cloneSharedPtr())) << "Copying individual failed";
+    ASSERT_NO_THROW(copyIndivShared = individual.cloneSharedPtr()) << "Copying individual failed";
 
     ASSERT_EQ(copyIndivShared->getSize(), individual.getSize()) << "Copy was not effective";
     ASSERT_TRUE(copyIndivShared->getGenotype() == individual.getGenotype()) << "Copy was not effective";

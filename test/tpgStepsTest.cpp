@@ -120,7 +120,7 @@ class TPGStepsTest : public ::testing::Test
         data.generation = 1;
         this->setRoots(data, individuals);
         auto fitness = std::make_shared<std::map<uint64_t, double>>();
-        for(const std::shared_ptr<const Individual>& individual: individuals) {
+        for(const std::shared_ptr<Individual>& individual: individuals) {
             (*fitness)[individual->getIndividualID()] = 1.0;
         }
         data.set(this->roots.trainingFitness, fitness);

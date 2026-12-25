@@ -93,8 +93,7 @@ class TPGRepresentationTest : public ::testing::Test
 
 TEST_F(TPGRepresentationTest, Constructor)
 {
-    Representations::TPG* representation;
-    Representations::TPG* representation2;
+    Representations::TPG* representation = nullptr;
 
     ASSERT_NO_THROW(representation = new Representations::TPG({inputType}, 3, 2)) << "Constructor of Representation failed.";
 
@@ -109,7 +108,7 @@ TEST_F(TPGRepresentationTest, Cloning)
     Representations::TPG representation({inputType}, 3, 2, 10);
 
     std::unique_ptr<Representations::Representation> clone1;
-    ASSERT_NO_THROW(clone1 = std::move(representation.cloneUniquePtr())) << "Cloning should not fail";
+    ASSERT_NO_THROW(clone1 = representation.cloneUniquePtr()) << "Cloning should not fail";
 }
 
 
@@ -170,7 +169,7 @@ TEST_F(TPGRepresentationTest, generatedGenotypesAreValid)
     for(const std::shared_ptr<const Individual>& vertex: vertices) {
         EXPECT_TRUE(vertex->isValid());
     }
-    for(const std::shared_ptr<const Individual>& vertex: tangled) {
+    for(const std::shared_ptr<Individual>& vertex: tangled) {
         EXPECT_TRUE(vertex->isValid());
     }
 }

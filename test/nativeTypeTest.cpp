@@ -31,12 +31,12 @@ TEST(NativeTypeTest, readAndWrite)
         }
     }
 
-    const Util::NativeType& number = Util::NativeType::get(Data::DataType::type<double>());
+    const Util::NativeType number = Util::NativeType::get(Data::DataType::type<double>());
     EXPECT_EQ(number.write(Data::DataValue::scalar<double>(0.1 + 0.2)), "0.30000000000000004");
     EXPECT_EQ(number.read("0.30000000000000004").getScalar<double>(), 0.1 + 0.2);
 
     // The characters are numbers, which must exist in the type.
-    const Util::NativeType& character = Util::NativeType::get(Data::DataType::type<char>());
+    const Util::NativeType character = Util::NativeType::get(Data::DataType::type<char>());
     EXPECT_EQ(character.write(Data::DataValue::scalar<char>(',')), "44");
     EXPECT_EQ(character.read("44").getScalar<char>(), ',');
     EXPECT_THROW(character.read("300"), std::runtime_error);

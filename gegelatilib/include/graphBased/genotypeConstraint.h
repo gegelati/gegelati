@@ -54,7 +54,7 @@
              */
             GenotypeConstraint(const NodeConstraint& nodeConstraint, size_t minRange, size_t maxRange
             ) : nodeRanges{std::make_pair(minRange, maxRange)} {
-                this->nodeConstraints.push_back(std::move(nodeConstraint.cloneUniquePtr()));
+                this->nodeConstraints.push_back(nodeConstraint.cloneUniquePtr());
             };
 
             /**

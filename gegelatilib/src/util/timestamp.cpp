@@ -44,7 +44,7 @@ std::string Util::getCurrentDate()
         std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 
     char buf[20] = {0};
-    std::strftime(buf, sizeof(buf), "%Y-%m-%d %T", std::localtime(&now));
+    std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
 
     return std::string(buf);
 }

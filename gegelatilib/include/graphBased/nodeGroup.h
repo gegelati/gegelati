@@ -21,6 +21,9 @@
             /// Default constructor
             NodeGroup() {};
 
+            /// Default destructor for polymorphism
+            virtual ~NodeGroup() = default;
+
 
             /**
              * \brief clone the current node group as a unique pointer.

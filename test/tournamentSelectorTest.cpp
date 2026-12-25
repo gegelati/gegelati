@@ -6,7 +6,7 @@
 
 TEST(TournamentSelectorTest, Constructor)
 {
-    Selection::TournamentSelector* selection;
+    Selection::TournamentSelector* selection = nullptr;
 
     ASSERT_NO_THROW(selection = new Selection::TournamentSelector(2, true))
         << "Constructor of TournamentSelector failed.";

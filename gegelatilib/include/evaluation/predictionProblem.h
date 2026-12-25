@@ -84,12 +84,12 @@ namespace Evaluation {
         /**
          * \brief Return a copy of the problem, sharing the same datasets as they are constant.
          */
-        virtual std::unique_ptr<Problem> cloneUniquePtr() const;
+        virtual std::unique_ptr<Problem> cloneUniquePtr() const override;
 
         /**
          * \brief PredictionProblem is always copyable.
          */
-        virtual bool isCopyable() const;
+        virtual bool isCopyable() const override;
 
 
         /**

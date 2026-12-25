@@ -26,7 +26,7 @@ void GraphBased::GenotypeGenerator::addNodeGenerator(
 void GraphBased::GenotypeGenerator::addNodeGenerator(
     const NodeGenerator& nodeGenerator, std::pair<size_t, size_t> mutationRange, std::pair<size_t, size_t>  initRange)
 {
-    this->addNodeGenerator(std::move(nodeGenerator.cloneUniquePtr()), mutationRange, initRange);
+    this->addNodeGenerator(nodeGenerator.cloneUniquePtr(), mutationRange, initRange);
 }
 
 void GraphBased::GenotypeGenerator::addFixRangeNodeGenerator(std::unique_ptr<NodeGenerator> nodeGenerator, size_t fixRange)
@@ -36,7 +36,7 @@ void GraphBased::GenotypeGenerator::addFixRangeNodeGenerator(std::unique_ptr<Nod
 
 void GraphBased::GenotypeGenerator::addFixRangeNodeGenerator(const NodeGenerator& nodeGenerator, size_t fixRange)
 {
-    this->addFixRangeNodeGenerator(std::move(nodeGenerator.cloneUniquePtr()), fixRange);
+    this->addFixRangeNodeGenerator(nodeGenerator.cloneUniquePtr(), fixRange);
 }
 
 
@@ -71,5 +71,5 @@ std::unique_ptr<GraphBased::GenotypeGenerator> GraphBased::GenotypeGenerator::cl
     for(size_t idx = 0; idx < this->nodeGenerators.size(); idx++) {
         clone->addNodeGenerator(*this->nodeGenerators.at(idx), this->nodeMutationRanges.at(idx), this->nodeInitializeRanges.at(idx));
     }
-    return std::move(clone);
+    return clone;
 }

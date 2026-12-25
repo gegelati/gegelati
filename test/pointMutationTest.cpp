@@ -102,7 +102,7 @@ TEST(MutatorTest, initRandomGenotype)
     genotypeGenerator->addNodeGenerator(nodeGenerator1, {5, 10});
 
     std::unique_ptr<GraphBased::Genotype> sampled;
-    ASSERT_NO_THROW(sampled = std::move(mutator.initRandomGenotype(*genotypeGenerator, rng))) << "Creating genotype failed";
+    ASSERT_NO_THROW(sampled = mutator.initRandomGenotype(*genotypeGenerator, rng)) << "Creating genotype failed";
 
     ASSERT_EQ(sampled->getSize(), 2);
     GraphBased::NodeGroup& group0 = sampled->getNodeGroup(0);
@@ -146,7 +146,7 @@ TEST(MutatorTest, initRandomGenotype)
 
 TEST(PointMutatorTest, Constructor)
 {
-    Mutation::PointMutator* pointMutator;
+    Mutation::PointMutator* pointMutator = nullptr;
 
     ASSERT_NO_THROW(
         pointMutator = new Mutation::PointMutator(0.5)

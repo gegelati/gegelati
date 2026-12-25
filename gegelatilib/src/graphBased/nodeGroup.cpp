@@ -7,9 +7,9 @@ std::unique_ptr<GraphBased::NodeGroup> GraphBased::NodeGroup::cloneUniquePtr() c
 {
     std::unique_ptr<GraphBased::NodeGroup> clone = std::make_unique<NodeGroup>();
     for(const std::unique_ptr<GraphBased::GPNode>& node : this->nodes) {
-        clone->addNode(std::move(node->cloneUniquePtr()));
+        clone->addNode(node->cloneUniquePtr());
     }
-    return std::move(clone);
+    return clone;
 }
 
 

@@ -4,8 +4,8 @@
 
 TEST(DataSetTest, Constructor)
 {
-    Evaluation::DataSet* dataset1;
-    Evaluation::DataSet* dataset2;
+    Evaluation::DataSet* dataset1 = nullptr;
+    Evaluation::DataSet* dataset2 = nullptr;
 
     std::vector<Dimensions::Requirement> inputDim;
     inputDim.push_back(Dimensions::Requirement(Data::DataType::type<int>({1})));

@@ -25,7 +25,7 @@ std::map<uint64_t, std::vector<double>> FitnessAssignment::NoveltySearchAssigner
 
     }
 
-    return std::move(descriptorValues);
+    return descriptorValues;
 }
 
 FitnessAssignment::DistanceMatrix FitnessAssignment::NoveltySearchAssigner::computeDistances(const std::map<uint64_t, std::vector<double>>& descriptors) const
@@ -101,7 +101,7 @@ std::map<uint64_t, std::vector<uint64_t>> FitnessAssignment::NoveltySearchAssign
         neighbors.insert(std::make_pair(indivX, xNeighbors));
     }
 
-    return std::move(neighbors);
+    return neighbors;
 }
 
 std::map<uint64_t, double> FitnessAssignment::NoveltySearchAssigner::computeNoveltyScores(
@@ -132,7 +132,7 @@ std::map<uint64_t, double> FitnessAssignment::NoveltySearchAssigner::computeNove
         noveltyScores.insert(std::make_pair(indivX, novelty));
     }
 
-    return std::move(noveltyScores);
+    return noveltyScores;
 }
 
 

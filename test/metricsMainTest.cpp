@@ -29,10 +29,10 @@ class FakeVectorMetric: public Metrics::VectorMetric {
 
 TEST(MetricTest, Constructor) 
 {
-    Metrics::Metric* metric1;
-    Metrics::Metric* metric2;
-    FakeScalarMetric* metric3;
-    FakeVectorMetric* metric4;
+    Metrics::Metric* metric1 = nullptr;
+    Metrics::Metric* metric2 = nullptr;
+    FakeScalarMetric* metric3 = nullptr;
+    FakeVectorMetric* metric4 = nullptr;
 
     ASSERT_NO_THROW(metric1 = new Metrics::InputMetric()) << "Construction failed";
     ASSERT_NO_THROW(metric1->cloneEmptyPtr()) << "Cloning failed";
@@ -143,9 +143,9 @@ TEST(MetricTest, outputMetricValues) {
 
 TEST(MetricMapTest, ConstructorTemplate) 
 {
-    Metrics::MetricMapTemplate* mapTemplate1;
-    Metrics::MetricMapTemplate* mapTemplate2;
-    Metrics::MetricMapTemplate* mapTemplate3;
+    Metrics::MetricMapTemplate* mapTemplate1 = nullptr;
+    Metrics::MetricMapTemplate* mapTemplate2 = nullptr;
+    Metrics::MetricMapTemplate* mapTemplate3 = nullptr;
 
     ASSERT_NO_THROW(mapTemplate1 = new Metrics::MetricMapTemplate()) << "Construction failed";
 
@@ -188,7 +188,7 @@ TEST(MetricMapTest, addMetricTemplate)
 TEST(MetricMapTest, Constructor)
 {
     std::shared_ptr<const Metrics::MetricMapTemplate> mapTemplate = std::make_shared<Metrics::MetricMapTemplate>();
-    Metrics::MetricMap* map;
+    Metrics::MetricMap* map = nullptr;
 
     ASSERT_NO_THROW(map = new Metrics::MetricMap(mapTemplate)) << "Construction failed";
     map->getTemplate(); // For coverage

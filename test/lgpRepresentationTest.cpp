@@ -77,7 +77,7 @@ class LGPRepresentationTest : public ::testing::Test
 
 TEST_F(LGPRepresentationTest, Constructor)
 {
-    Representations::LGP* representation;
+    Representations::LGP* representation = nullptr;
 
     ASSERT_NO_THROW(representation = new Representations::LGP({inputType}, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({1}), 5)) << "Constructor of Representation failed.";
     ASSERT_THROW(Representations::LGP({inputType}, Data::DataType::type<double>({8}), set, Data::DataType::type<double>({10}), 5, 10), std::runtime_error) << "Constructor of Representation should fail.";
@@ -129,7 +129,6 @@ TEST_F(LGPRepresentationTest, naiveGenotypeGenerator)
     const GraphBased::NodeGenerator& nodeGen = generator->getNodeGeneratorAt(0);
     ASSERT_EQ(nodeGen.size(), 6) << "Size should be 6";
 
-    size_t value;
     for(size_t idx = 0; idx < 1000; idx++) {
         ASSERT_TRUE(nodeGen.getGeneratorAt(0).initialize(rng).getScalar<size_t>() < 8);
         ASSERT_TRUE(nodeGen.getGeneratorAt(1).initialize(rng).getScalar<size_t>() < set.getNbInstructions());
@@ -453,7 +452,7 @@ TEST_F(LGPRepresentationTest, CheckWrongInstructionIgnored)
     Representations::LGP representation(inputTypes, Data::DataType::type<double>({16}), customSet, Data::DataType::type<double>({16}), 1, 10);
     ASSERT_EQ(representation.getInstructionSet().getNbInstructions(), 6) << "All instruction should have been kept";
 
-    customSet.add(std::make_shared<Instructions::LambdaInstruction<float, double, double>>([](double a, double b) -> double { return 6.0; }));
+    customSet.add(std::make_shared<Instructions::LambdaInstruction<float, double, double>>([](double a, double b) -> float { return 6.0f; }));
     customSet.add(std::make_shared<Instructions::LambdaInstruction<double[17], double, double>>([](double a, double b) { return Data::DataValue::zeros<double>({17}); }));
     customSet.add(std::make_shared<Instructions::LambdaInstruction<double, const double[16][17], const double[16][16]>>([](const double a[16][17], const double b[16][16]) -> double { return 8.0; }));
     customSet.add(std::make_shared<Instructions::LambdaInstruction<double, const float[16][17], const int[16][16]>>([](const float a[16][17], const int b[16][16]) -> double { return 9.0; }));

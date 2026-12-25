@@ -482,7 +482,7 @@ TEST_F(CodeGenerationTest, OrderAndLinks)
     const auto name = [](const std::shared_ptr<const Individual>& individual) { return File::CodeGeneration::functionName(*individual); };
 
     const std::map<std::string, std::string> files = File::CodeGeneration::generateFiles(root);
-    for(const std::string& extension: {".h", ".c"}) {
+    for(const std::string extension: {".h", ".c"}) {
         const std::string& teams = files.at("TPG" + extension);
         const std::string& programs = files.at("LGP" + extension);
         EXPECT_LT(teams.find("void " + name(root) + "("), teams.find("void " + name(middle) + "(")) << teams;
@@ -512,7 +512,7 @@ TEST_F(CodeGenerationTest, NamesOfTheFiles)
 
     const std::vector<std::shared_ptr<const Individual>> individuals{makeNamed("Prog"), makeNamed("Other"), makeNamed("Prog")};
     const std::map<std::string, std::string> files = File::CodeGeneration::generateFiles(individuals);
-    for(const std::string& name: {"inference.c", "Prog.c", "Other.c", "inference.h", "Prog.h", "Other.h"}) {
+    for(const std::string name: {"inference.c", "Prog.c", "Other.c", "inference.h", "Prog.h", "Other.h"}) {
         EXPECT_EQ(files.count(name), 1U) << name;
     }
     EXPECT_EQ(files.size(), 6U);

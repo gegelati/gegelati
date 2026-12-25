@@ -60,7 +60,7 @@
                 } else {
                     this->nodeInitializeRanges.push_back(initRange);
                 }
-                this->nodeGenerators.push_back(std::move(nodeGenerator.cloneUniquePtr()));
+                this->nodeGenerators.push_back(nodeGenerator.cloneUniquePtr());
             };
 
             /**

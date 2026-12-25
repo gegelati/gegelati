@@ -68,7 +68,7 @@ static Individual createConstantIndividual(const Evaluation::Problem& problem, D
 TEST(ReinforcementProblemTest, Constructor)
 {
     std::shared_ptr<Evaluation::ReinforcementEnvironment> environment = std::make_shared<StickGameWithOpponent>();
-    Evaluation::ReinforcementProblem* problem;
+    Evaluation::ReinforcementProblem* problem = nullptr;
 
     ASSERT_NO_THROW(problem = new Evaluation::ReinforcementProblem(environment)) << "Construction failed";
 
@@ -228,7 +228,7 @@ TEST(ReinforcementProblemTest, extractMultiMetric)
 
 TEST(RewardsMetricTest, Constructor)
 {
-    Metrics::RewardsMetric* metric;
+    Metrics::RewardsMetric* metric = nullptr;
 
     ASSERT_NO_THROW(metric = new Metrics::RewardsMetric()) << "Construction failed";
     ASSERT_NO_THROW(metric->cloneEmptyPtr()) << "Cloning empty metric failed";

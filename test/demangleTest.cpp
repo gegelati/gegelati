@@ -62,7 +62,7 @@ TEST(DemangleTest, demangleFail)
         << "Error the function should be able to demangle the type "
            "\"gegelati\"";
 
-    ASSERT_THROW(DEMANGLE_TYPEID_NAME(toDemangle), std::runtime_error)
+    ASSERT_THROW(std::string(DEMANGLE_TYPEID_NAME(toDemangle)), std::runtime_error)
         << "Error the macro DEMANGLE_TYPEID_NAME should be able to demangle "
            "the type \"gegelati\"";
 }

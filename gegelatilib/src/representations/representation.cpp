@@ -14,7 +14,7 @@ std::unique_ptr<Representations::Representation> Representations::Representation
     for(const std::unique_ptr<ActivationFunctions::ActivationFunction>& function: this->outputFunctions) {
         clone->addOutputFunction(function->cloneUniquePtr());
     }
-    return std::move(clone);
+    return clone;
 }
 
 void Representations::Representation::addOutputFunction(std::unique_ptr<ActivationFunctions::ActivationFunction> function)

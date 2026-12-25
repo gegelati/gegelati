@@ -161,7 +161,7 @@ TEST_F(ModuleTest, classicFlow)
     std::shared_ptr<const Individual> best = Util::bestIndividual({individuals.begin(), individuals.end()}, fitness);
     ASSERT_NE(best, nullptr);
     EXPECT_NE(std::find(individuals.begin(), individuals.end(), best), individuals.end());
-    for(const std::shared_ptr<const Individual>& individual: individuals) {
+    for(const std::shared_ptr<Individual>& individual: individuals) {
         EXPECT_LE(fitness.at(individual->getIndividualID()), fitness.at(best->getIndividualID()));
     }
 
@@ -173,7 +173,7 @@ TEST_F(ModuleTest, summary)
     auto evolutionModule = makeSteps(10, 10, 3, 2);
     const std::string summary = evolutionModule->summary();
     // Each step with its numeric parameters only.
-    for(const std::string& text: {"InitPopulation (10 individuals)", "InitialEvaluation (3 iterations, 1 thread(s))", "ParentSelection (10 selected)",
+    for(const std::string text: {"InitPopulation (10 individuals)", "InitialEvaluation (3 iterations, 1 thread(s))", "ParentSelection (10 selected)",
                                   "Reproduction (10 offspring)", "Mutation (1 thread(s))", "ConcatCandidates", "TrainingEvaluation (3 iterations, 1 thread(s))",
                                   "SurvivorSelection (10 selected)", "ValidationEvaluation (2 iterations, 1 thread(s))", "ValidationFitness"}) {
         EXPECT_NE(summary.find(text), std::string::npos) << text << "\n" << summary;
@@ -895,7 +895,7 @@ TEST_F(ModuleTest, twoPopulations)
 
     std::shared_ptr<Evolution::Module> evolutionModule = makeModule(true);
     const std::set<std::string> provided = evolutionModule->providedData();
-    for(const std::string& name: {"A.trainingFitness", "B.trainingFitness", "B.parents"}) {
+    for(const std::string name: {"A.trainingFitness", "B.trainingFitness", "B.parents"}) {
         EXPECT_EQ(provided.count(name), 1U) << name;
     }
     Evolution::EvolutionData& data = evolutionModule->evolve(3, 4);
@@ -1206,7 +1206,7 @@ TEST_F(ModuleTest, evaluateStep)
     const std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>& results = *data.get<std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>>>(metrics);
     EXPECT_EQ(results.size(), 15U);
     for(std::string& list: std::vector<std::string>{population.population, offspring}) {
-        for(const std::shared_ptr<const Individual>& individual: *data.get<std::vector<std::shared_ptr<Individual>>>(list)) {
+        for(const std::shared_ptr<Individual>& individual: *data.get<std::vector<std::shared_ptr<Individual>>>(list)) {
             ASSERT_EQ(results.count(individual->getIndividualID()), 1U);
             EXPECT_FALSE(results.at(individual->getIndividualID())->getMetricValues<Metrics::RewardsMetric>(Metrics::RewardsMetric::staticHash()).empty());
         }
@@ -1704,7 +1704,7 @@ TEST_F(ModuleTest, loggerCustomColumns)
     std::istringstream lines(output.str());
     std::string heading;
     std::getline(lines, heading);
-    for(const std::string& name: {"T_Eval", "Fit_Avg", "Best1", "Best3", "T_Gen"}) {
+    for(const std::string name: {"T_Eval", "Fit_Avg", "Best1", "Best3", "T_Gen"}) {
         EXPECT_NE(heading.find(name), std::string::npos) << name;
     }
     std::string last;

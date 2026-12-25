@@ -25,5 +25,5 @@ std::vector<std::pair<uint64_t, double>> Selection::Selector::getOrderedFitness(
             }
         });
 
-    return std::move(orderedFitness);
+    return orderedFitness;
 }

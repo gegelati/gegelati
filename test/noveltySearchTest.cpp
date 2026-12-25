@@ -127,7 +127,7 @@ TEST(NoveltySearchTest, NullDescriptor)
 
 TEST(NoveltySearchTest, Constructor)
 {
-    FitnessAssignment::Assigner* assigner;
+    FitnessAssignment::Assigner* assigner = nullptr;
 
     ASSERT_NO_THROW(assigner = new FitnessAssignment::NoveltySearchAssigner(2, averageOf(), std::make_unique<FakeVectorMetric>()->hash())) << "Constructor of NoveltySearchAssigner failed.";
 
@@ -297,11 +297,9 @@ TEST(NoveltySearchTest, computeDescriptorsInvalidMetrics3)
     std::shared_ptr<Evaluation::ReinforcementEnvironment> le = std::make_shared<StickGameWithOpponent>();
     Evaluation::ReinforcementProblem problem(le);
 
-    std::vector<std::vector<double>> descriptorValues{{1.0}, {2.0, 3.0}};
     std::map<uint64_t, std::unique_ptr<Metrics::MetricMap>> mapResults;
 
-    bool first = true;
-    for(const std::vector<double>& value: descriptorValues) {
+    for(size_t idx = 0; idx < 2; idx++) {
         std::shared_ptr<const Individual> indiv = std::make_shared<Individual>(rep);
 
         auto mapTemplate = std::make_shared<Metrics::MetricMapTemplate>();

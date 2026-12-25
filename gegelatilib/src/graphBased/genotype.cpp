@@ -5,7 +5,7 @@ std::unique_ptr<GraphBased::Genotype> GraphBased::Genotype::singleGroupGenotype(
 {
     std::unique_ptr<Genotype> genotype = std::make_unique<Genotype>();
     genotype->addNodeGroup(std::move(group));
-    return std::move(genotype);
+    return genotype;
 }
 
 std::unique_ptr<GraphBased::Genotype> GraphBased::Genotype::singleNodeGenotype(std::unique_ptr<GraphBased::GPNode> node)
@@ -21,9 +21,9 @@ std::unique_ptr<GraphBased::Genotype> GraphBased::Genotype::cloneUniquePtr() con
 {
     std::unique_ptr<Genotype> clone = std::make_unique<Genotype>();
     for(const std::unique_ptr<NodeGroup>& nodeGroup : this->nodeGroups) {
-        clone->addNodeGroup(std::move(nodeGroup->cloneUniquePtr()));
+        clone->addNodeGroup(nodeGroup->cloneUniquePtr());
     }
-    return std::move(clone);
+    return clone;
 }
 
 void GraphBased::Genotype::addNodeGroup(std::unique_ptr<NodeGroup> group, size_t index)

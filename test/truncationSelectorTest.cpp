@@ -6,7 +6,7 @@
 
 TEST(TruncationSelectorTest, Constructor)
 {
-    Selection::TruncationSelector* selection;
+    Selection::TruncationSelector* selection = nullptr;
 
     ASSERT_NO_THROW(selection = new Selection::TruncationSelector()) << "Constructor of SurvivingSelection failed.";
 
