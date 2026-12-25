@@ -42,30 +42,29 @@ Data::DataValue Representations::TPG::executeGenotype(
     const GraphBased::NodeGroup& group = genotype.getNodeGroup(0);
 
     double maxBid = -std::numeric_limits<double>::infinity();
-    double bid;
     const GraphBased::GPNode* winner = nullptr;
-    const GraphBased::GPNode* firstEffective = nullptr;
 
     for(size_t idx = 0; idx < group.getSize(); idx++) {
         const GraphBased::GPNode& node = group.getNode(idx);
         if(node.getIsIntron()) {
             continue;
         }
-        if(firstEffective == nullptr) {
-            firstEffective = &node;
-            winner = &node;
-        }
         const std::shared_ptr<const Individual>& member = node.getValue(0).getScalar<std::shared_ptr<const Individual>>();
-        bid = member->execute(inputSources).getScalar<double>();
+        double bid = member->execute(inputSources).getScalar<double>();
+        // A NaN is the lowest bid.
+        if(std::isnan(bid)) {
+            bid = -std::numeric_limits<double>::infinity();
+        }
 
-        if(!std::isnan(bid) && bid > maxBid) {
+        // The last node wins if several have the best bid.
+        if(bid >= maxBid) {
             maxBid = bid;
             winner = &node;
         }
     }
 
-    // When no bid beats -inf, the first effective node wins. A genotype without effective node cannot be executed.
-    if(firstEffective == nullptr) {
+    // A genotype without effective node cannot be executed.
+    if(winner == nullptr) {
         throw std::out_of_range("Representations::TPG::executeGenotype: no effective node.");
     }
 

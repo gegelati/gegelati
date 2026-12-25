@@ -29,6 +29,8 @@
              * A node is of shape: {a, b}.
              *  - "a" is a context member individual.
              *  - "b" is the destination: an action index, or another vertex.
+             *
+             * The best bid gives the destination, the last one if several nodes have it. A NaN is the lowest bid.
              * 
              * \param[in] genotype genotype executed
              * \param[in] inputSources input sources on which the individual is executed.

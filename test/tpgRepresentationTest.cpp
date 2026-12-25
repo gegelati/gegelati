@@ -276,3 +276,37 @@ TEST_F(TPGRepresentationTest, executeIndividual)
     ASSERT_EQ(representation->summary(), clone->summary()) << "Summaries should be equal";
     ASSERT_EQ(representation->execute(genotype, {inputSource.view()}), clone->execute(genotype, {inputSource.view()})) << "Execution returns should be equal";
 }
+
+TEST_F(TPGRepresentationTest, equalBids)
+{
+    const Data::DataValue inputSource = Data::DataValue::array1d<double[4]>({1.0, 1.5, 2.0, -1.0});
+    const Representations::TPG representation({inputType}, 3, 2, 10);
+
+    // One member per bid: 1.0 (S[0] * S[0]), then NaN (R[1] / R[1], the registers being 0).
+    std::vector<std::shared_ptr<const Individual>> members;
+    for(const std::vector<size_t>& line: {std::vector<size_t>{0, 2, 1, 0, 1, 0}, std::vector<size_t>{0, 3, 0, 1, 0, 1}}) {
+        members.push_back(std::make_shared<Individual>(memberRepresentation, GraphBased::Genotype::singleNodeGenotype(std::make_unique<GraphBased::GPNode>(line))));
+        ASSERT_TRUE(members.back()->isValid());
+    }
+    ASSERT_EQ(members.at(0)->execute({inputSource.view()}).getScalar<double>(), 1.0);
+    ASSERT_TRUE(std::isnan(members.at(1)->execute({inputSource.view()}).getScalar<double>()));
+
+    // The members of the three nodes, whose actions are 0, 1 and 2, and the expected action.
+    const std::vector<std::pair<std::vector<size_t>, size_t>> cases{
+        {{0, 0, 0}, 2}, // Equal bids: the last one wins.
+        {{0, 0, 1}, 1}, // A NaN loses against any bid.
+        {{1, 0, 1}, 1},
+        {{1, 1, 1}, 2}  // Only NaN: they are equal.
+    };
+    for(const std::pair<std::vector<size_t>, size_t>& testCase: cases) {
+        std::unique_ptr<GraphBased::NodeGroup> group = std::make_unique<GraphBased::NodeGroup>();
+        for(size_t action = 0; action < 3; action++) {
+            std::unique_ptr<GraphBased::GPNode> node = std::make_unique<GraphBased::GPNode>();
+            node->addValue(Data::DataValue::scalar(members.at(testCase.first.at(action))));
+            node->addValue(Data::DataValue::scalar<size_t>(action));
+            group->addNode(std::move(node));
+        }
+        const std::unique_ptr<GraphBased::Genotype> genotype = GraphBased::Genotype::singleGroupGenotype(std::move(group));
+        EXPECT_EQ(representation.execute(*genotype, {inputSource.view()}).getScalar<size_t>(), testCase.second);
+    }
+}
