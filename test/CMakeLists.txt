@@ -21,10 +21,10 @@ if(DOWNLOAD_GOOGLETEST)
   endif()
 endif()
 
-if(CODE_GEN)
-  add_definitions(-DBIN_DIR_PATH="${CMAKE_BINARY_DIR}")
-  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/src ${CMAKE_BINARY_DIR}/obj ${CMAKE_BINARY_DIR}/buildCodeGen)
-endif()
+# The tests of the code generation compile the generated C code with CMake, with the generator and the compiler used here (see codeGenerationTest.cpp).
+enable_language(C)
+set_source_files_properties(codeGenerationTest.cpp PROPERTIES COMPILE_DEFINITIONS
+    "TESTS_CMAKE=\"${CMAKE_COMMAND}\";TESTS_GENERATOR=\"${CMAKE_GENERATOR}\";TESTS_C_COMPILER=\"${CMAKE_C_COMPILER}\"")
 
 # Prevent overriding the parent project's compiler/linker
 # settings on Windows

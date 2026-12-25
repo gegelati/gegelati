@@ -48,14 +48,6 @@ set(LIB_SOURCE_DIRECTORY ${project_name}lib)
 # Propagate version number
 add_definitions(-DGEGELATI_VERSION="${PROJECT_VERSION}")
 
-# If CODE_GEN = ON gegelati is compile with the codeGen, if CODE_GEN = OFF the
-# codeGen is disabled
-option(CODE_GEN "Compile GEGELATI with the code generation feature." ON)
-
-if(CODE_GEN)
-    add_definitions(-DCODE_GENERATION)
-endif()
-
 # Maximum number of axes of the data (Data::DataType::MaxRank).
 # For example, use -DGEGELATI_MAX_RANK=4 to change it.
 set(GEGELATI_MAX_RANK 8 CACHE STRING "Maximum number of axes of the data.")

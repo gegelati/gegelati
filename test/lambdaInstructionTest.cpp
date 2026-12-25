@@ -237,7 +237,6 @@ TEST(LambdaInstructionsTest, executeMatrixProductMixTypes)
 
 }
 
-#ifdef CODE_GENERATION
 TEST(LambdaInstructionsTest, PrintConstructor)
 {
     std::function<double(double, double)> minus =
@@ -246,4 +245,3 @@ TEST(LambdaInstructionsTest, PrintConstructor)
         minus, "$0 = $1 - $2;");
     SUCCEED();
 }
-#endif

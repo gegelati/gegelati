@@ -28,11 +28,9 @@ TEST(MultByConstParamTest, RejectsWrongOperandTypes)
                  std::invalid_argument);
 }
 
-#ifdef CODE_GENERATION
 TEST(MultByConstParamTest, PrintConstructor)
 {
     Instructions::MultByConstant<int> instruction("$0 = $1 * $2;");
     SUCCEED();
 }
-#endif
 

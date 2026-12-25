@@ -1,5 +1,8 @@
 name: CI
 on: [push, pull_request, workflow_dispatch]
+# The lines commented with "CODE_GEN" are the ones of the old option of the library, which built it with and without the code generation.
+# To use them again: put them back in place of the lines of the step below them, add "-${{ matrix.modular }}" at the end of the names of the jobs and of the keys of the caches, and add
+# "matrix.modular == 'fullBuild' &&" to the conditions of "Prepare archive" and "Upload". The option CODE_GEN must also be added again in CMake.
 jobs:
   Configure-Workflow:
     runs-on: ubuntu-latest
@@ -8,35 +11,42 @@ jobs:
       matrix-windows: ${{ steps.set-matrix-windows.outputs.matrix-windows }}
       matrix-macos: ${{ steps.set-matrix-macos.outputs.matrix-macos }}
     steps:
-      - name: Detect Configuration
-        run: |
-          if [[ "${{ github.ref }}" == *"develop" ]] || [[ "${{ github.base_ref }}" == *"develop" ]] || [[ "${{ github.ref }}" == *"master" ]] || [[ "${{ github.base_ref }}" == *"master" ]] || [[ "${{ github.base_ref }}" == *"tags/v"* ]]; then ACTIVATE=true; else ACTIVATE=false; fi
-          echo "activate=$ACTIVATE" >> $GITHUB_ENV
-          
+      # CODE_GEN: only build without the code generation for develop, master and the releases.
+      # - name: Detect Configuration
+      #   run: |
+      #     if [[ "${{ github.ref }}" == *"develop" ]] || [[ "${{ github.base_ref }}" == *"develop" ]] || [[ "${{ github.ref }}" == *"master" ]] || [[ "${{ github.base_ref }}" == *"master" ]] || [[ "${{ github.base_ref }}" == *"tags/v"* ]]; then ACTIVATE=true; else ACTIVATE=false; fi
+      #     echo "activate=$ACTIVATE" >> $GITHUB_ENV
+
+      # CODE_GEN: the matrix with the two builds.
+      #     UBUNTU_MATRIX="{\"compiler\":[\"g++\", \"clang++\"],\"modular\":[\"fullBuild\""
+      #     if ${{ env.activate }}; then UBUNTU_MATRIX="$UBUNTU_MATRIX,\"noModules\""; fi
+      #     UBUNTU_MATRIX="$UBUNTU_MATRIX]}"
       - id: set-matrix-ubuntu
         run: |
-          UBUNTU_MATRIX="{\"compiler\":[\"g++\", \"clang++\"],\"modular\":[\"fullBuild\""
-          if ${{ env.activate }}; then UBUNTU_MATRIX="$UBUNTU_MATRIX,\"noModules\""; fi
-          UBUNTU_MATRIX="$UBUNTU_MATRIX]}"
+          UBUNTU_MATRIX="{\"compiler\":[\"g++\", \"clang++\"]}"
           echo "matrix-ubuntu=$UBUNTU_MATRIX" >> $GITHUB_OUTPUT
+      # CODE_GEN: the matrix with the two builds.
+      #     WINDOWS_MATRIX="{\"compiler\":[\"msvc\",\"mingw\"],\"modular\":[\"fullBuild\""
+      #     if ${{ env.activate }}; then WINDOWS_MATRIX="$WINDOWS_MATRIX,\"noModules\""; fi
+      #     WINDOWS_MATRIX="$WINDOWS_MATRIX]}"
       - id: set-matrix-windows
         run: |
-          WINDOWS_MATRIX="{\"compiler\":[\"msvc\",\"mingw\"],\"modular\":[\"fullBuild\""
-          if ${{ env.activate }}; then WINDOWS_MATRIX="$WINDOWS_MATRIX,\"noModules\""; fi
-          WINDOWS_MATRIX="$WINDOWS_MATRIX]}"
+          WINDOWS_MATRIX="{\"compiler\":[\"msvc\",\"mingw\"]}"
           echo "matrix-windows=$WINDOWS_MATRIX" >> $GITHUB_OUTPUT
+      # CODE_GEN: the matrix with the two builds.
+      #     MACOS_MATRIX="{\"compiler\":[\"clang++\"],\"modular\":[\"fullBuild\""
+      #     if ${{ env.activate }}; then MACOS_MATRIX="$MACOS_MATRIX,\"noModules\""; fi
+      #     MACOS_MATRIX="$MACOS_MATRIX]}"
       - id: set-matrix-macos
         run: |
-          MACOS_MATRIX="{\"compiler\":[\"clang++\"],\"modular\":[\"fullBuild\""
-          if ${{ env.activate }}; then MACOS_MATRIX="$MACOS_MATRIX,\"noModules\""; fi
-          MACOS_MATRIX="$MACOS_MATRIX]}"
+          MACOS_MATRIX="{\"compiler\":[\"clang++\"]}"
           echo "matrix-macos=$MACOS_MATRIX" >> $GITHUB_OUTPUT
   Build-Ubuntu:
     needs: Configure-Workflow
     runs-on: ubuntu-latest
     strategy:
       matrix: ${{fromJson(needs.Configure-Workflow.outputs.matrix-ubuntu)}}
-    name: Ubuntu-${{ matrix.compiler }}-${{ matrix.modular }}
+    name: Ubuntu-${{ matrix.compiler }}
     env:
       GENERATOR: 'Unix Makefile'
     steps:
@@ -45,19 +55,21 @@ jobs:
       - name: Install
         run: |
           sudo apt install doxygen
-      - name: Setup ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }} build cache # Only trigger on feature branch
+      - name: Setup ${{ runner.os }}-${{ matrix.compiler }} build cache # Only trigger on feature branch
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           create-symlink: true
           save: ${{ github.ref == 'refs/heads/develop' }}
           restore: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main' }}
-          key: ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }} # Will fallback on restore-keys, most recent cache
-          restore-keys: ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }}
+          key: ${{ runner.os }}-${{ matrix.compiler }} # Will fallback on restore-keys, most recent cache
+          restore-keys: ${{ runner.os }}-${{ matrix.compiler }}
+      # CODE_GEN: the option given to cmake.
+      #     if [ "${{ matrix.modular }}" = "fullBuild" ]; then MODULES=ON; else MODULES=OFF; fi
+      #     cmake .. -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Debug -DCODE_GEN=$MODULES
       - name: Build
         run: |
           cd bin
-          if [ "${{ matrix.modular }}" = "fullBuild" ]; then MODULES=ON; else MODULES=OFF; fi
-          cmake .. -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Debug -DCODE_GEN=$MODULES
+          cmake .. -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Debug
           cmake --build . --target GEGELATI
           cmake --build . --target doc
           sudo make install
@@ -71,7 +83,7 @@ jobs:
     runs-on: windows-latest
     strategy: 
       matrix: ${{fromJson(needs.Configure-Workflow.outputs.matrix-windows)}}
-    name: Windows-${{matrix.compiler}}-${{ matrix.modular }}
+    name: Windows-${{matrix.compiler}}
     env:
       GENERATOR: ${{ matrix.compiler == 'msvc' && 'Visual Studio 18 2026' || 'MinGW Makefiles'}}
     steps:
@@ -85,11 +97,13 @@ jobs:
           retry_on: any
           command: choco install doxygen.install --force
           shell: bash
+      # CODE_GEN: the option given to cmake.
+      #     if [ "${{ matrix.modular }}" = "fullBuild" ]; then MODULES=ON; else MODULES=OFF; fi
+      #     cmake .. -G "${{env.GENERATOR}}" -DCODE_GEN=$MODULES
       - name: Build
         run: |
           cd bin
-          if [ "${{ matrix.modular }}" = "fullBuild" ]; then MODULES=ON; else MODULES=OFF; fi
-          cmake .. -G "${{env.GENERATOR}}" -DCODE_GEN=$MODULES
+          cmake .. -G "${{env.GENERATOR}}"
           cmake --build . --target GEGELATI --config Debug -j 2
           cmake --build . --target doc
           if [ "${{ matrix.compiler }}" = "msvc" ]; then INSTALL_TARGET=INSTALL; else INSTALL_TARGET=install; fi
@@ -130,19 +144,19 @@ jobs:
          cp -r ../bin/gegelatilib-${VERSION_NUMBER} ./gegelatilib-${VERSION_NUMBER}
          7z a $ARCHIVE_NAME gegelatilib-${VERSION_NUMBER}/*
         shell: bash
-        if: matrix.modular == 'fullBuild'  && ( endsWith(github.ref, 'develop') || endsWith(github.ref, 'master') || contains(github.ref, '/tags/v') )
+        if: ( endsWith(github.ref, 'develop') || endsWith(github.ref, 'master') || contains(github.ref, '/tags/v') )
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
           name: windows-gegelatilib-${{ matrix.compiler }}
           path: ./neutral_builds/*.zip
-        if: matrix.modular == 'fullBuild'  && ( endsWith(github.ref, 'develop') || endsWith(github.ref, 'master') || contains(github.ref, '/tags/v') )
+        if: ( endsWith(github.ref, 'develop') || endsWith(github.ref, 'master') || contains(github.ref, '/tags/v') )
   Build-MacOS:
     needs: Configure-Workflow
     runs-on: macos-latest
     strategy: 
       matrix: ${{fromJson(needs.Configure-Workflow.outputs.matrix-macos)}}
-    name: MacOS-${{ matrix.compiler }}-${{ matrix.modular }}
+    name: MacOS-${{ matrix.compiler }}
     env:
       GENERATOR: 'Unix Makefile'
     steps:
@@ -150,19 +164,21 @@ jobs:
         uses: actions/checkout@v6
       - name: Install
         run: brew install doxygen
-      - name: Setup ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }} build cache # Only trigger on feature branch
+      - name: Setup ${{ runner.os }}-${{ matrix.compiler }} build cache # Only trigger on feature branch
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           create-symlink: true
           save: ${{ github.ref == 'refs/heads/develop' }} # A new cache entry is only created on develop branch
           restore: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main' }} # Cache is not used on develop and main branch
-          key: ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }} # Will fallback on restore-keys, most recent cache
-          restore-keys: ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }}
+          key: ${{ runner.os }}-${{ matrix.compiler }} # Will fallback on restore-keys, most recent cache
+          restore-keys: ${{ runner.os }}-${{ matrix.compiler }}
+      # CODE_GEN: the option given to cmake.
+      #     if [ "${{ matrix.modular }}" = "fullBuild" ]; then MODULES=ON; else MODULES=OFF; fi
+      #     cmake .. -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Debug -DCODE_GEN=$MODULES
       - name: Build
         run: |
           cd bin
-          if [ "${{ matrix.modular }}" = "fullBuild" ]; then MODULES=ON; else MODULES=OFF; fi
-          cmake .. -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Debug -DCODE_GEN=$MODULES
+          cmake .. -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Debug
           cmake --build . --target GEGELATI
           cmake --build . --target doc
           sudo make install
@@ -292,14 +308,14 @@ jobs:
           curl -sSLo $HOME/.sonar/build-wrapper-linux-x86.zip ${{ env.BUILD_WRAPPER_DOWNLOAD_URL }}
           unzip -o $HOME/.sonar/build-wrapper-linux-x86.zip -d $HOME/.sonar/
           echo "$HOME/.sonar/build-wrapper-linux-x86" >> $GITHUB_PATH
-      - name: Setup sonar-${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }} build cache # Only trigger on feature branch
+      - name: Setup sonar-${{ runner.os }}-${{ matrix.compiler }} build cache # Only trigger on feature branch
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           create-symlink: true
           save: ${{ github.ref == 'refs/heads/develop' }}
           restore: ${{ github.ref != 'refs/heads/develop' && github.ref != 'refs/heads/main' }}
-          key: sonar-${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }} # Will fallback on restore-keys, most recent cache
-          restore-keys: sonar-${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.modular }}
+          key: sonar-${{ runner.os }}-${{ matrix.compiler }} # Will fallback on restore-keys, most recent cache
+          restore-keys: sonar-${{ runner.os }}-${{ matrix.compiler }}
       - name: Build
         run: |
           cmake -S . -B bin -DCMAKE_BUILD_TYPE=Debug

@@ -489,16 +489,19 @@ TEST_F(EvolutionLoaderTest, LoadOverridesTheModule)
     const std::string first = writeFile(R"({
         "components": ["TruncationSelector"],
         "module": {"name": "First", "period": 2,
-                   "initialization": [{"Module": {"name": "Init"}}], "steps": [{"Module": {"name": "A"}}, {"Module": {"name": "B"}}]}
+                   "initialization": [{"Module": {"name": "Init"}}], "steps": [{"Module": {"name": "A"}}, {"Module": {"name": "B"}}],
+                   "finalization": [{"Module": {"name": "End"}}]}
     })");
     loader.load(first, root);
+    ASSERT_NE(root->getFinalization(), nullptr);
+    EXPECT_TRUE(root->getFinalization()->has("End"));
     EXPECT_EQ(root->name(), "First");
     EXPECT_EQ(root->getPeriod(), 2U);
     EXPECT_EQ(root->size(), 2U);
     ASSERT_NE(root->getInitialization(), nullptr);
     root->evolve(1);
 
-    // The steps and the initialization are replaced, the data are kept.
+    // The steps, the initialization and the finalization are replaced, the data are kept.
     loader.load(writeFile(R"({
         "components": ["Replicator"],
         "module": {"steps": [{"Module": {"name": "B"}}]}
@@ -506,6 +509,7 @@ TEST_F(EvolutionLoaderTest, LoadOverridesTheModule)
     EXPECT_EQ(root->size(), 1U);
     EXPECT_TRUE(root->has("B"));
     EXPECT_EQ(root->getInitialization(), nullptr);
+    EXPECT_EQ(root->getFinalization(), nullptr);
     EXPECT_EQ(root->name(), "First") << "Not given by the file";
     EXPECT_EQ(root->getPeriod(), 2U) << "Not given by the file";
     EXPECT_TRUE(root->getData().has("TruncationSelector"));
@@ -852,6 +856,7 @@ module:
         name: Nested
         period: 2
         initialization: [Module: {name: Inner}]
+        finalization: [Module: {name: Last}]
         steps: [TestBest: {individuals: A, fitness: f, problem: p, nbIterations: 2, render: true, score: s}]
     - Log:
         output: )" + logPath.generic_string() + R"(
@@ -869,6 +874,8 @@ module:
           - StepTime: {step: Nested, name: T}
           - NbVertices: {roots: A}
           - NbMembers: {roots: A, memberRepresentation: r}
+  finalization:
+    - GenerateCode: {individuals: A, path: code, bestFitness: best}
 )");
     const auto readText = [](const std::string& file) {
         std::ifstream stream(file);
@@ -887,7 +894,7 @@ module:
     const std::string text = readText(first);
     EXPECT_EQ(readText(second), text);
     for(const std::string& setting: {"unique: true", "mode: TESTING", "nbThreads: 2", "oneFilePerGeneration: true", "bestFitness: f", "render: true", "separator: ;", "columnWidth: 9",
-                                     "precision: 5", "step: Nested", "seed: 4", "replacement: false", "name: Inner", "memberRepresentation: r"}) {
+                                     "precision: 5", "step: Nested", "seed: 4", "replacement: false", "name: Inner", "memberRepresentation: r", "name: Last", "path: code", "bestFitness: best"}) {
         EXPECT_NE(text.find(setting), std::string::npos) << setting << "\n" << text;
     }
 }

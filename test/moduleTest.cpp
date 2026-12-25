@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iterator>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <sstream>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "evaluation/reinforcementProblem.h"
 #include "evolution/basicEvolutionConfig.h"
 #include "evolution/steps/exportStep.h"
+#include "evolution/steps/generateCodeStep.h"
 #include "evolution/steps/logModule.h"
 #include "evolution/steps/assignFitnessStep.h"
 #include "evolution/steps/evaluateStep.h"
@@ -24,6 +26,7 @@
 #include "evolution/steps/reproduceStep.h"
 #include "evolution/steps/selectStep.h"
 #include "evolution/steps/testBestStep.h"
+#include "file/codeGeneration.h"
 #include "fitnessAssignment/defaultAssigner.h"
 #include "metrics/rewardsMetric.h"
 
@@ -330,6 +333,117 @@ TEST_F(ModuleTest, customStopIsALoop)
         evolutionModule->runGenerations(1);
     }
     EXPECT_EQ(data.nbGenerationsDone, 2U);
+}
+
+TEST_F(ModuleTest, finalization)
+{
+    // Each step adds its name and the generation to the calls.
+    std::vector<std::string> calls;
+    const auto record = [&calls](const std::string& name, std::set<std::string> required = {}, std::set<std::string> provided = {}) {
+        return std::make_shared<Evolution::LambdaStep>(name, [&calls, name](Evolution::EvolutionData& data) {
+            calls.push_back(name + std::to_string(data.generation));
+        }, required, provided);
+    };
+    auto root = std::make_shared<Evolution::Module>("Root");
+    auto nested = std::make_shared<Evolution::Module>("Nested");
+    nested->addSubModule(record("a"));
+    EXPECT_EQ(nested->getFinalization(), nullptr);
+    // It requires a data provided by a step run after the nested module: the finalizations run after all the steps.
+    nested->setFinalization(record("nestedEnd", {"B"}, {"End"}));
+    root->setInitialization().addSubModule(record("init"));
+    root->addSubModule(nested);
+    root->addSubModule(record("b", {}, {"B"}));
+    root->setFinalization().addSubModule(record("end", {"End"}));
+    EXPECT_EQ(root->getFinalization()->name(), "Finalization");
+
+    // The finalizations run once after the last generation, the one of the root at the end.
+    root->evolve(2);
+    EXPECT_EQ(calls, (std::vector<std::string>{"init0", "a1", "b1", "a2", "b2", "nestedEnd2", "end2"}));
+
+    // They run again when the evolution goes on.
+    calls.clear();
+    root->runGenerations(1);
+    EXPECT_EQ(calls, (std::vector<std::string>{"a3", "b3", "nestedEnd3", "end3"}));
+    calls.clear();
+    root->evolve(0);
+    EXPECT_EQ(calls, (std::vector<std::string>{"init0", "nestedEnd0", "end0"}));
+
+    // The finalization is the last row of its module.
+    const std::string summary = root->summary();
+    EXPECT_NE(summary.find("|  `- finalization: nestedEnd"), std::string::npos) << summary;
+    EXPECT_NE(summary.find("\n`- finalization\n   `- end"), std::string::npos) << summary;
+    EXPECT_NE(root->summary(1).find("(a, finalization)"), std::string::npos) << root->summary(1);
+
+    // Its data are checked before anything runs.
+    calls.clear();
+    root->getFinalization()->addSubModule(record("missing", {"Missing"}));
+    EXPECT_THROW(root->evolve(1), std::runtime_error);
+    EXPECT_THROW(root->runGenerations(1), std::runtime_error);
+    EXPECT_TRUE(calls.empty());
+
+    root->clear();
+    EXPECT_EQ(root->getFinalization(), nullptr);
+}
+
+TEST_F(ModuleTest, generateCodeStep)
+{
+    // Instructions with a print template, needed by the generation of the code.
+    Instructions::Set printable;
+    printable.add(std::make_shared<Instructions::LambdaInstruction<double, double, double>>([](double a, double b) { return a + b; }, "$0 = $1 + $2;"));
+    printable.add(std::make_shared<Instructions::LambdaInstruction<double, int, double>>([](int a, double b) { return a - b; }, "$0 = $1 - $2;"));
+    auto representation = std::make_shared<Representations::LGP>(le->getInputDimensions(), Data::DataType::type<double>({8}), printable, Data::DataType::type<double>({3}), 10, 20);
+    representation->addOutputFunction(std::make_unique<ActivationFunctions::ArgMax<double>>(representation->getDimensionFlow().getOutputDimension()));
+
+    const Evolution::BasicEvolutionConfig::Names population;
+    Evolution::BasicEvolutionConfig config = makeEvolution(10, 10, 2);
+    config.representation = representation;
+    auto evolutionModule = config.buildModule();
+    const std::string path = (std::filesystem::temp_directory_path() / "gegelati_generate_code_step").string();
+    evolutionModule->setFinalization().addSubModule(std::make_shared<Evolution::GenerateCodeStep>(population.population, path, population.trainingFitness));
+    const std::shared_ptr<Evolution::Module> step = evolutionModule->getFinalization()->find("GenerateCode");
+    EXPECT_EQ(step->requiredData(), (std::set<std::string>{population.population, population.trainingFitness}));
+    EXPECT_TRUE(step->providedData().empty());
+
+    // The folder holds the code of the best individual of the last population.
+    std::filesystem::remove_all(path);
+    Evolution::EvolutionData& data = evolutionModule->evolve(3, 4);
+    const std::vector<std::shared_ptr<Individual>>& individuals = *data.get<std::vector<std::shared_ptr<Individual>>>(population.population);
+    const std::shared_ptr<const Individual> best =
+        Util::bestIndividual({individuals.begin(), individuals.end()}, *data.get<std::map<uint64_t, double>>(population.trainingFitness));
+    ASSERT_NE(best, nullptr);
+    ASSERT_TRUE(std::filesystem::exists(path + "/inference.h"));
+    EXPECT_TRUE(std::filesystem::exists(path + "/LGP.c"));
+    std::ifstream file(path + "/inference.c");
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    file.close();
+    EXPECT_NE(text.find("void inference_" + File::CodeGeneration::functionName(*best) + "("), std::string::npos) << text;
+    std::filesystem::remove_all(path);
+
+    // Without fitness, all the individuals are written.
+    Evolution::GenerateCodeStep all(population.population, path);
+    EXPECT_EQ(all.requiredData(), (std::set<std::string>{population.population}));
+    ASSERT_NO_THROW(all.apply(data));
+    std::ifstream allFile(path + "/inference.h");
+    const std::string allText((std::istreambuf_iterator<char>(allFile)), std::istreambuf_iterator<char>());
+    allFile.close();
+    for(const std::shared_ptr<Individual>& individual: individuals) {
+        EXPECT_NE(allText.find("void inference_" + File::CodeGeneration::functionName(*individual) + "("), std::string::npos) << allText;
+    }
+    std::filesystem::remove_all(path);
+
+    // Nothing is written without individual, or without fitness to find the best one.
+    data.set("noIndividual", std::make_shared<std::vector<std::shared_ptr<Individual>>>());
+    ASSERT_NO_THROW(Evolution::GenerateCodeStep("noIndividual", path).apply(data));
+    data.set("emptyFitness", std::make_shared<std::map<uint64_t, double>>());
+    ASSERT_NO_THROW(Evolution::GenerateCodeStep(population.population, path, "emptyFitness").apply(data));
+    EXPECT_FALSE(std::filesystem::exists(path));
+
+    // The instructions of the fixture have no print template.
+    auto notPrintable = makeSteps(10, 10, 2);
+    notPrintable->setFinalization(std::make_shared<Evolution::GenerateCodeStep>(population.population, path, population.trainingFitness));
+    EXPECT_THROW(notPrintable->evolve(1, 0), std::runtime_error);
+    EXPECT_EQ(notPrintable->getData().nbGenerationsDone, 1U) << "The evolution is not lost";
+    EXPECT_FALSE(std::filesystem::exists(path));
 }
 
 TEST_F(ModuleTest, validationAndLogger)

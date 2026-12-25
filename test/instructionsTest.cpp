@@ -69,7 +69,6 @@ TEST(InstructionsTest, SetStoresInstructions)
     EXPECT_EQ(&set.getInstruction(1), second.get());
 }
 
-#ifdef CODE_GENERATION
 TEST(InstructionsTest, ConstructorsWithPrintTemplates)
 {
     Instructions::AddPrimitiveType<double> add("$0 = $1 + $2;");
@@ -83,7 +82,6 @@ TEST(InstructionsTest, ConstructorsWithPrintTemplates)
     EXPECT_TRUE(multiply.isPrintable());
     EXPECT_TRUE(lambda.isPrintable());
 }
-#endif
 
 TEST(InstructionTest, handleInputTypes)
 {
